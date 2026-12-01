@@ -25,6 +25,14 @@ class VoiceNameTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Ambiguous audio name'):
                 select_voice_clips([SimpleNamespace(m_Name=name), SimpleNamespace(m_Name=name)], ['voice'])
 
+    def test_identical_duplicate_clip_objects_are_safe(self):
+        first = SimpleNamespace(m_Name='voice', samples={'first.wav': b'RIFFsame'})
+        duplicate = SimpleNamespace(m_Name='voice', samples={'second.wav': b'RIFFsame'})
+        self.assertIs(select_voice_clips([first, duplicate], ['voice'])['voice'], first)
+        duplicate.samples = {'second.wav': b'RIFFdifferent'}
+        with self.assertRaisesRegex(ValueError, 'Ambiguous audio name'):
+            select_voice_clips([first, duplicate], ['voice'])
+
 
 if __name__ == '__main__':
     unittest.main()

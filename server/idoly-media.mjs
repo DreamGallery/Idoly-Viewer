@@ -27,13 +27,14 @@ export async function localMediaHandler(root){
    const match=/^\/api\/media\/(image|voice|video)\/([A-Za-z0-9_.-]+)\.(webp|wav|flac|mp4)$/.exec(pathname);
    if(!match)throw Object.assign(Error('Invalid media path'),{status:404});
    const [,kind,name,ext]=match;
-   const bank=kind==='image'&&ext==='webp'&&plan.images.includes(name)?name:kind==='voice'&&(ext==='wav'||ext==='flac')?plan.voices[name]:kind==='video'&&ext==='mp4'?plan.videos?.[name]:null;
+   const bank=kind==='image'&&ext==='webp'&&plan.images.includes(name)?(plan.imageSources?.[name]||name):kind==='voice'&&(ext==='wav'||ext==='flac')?plan.voices[name]:kind==='video'&&ext==='mp4'?plan.videos?.[name]:null;
    if(!bank)throw Object.assign(Error('Media not indexed'),{status:404});
    const item=plan.assets[bank],file=resolve(root,'.local/media',item.md5,name+'.'+(kind==='voice'?'flac':ext));
    try{await access(file)}catch{
-    // All clips in one bank share the same extraction promise.
-    if(!pending.has(bank))pending.set(bank,limit(()=>exec(python,['-m','idoly_story_index.media',kind,name],{cwd:root,timeout:180000,maxBuffer:1024*1024})).finally(()=>pending.delete(bank)));
-    await pending.get(bank);
+    // Audio extraction writes the whole bank; image variants are separate outputs.
+    const job=kind==='voice'?bank:kind+':'+name;
+    if(!pending.has(job))pending.set(job,limit(()=>exec(python,['-m','idoly_story_index.media',kind,name],{cwd:root,timeout:180000,maxBuffer:1024*1024})).finally(()=>pending.delete(job)));
+    await pending.get(job);
    }
    const info=await stat(file);let range;
    try{range=parseRange(req.headers.range,info.size)}catch{res.writeHead(416,{'Content-Range':`bytes */${info.size}`});res.end();return true}

@@ -1,0 +1,2151 @@
+{
+  "btn_shadow": {
+    "url": "/images/message-ui/btn_shadow.png",
+    "size": [
+      90,
+      90
+    ],
+    "border": [
+      37.0,
+      45.0,
+      53.0,
+      45.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "0e1d73184513a47fe8c5c06dcd3bb64f",
+      "pathId": 1
+    },
+    "sha256": "f16eddd38fbf54af8f860b6e2346cdec1a4c14c48908b8f9ad00d91401a9e02e",
+    "logicalSize": [
+      90.0,
+      90.0
+    ],
+    "cssSlice": [
+      36.17777777777778,
+      44.0,
+      51.82222222222222,
+      44.0
+    ],
+    "instances": []
+  },
+  "icon_message": {
+    "url": "/images/message-ui/icon_message_small.png",
+    "size": [
+      82,
+      82
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "1eee2c5252a9347df956087a61eb4c60",
+      "pathId": 1
+    },
+    "sha256": "1fa38acc9e4b0fa7d910cd19e7afb6daf9bc7216a20f5b18160a90669e3436ee",
+    "logicalSize": [
+      88.0,
+      88.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": []
+  },
+  "round_24px": {
+    "url": "/images/message-ui/round_24px.png",
+    "size": [
+      50,
+      50
+    ],
+    "border": [
+      25.0,
+      25.0,
+      25.0,
+      25.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "231d47b062f11470c9315ef9623d02a1",
+      "pathId": 1
+    },
+    "sha256": "84b925506b77e80d3d84071dcb9d93986aac3cc5718a7f5090eb1890b4f81e03",
+    "logicalSize": [
+      50.0,
+      50.0
+    ],
+    "cssSlice": [
+      24.0,
+      24.0,
+      24.0,
+      24.0
+    ],
+    "instances": [
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/ArrivedTime",
+        "tint": [
+          0.0,
+          0.0,
+          0.0,
+          0.2980392277240753
+        ],
+        "size": [
+          210.0,
+          48.0
+        ]
+      }
+    ]
+  },
+  "icon_Message": {
+    "url": "/images/message-ui/icon_message_title.png",
+    "size": [
+      116,
+      106
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "2cf5e89d0c7e94a48ad3ba2e57d57c1c",
+      "pathId": 1
+    },
+    "sha256": "ca97e2ad0089f2eba47b7c3323b68f4e9e22da7a8bc29fc52e636cbf0a53f138",
+    "logicalSize": [
+      128.0,
+      128.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": [
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/ScreenHeader/Icon",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          120.0,
+          120.0
+        ]
+      },
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/ScreenHeader/Mask/LargeIcon",
+        "tint": [
+          0.43921568989753723,
+          0.43921568989753723,
+          0.43921568989753723,
+          0.21176470816135406
+        ],
+        "size": [
+          420.0,
+          420.0
+        ]
+      },
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/NormalButtonGroup/TalkHistory",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          96.0,
+          96.0
+        ]
+      },
+      {
+        "prefab": "message-top",
+        "object": "MessageTopScreen/ScreenCanvas/ScreenRoot/ScreenHeader/Icon",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          120.0,
+          120.0
+        ]
+      },
+      {
+        "prefab": "message-top",
+        "object": "MessageTopScreen/ScreenCanvas/ScreenRoot/ScreenHeader/Mask/LargeIcon",
+        "tint": [
+          0.43921568989753723,
+          0.43921568989753723,
+          0.43921568989753723,
+          0.21176470816135406
+        ],
+        "size": [
+          420.0,
+          420.0
+        ]
+      }
+    ]
+  },
+  "icon_close": {
+    "url": "/images/message-ui/icon_close.png",
+    "size": [
+      83,
+      74
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "2db03e83dd37a494592dff932f57c86c",
+      "pathId": 1
+    },
+    "sha256": "d8d6aaabdc359ee671e6773cd0642830402716b3c03ef4b2078ad0537ab4e96f",
+    "logicalSize": [
+      88.0,
+      88.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": []
+  },
+  "selectable_message_mask": {
+    "url": "/images/message-ui/selectable_message_mask.png",
+    "size": [
+      104,
+      104
+    ],
+    "border": [
+      0.0,
+      52.0,
+      0.0,
+      52.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "340983020404643e38004d26faecd0ab",
+      "pathId": 1
+    },
+    "sha256": "6bc744afa8a5d5877bf197b5713459a0c07a6a3023e5adced84f63bed5e145c5",
+    "logicalSize": [
+      104.0,
+      104.0
+    ],
+    "cssSlice": [
+      0.0,
+      51.0,
+      0.0,
+      51.0
+    ],
+    "instances": [
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/SelectMessageArea/SelectMessageB/SelectMask",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          0.11764705926179886
+        ],
+        "size": [
+          800.0,
+          104.0
+        ]
+      },
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/SelectMessageArea/SelectMessageA/SelectMask",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          0.11764705926179886
+        ],
+        "size": [
+          800.0,
+          104.0
+        ]
+      },
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/MessageSelectButton",
+        "tint": [
+          0.0,
+          0.0,
+          0.0,
+          0.3843137323856354
+        ],
+        "size": [
+          544.0,
+          104.0
+        ]
+      },
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/SelectMessageArea/SelectMessageC/SelectMask",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          0.11764705926179886
+        ],
+        "size": [
+          800.0,
+          104.0
+        ]
+      }
+    ]
+  },
+  "arrow_left": {
+    "url": "/images/message-ui/arrow_left.png",
+    "size": [
+      82,
+      121
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "36a9dd172ba584e0e88136d304fe26e4",
+      "pathId": 1
+    },
+    "sha256": "c3a119b71cad73d327aa21471c98ac607398adba32c58b54def8ff76d29e81c3",
+    "logicalSize": [
+      82.0,
+      136.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": []
+  },
+  "rect": {
+    "url": "/images/message-ui/rect.png",
+    "size": [
+      2,
+      2
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "d24614efcace040be9914495e03137c5",
+      "pathId": 1
+    },
+    "sha256": "803f3b73e9e4960c1b25d25b1dcb493de6cb51a001fbcc7f604e4dfe62c8c26e",
+    "logicalSize": [
+      2.0,
+      2.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": [
+      {
+        "prefab": "message-cell",
+        "object": "MessageDetailListCell/CharaIcon",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          100.0,
+          100.0
+        ]
+      },
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/Line",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          0.20392157137393951
+        ],
+        "size": [
+          0.0,
+          4.0
+        ]
+      },
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/FrontFullscreenRoot/FrontFade",
+        "tint": [
+          0.9450980424880981,
+          0.9490196108818054,
+          0.9215686321258545,
+          1.0
+        ],
+        "size": [
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "prefab": "message-topcell",
+        "object": "MessageTopListCell/Border",
+        "tint": [
+          0.0,
+          0.0,
+          0.0,
+          0.5490195751190186
+        ],
+        "size": [
+          960.0,
+          4.0
+        ]
+      },
+      {
+        "prefab": "message-top",
+        "object": "MessageTopScreen/ScreenCanvas/FrontFullscreenRoot/FrontFade",
+        "tint": [
+          0.9450980424880981,
+          0.9490196108818054,
+          0.9215686321258545,
+          1.0
+        ],
+        "size": [
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "prefab": "message-top",
+        "object": "MessageTopScreen/ScreenCanvas/ScreenRoot/ContentRoot/Banner/Fade",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          0.0
+        ],
+        "size": [
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "prefab": "message-top",
+        "object": "MessageTopScreen/ScreenCanvas/ScreenRoot/ContentRoot/Banner",
+        "tint": [
+          0.4000000059604645,
+          0.4000000059604645,
+          0.4000000059604645,
+          1.0
+        ],
+        "size": [
+          0.0,
+          240.0
+        ]
+      },
+      {
+        "prefab": "telephone",
+        "object": "TelephoneManager/Canvas/Anchor/BackGroundGroup/BackGround",
+        "tint": [
+          0.20000000298023224,
+          0.20000000298023224,
+          0.20000000298023224,
+          1.0
+        ],
+        "size": [
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "prefab": "telephone",
+        "object": "TelephoneManager/Canvas/Anchor/FinishTalkingMask",
+        "tint": [
+          0.0,
+          0.0,
+          0.0,
+          0.501960813999176
+        ],
+        "size": [
+          0.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  "icon_back": {
+    "url": "/images/message-ui/icon_back.png",
+    "size": [
+      116,
+      107
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "3db02bc1065c8411da78b3dd8fcc8418",
+      "pathId": 1
+    },
+    "sha256": "855bdff547fa0ea8fc21fd966c47c89c76da74e8fe348b7492cce3efe479135f",
+    "logicalSize": [
+      128.0,
+      128.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": []
+  },
+  "circle_160px": {
+    "url": "/images/message-ui/circle_160px.png",
+    "size": [
+      160,
+      160
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "5124356cc3c48498abcf6788c7675e38",
+      "pathId": 1
+    },
+    "sha256": "c7cfe0dfc3211831c0454b508ebfd4b126beae0758a8003c03e75516a7214140",
+    "logicalSize": [
+      160.0,
+      160.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": []
+  },
+  "circle_56px": {
+    "url": "/images/message-ui/circle_56px.png",
+    "size": [
+      56,
+      56
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "589a3a71e04724f68ba31ea382f9a728",
+      "pathId": 1
+    },
+    "sha256": "505a378c09c162f0625e629ac851eeae683e4e5f0567ba254e4f959ab3f41e4e",
+    "logicalSize": [
+      56.0,
+      56.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": []
+  },
+  "venus_circle": {
+    "url": "/images/message-ui/venus_circle.png",
+    "size": [
+      510,
+      510
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "58f13ede8dab1453a98c85e44e55ffb6",
+      "pathId": 1
+    },
+    "sha256": "ab6f8ab0b02d1a1f10d5442cee931fc296e9f07ab0d11036c29bc14cf8e8db5f",
+    "logicalSize": [
+      510.0,
+      510.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": [
+      {
+        "prefab": "message-topcell",
+        "object": "MessageTopListCell/MessageThumbnail/ThumbnailBackGround",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          180.0,
+          180.0
+        ]
+      },
+      {
+        "prefab": "telephone",
+        "object": "TelephoneManager/Canvas/Anchor/BackGroundGroup/Ripple",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          0.10196078568696976
+        ],
+        "size": [
+          1760.0,
+          1760.0
+        ]
+      },
+      {
+        "prefab": "telephone",
+        "object": "TelephoneManager/Canvas/Anchor/TelephoneButton",
+        "tint": [
+          0.0784313753247261,
+          0.27450981736183167,
+          1.0,
+          0.6980392336845398
+        ],
+        "size": [
+          256.0,
+          256.0
+        ]
+      },
+      {
+        "prefab": "telephone",
+        "object": "TelephoneManager/Canvas/Anchor/CloseButton",
+        "tint": [
+          1.0,
+          0.23137255012989044,
+          0.23137255012989044,
+          0.6980392336845398
+        ],
+        "size": [
+          256.0,
+          256.0
+        ]
+      },
+      {
+        "prefab": "telephone",
+        "object": "TelephoneManager/Canvas/Anchor/LaterButton",
+        "tint": [
+          1.0,
+          0.23137255012989044,
+          0.23137255012989044,
+          0.6980392336845398
+        ],
+        "size": [
+          256.0,
+          256.0
+        ]
+      },
+      {
+        "prefab": "telephone",
+        "object": "TelephoneManager/Canvas/Anchor/CharacterIcon",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          620.0,
+          620.0
+        ]
+      }
+    ]
+  },
+  "icon_noti": {
+    "url": "/images/message-ui/icon_noti.png",
+    "size": [
+      48,
+      48
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "6ea4465fcc9534ad69b95d08c212a4b8",
+      "pathId": 1
+    },
+    "sha256": "9ec4254c905556328d51866e01abe6db4eeb42db58c5dd44d31688b5814e3198",
+    "logicalSize": [
+      48.0,
+      48.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": [
+      {
+        "prefab": "message-cell",
+        "object": "MessageDetailListCell/Telephone/Noti/Bg",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          48.0,
+          48.0
+        ]
+      },
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/NormalButtonGroup/Telephone/Noti/Bg",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          48.0,
+          48.0
+        ]
+      },
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/MessageSelectButton/Noti/Bg",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          48.0,
+          48.0
+        ]
+      },
+      {
+        "prefab": "message-topcell",
+        "object": "MessageTopListCell/Noti/Bg",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          48.0,
+          48.0
+        ]
+      }
+    ]
+  },
+  "balloon_round_71px": {
+    "url": "/images/message-ui/balloon_round_71px.png",
+    "size": [
+      142,
+      142
+    ],
+    "border": [
+      0.0,
+      71.0,
+      0.0,
+      71.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "7178fb024600340c8a28807885cedef8",
+      "pathId": 1
+    },
+    "sha256": "0773beb0c7ec88a845a6dc6212fa7e78cd48b8e899cb8ebdb08cba45cb4a7319",
+    "logicalSize": [
+      142.0,
+      142.0
+    ],
+    "cssSlice": [
+      0.0,
+      70.0,
+      0.0,
+      70.0
+    ],
+    "instances": []
+  },
+  "frame_circle_120px_8px": {
+    "url": "/images/message-ui/frame_circle_120px_8px.png",
+    "size": [
+      120,
+      120
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "7a24d40940a2e42b9bdd834e2748387d",
+      "pathId": 1
+    },
+    "sha256": "b8fe0814e5c948ac54e4fc9e28db5c975f013dd0d4269726b309411efbfdc707",
+    "logicalSize": [
+      120.0,
+      120.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": []
+  },
+  "arrow_right": {
+    "url": "/images/message-ui/arrow_right.png",
+    "size": [
+      82,
+      121
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "80b4cce7b6b8a43a2b620294d72cabfb",
+      "pathId": 1
+    },
+    "sha256": "9708eae584bfda212246de55b638a85ed2313d02b6527d78a063648766bb9330",
+    "logicalSize": [
+      82.0,
+      136.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": []
+  },
+  "grad_shadow": {
+    "url": "/images/message-ui/grad_shadow.png",
+    "size": [
+      2,
+      7
+    ],
+    "border": [
+      0.0,
+      1.0,
+      0.0,
+      1.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "a1b2d22073d0745329c09ad22c875e4c",
+      "pathId": 1
+    },
+    "sha256": "e1dab9130263c35cfb9ea6dff7f12194e085ba85575033aba0241e7453c1a33f",
+    "logicalSize": [
+      2.0,
+      7.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": []
+  },
+  "selectable_icon": {
+    "url": "/images/message-ui/selectable_icon.png",
+    "size": [
+      48,
+      48
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "a4b2e1449b09b4c768c6ead32824faf8",
+      "pathId": 1
+    },
+    "sha256": "6499f38bcee23f6490dddfd2bed48f9fea8651a170b233207c77c177fd978334",
+    "logicalSize": [
+      48.0,
+      48.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": [
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/SelectMessageArea/SelectMessageB/SelectedIcon",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          48.0,
+          48.0
+        ]
+      },
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/SelectMessageArea/SelectMessageC/SelectedIcon",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          48.0,
+          48.0
+        ]
+      },
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/SelectMessageArea/SelectMessageA/SelectedIcon",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          48.0,
+          48.0
+        ]
+      }
+    ]
+  },
+  "icon_Photo": {
+    "url": "/images/message-ui/icon_photo.png",
+    "size": [
+      116,
+      96
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "ac622090911ee41fbb4399099f0a272e",
+      "pathId": 1
+    },
+    "sha256": "68bafbfa051c1d532a79b1bf1df1976b43cd2f5fa14ffe254f45e147111f3b70",
+    "logicalSize": [
+      128.0,
+      128.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": [
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/NormalButtonGroup/Picture",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          96.0,
+          96.0
+        ]
+      }
+    ]
+  },
+  "round_shadow_20px": {
+    "url": "/images/message-ui/round_shadow_20px.png",
+    "size": [
+      106,
+      90
+    ],
+    "border": [
+      44.0,
+      60.0,
+      60.0,
+      60.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "ac8d046aeba0d45609702350fd745d3b",
+      "pathId": 1
+    },
+    "sha256": "0e5dafe1fb3ea3d13ae8f5d1cc6c81659818ab82cd47ea150cd4d80574c839e8",
+    "logicalSize": [
+      120.0,
+      104.0
+    ],
+    "cssSlice": [
+      37.23076923076923,
+      52.0,
+      50.76923076923077,
+      52.0
+    ],
+    "instances": []
+  },
+  "round_shadow_80px": {
+    "url": "/images/message-ui/round_shadow_80px.png",
+    "size": [
+      208,
+      206
+    ],
+    "border": [
+      94.0,
+      111.0,
+      126.0,
+      111.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "aedf699f175d943c7b929dafd8ebb57a",
+      "pathId": 1
+    },
+    "sha256": "4cd6eae99ff9cbca855046eafa68d47ecc05aebddfcdd892765ac9ab36d5e370",
+    "logicalSize": [
+      222.0,
+      220.0
+    ],
+    "cssSlice": [
+      87.16363636363636,
+      103.0,
+      116.83636363636363,
+      103.0
+    ],
+    "instances": []
+  },
+  "x_mark": {
+    "url": "/images/message-ui/x_mark.png",
+    "size": [
+      63,
+      63
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "afa0e7e8649e44720b7630072ed48141",
+      "pathId": 1
+    },
+    "sha256": "98e39039f04703511555c34c81ac0344464cb358ec52685b97c868ce9a6fec0c",
+    "logicalSize": [
+      63.0,
+      63.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": [
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/SelectButtonGroup/CloseButton",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          50.0,
+          50.0
+        ]
+      }
+    ]
+  },
+  "icon_pause": {
+    "url": "/images/message-ui/icon_pause.png",
+    "size": [
+      117,
+      116
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "b54303a2b6b90449bb088b9691c6dcc6",
+      "pathId": 1
+    },
+    "sha256": "599fb8ba08d50364c26fde755f9b86012aa65fda31a29045aaf4cdef14452789",
+    "logicalSize": [
+      128.0,
+      128.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": []
+  },
+  "icon_replay": {
+    "url": "/images/message-ui/icon_replay.png",
+    "size": [
+      200,
+      180
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "b891ea6f034fb4b7dba1c5ea01a792ef",
+      "pathId": 1
+    },
+    "sha256": "2ddb45e271024f0d3cd90e27e9c2a729fda5ee89066e72f7de55f495ac880d7b",
+    "logicalSize": [
+      200.0,
+      200.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": []
+  },
+  "icon_cross": {
+    "url": "/images/message-ui/icon_cross.png",
+    "size": [
+      96,
+      105
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "bbabc3604ffba4bcfac3be13308ef069",
+      "pathId": 1
+    },
+    "sha256": "c4ed477daf91b3dbb3ea95ca91f664cbfd5bc39dfe88e4de993acdaf79149dda",
+    "logicalSize": [
+      128.0,
+      128.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": [
+      {
+        "prefab": "telephone",
+        "object": "TelephoneManager/Canvas/Anchor/CloseButton/Icon",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          128.0,
+          128.0
+        ]
+      },
+      {
+        "prefab": "telephone",
+        "object": "TelephoneManager/Canvas/Anchor/LaterButton/Icon",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          128.0,
+          128.0
+        ]
+      }
+    ]
+  },
+  "balloon_round_44px": {
+    "url": "/images/message-ui/balloon_round_44px.png",
+    "size": [
+      90,
+      88
+    ],
+    "border": [
+      44.0,
+      45.0,
+      44.0,
+      45.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "ddf58a1f309b34a1c8c814c8d2622816",
+      "pathId": 1
+    },
+    "sha256": "9860ee00366a61c9c433b689a0ef747c1768b23e08c4bd009be3771104c4294f",
+    "logicalSize": [
+      90.0,
+      88.0
+    ],
+    "cssSlice": [
+      43.0,
+      44.0,
+      43.0,
+      44.0
+    ],
+    "instances": [
+      {
+        "prefab": "message-cell",
+        "object": "MessageDetailListCell/SelfMessage/MessageArea",
+        "tint": [
+          0.16078431904315948,
+          0.9921568632125854,
+          0.4313725531101227,
+          1.0
+        ],
+        "size": [
+          192.010009765625,
+          88.00999450683594
+        ]
+      },
+      {
+        "prefab": "message-cell",
+        "object": "MessageDetailListCell/Telephone",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          240.0,
+          240.0
+        ]
+      },
+      {
+        "prefab": "message-cell",
+        "object": "MessageDetailListCell/CharaMessage/MessageArea",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          192.010009765625,
+          88.00999450683594
+        ]
+      }
+    ]
+  },
+  "icon_phone": {
+    "url": "/images/message-ui/icon_phone.png",
+    "size": [
+      62,
+      82
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "de4297b1f6dd5401eb4ada648d42eaf2",
+      "pathId": 1
+    },
+    "sha256": "27546a612e6b9179045a1e46d63cd1be2c34a269b29e0c5f892aa9481346ce19",
+    "logicalSize": [
+      88.0,
+      88.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": []
+  },
+  "icon_tell": {
+    "url": "/images/message-ui/icon_tell.png",
+    "size": [
+      114,
+      116
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "df4d50375f25048799683ac1cf2d3044",
+      "pathId": 1
+    },
+    "sha256": "790212c8b5670406deb6bd49c35a47b5d3817016530d15cbd1ab2ab26b0cd6ef",
+    "logicalSize": [
+      128.0,
+      128.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": [
+      {
+        "prefab": "message-cell",
+        "object": "MessageDetailListCell/Telephone/Icon",
+        "tint": [
+          0.0,
+          0.0,
+          0.0,
+          0.8274509906768799
+        ],
+        "size": [
+          77.0,
+          77.0
+        ]
+      },
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/NormalButtonGroup/Telephone",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          96.0,
+          96.0
+        ]
+      },
+      {
+        "prefab": "telephone",
+        "object": "TelephoneManager/Canvas/Anchor/TelephoneButton/Icon",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          136.0,
+          136.0
+        ]
+      }
+    ]
+  },
+  "icon_play": {
+    "url": "/images/message-ui/icon_play.png",
+    "size": [
+      130,
+      150
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "eb98b59b45c2748c2b78ef1ff97d6185",
+      "pathId": 1
+    },
+    "sha256": "20f9b812a4e05ab337ea32bbf3a08be3cad4532f9dc698109e0e36685c27ef49",
+    "logicalSize": [
+      130.0,
+      150.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": []
+  },
+  "rect_bottom_shadow": {
+    "url": "/images/message-ui/rect_bottom_shadow.png",
+    "size": [
+      16,
+      14
+    ],
+    "border": [
+      0.0,
+      0.0,
+      13.0,
+      0.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "f29746466cfc24220abe8d862534fafc",
+      "pathId": 1
+    },
+    "sha256": "4ed606ac49b169a8e6312853f2888ab617007acef1519fa6e6b81f330bceb3d5",
+    "logicalSize": [
+      16.0,
+      14.0
+    ],
+    "cssSlice": [
+      0.0,
+      0.0,
+      13.0,
+      0.0
+    ],
+    "instances": [
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/ScreenHeader/Background",
+        "tint": [
+          0.20000000298023224,
+          0.20000000298023224,
+          0.20000000298023224,
+          1.0
+        ],
+        "size": [
+          0.0,
+          12.04736328125
+        ]
+      },
+      {
+        "prefab": "message-top",
+        "object": "MessageTopScreen/ScreenCanvas/ScreenRoot/ScreenHeader/Background",
+        "tint": [
+          0.20000000298023224,
+          0.20000000298023224,
+          0.20000000298023224,
+          1.0
+        ],
+        "size": [
+          0.0,
+          -947.95263671875
+        ]
+      }
+    ]
+  },
+  "selectable_message_background": {
+    "url": "/images/message-ui/selectable_message_background.png",
+    "size": [
+      102,
+      102
+    ],
+    "border": [
+      51.0,
+      51.0,
+      51.0,
+      51.0
+    ],
+    "pixelsPerUnit": 100.0,
+    "source": {
+      "apk": "base.apk",
+      "file": "f971bd1e6f94f4539927cbf3a7186605",
+      "pathId": 1
+    },
+    "sha256": "fc928a64e6462485d3b93551e94e3bdd9ea17372adf1654ac03dc403001ef946",
+    "logicalSize": [
+      102.0,
+      102.0
+    ],
+    "cssSlice": [
+      50.0,
+      50.0,
+      50.0,
+      50.0
+    ],
+    "instances": [
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/SelectMessageArea/SelectMessageB/Bar",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          800.0,
+          104.0
+        ]
+      },
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/SelectMessageArea/SelectMessageA/Bar",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          800.0,
+          104.0
+        ]
+      },
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/ScreenRoot/MessageDetailFooter/SelectMessageArea/SelectMessageC/Bar",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          800.0,
+          104.0
+        ]
+      }
+    ]
+  },
+  "ip_bg": {
+    "url": "/images/message-ui/ip_bg.png",
+    "size": [
+      244,
+      354
+    ],
+    "source": {
+      "file": "c63a210cc8ca244faaba92542a5eae7e",
+      "pathId": 1
+    },
+    "sha256": "98f4a49ddd8f9abe62dfb9acd69b542309d8f301984f516dbc2be85f39d5297e",
+    "instances": [
+      {
+        "prefab": "message-screen",
+        "object": "MessageDetailScreen/ScreenCanvas/FullscreenRoot/ScreenBackground",
+        "tint": [
+          0.0,
+          0.0,
+          0.0,
+          0.10196078568696976
+        ],
+        "rect": {
+          "m_GameObject": {
+            "m_FileID": 0,
+            "m_PathID": 50
+          },
+          "m_LocalRotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 1.0
+          },
+          "m_LocalPosition": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "m_LocalScale": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          },
+          "m_Children": [],
+          "m_Father": {
+            "m_FileID": 0,
+            "m_PathID": 134
+          },
+          "m_AnchorMin": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "m_AnchorMax": {
+            "x": 1.0,
+            "y": 1.0
+          },
+          "m_AnchoredPosition": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "m_SizeDelta": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "m_Pivot": {
+            "x": 0.5,
+            "y": 0.5
+          }
+        }
+      },
+      {
+        "prefab": "message-top",
+        "object": "MessageTopScreen/ScreenCanvas/FullscreenRoot/ScreenBackground",
+        "tint": [
+          0.0,
+          0.0,
+          0.0,
+          0.10196078568696976
+        ],
+        "rect": {
+          "m_GameObject": {
+            "m_FileID": 0,
+            "m_PathID": 5
+          },
+          "m_LocalRotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 1.0
+          },
+          "m_LocalPosition": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "m_LocalScale": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          },
+          "m_Children": [],
+          "m_Father": {
+            "m_FileID": 0,
+            "m_PathID": 54
+          },
+          "m_AnchorMin": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "m_AnchorMax": {
+            "x": 1.0,
+            "y": 1.0
+          },
+          "m_AnchoredPosition": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "m_SizeDelta": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "m_Pivot": {
+            "x": 0.5,
+            "y": 0.5
+          }
+        }
+      }
+    ],
+    "animation": {
+      "component": "IPImageUvScroll",
+      "shader": "Solis/UI/ScrollableIP",
+      "uvSpeed": [
+        0.05000000074505806,
+        -0.05000000074505806
+      ],
+      "backgroundColor": [
+        0.30196078431372547,
+        0.30196078431372547,
+        0.30196078431372547,
+        1
+      ],
+      "tint": [
+        0,
+        0,
+        0,
+        0.10196078431372549
+      ],
+      "tileSize": [
+        244,
+        354
+      ],
+      "referenceSize": [
+        1080,
+        1920
+      ],
+      "periodSeconds": 20
+    }
+  },
+  "indicator": {
+    "url": "/images/message-ui/indicator.png",
+    "size": [
+      256,
+      8
+    ],
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "source": {
+      "apk": "base.apk",
+      "file": "6158542d642ce4aa2a63ac21e2b55223",
+      "pathId": 1
+    },
+    "sha256": "22bdfa1595054b3dd241bec8f49059ee78c0c690c996127bef040211d9bc52dc",
+    "cssSlice": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "instances": [
+      {
+        "prefab": "history-sheet",
+        "object": "TalkHistoryActionSheet/Canvas/Root/UIContentArea/SheetContainer/Header/ExtendableIndicator/image",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          230.0,
+          10.0
+        ]
+      }
+    ]
+  },
+  "icon_Venus": {
+    "url": "/images/message-ui/icon_venus.png",
+    "size": [
+      112,
+      118
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "source": {
+      "apk": "base.apk",
+      "file": "7276ff5bccd2e4c52828254b7f26b687",
+      "pathId": 1
+    },
+    "sha256": "e95bbad7a6f2fe9f62e8bafd28f3965a74c8adcda30e74c7648b6e9e34491092",
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": [
+      {
+        "prefab": "history-sheet",
+        "object": "TalkHistoryActionSheet/Canvas/Root/UIContentArea/SheetContainer/Background/Header/Logo",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          128.0,
+          128.0
+        ]
+      }
+    ]
+  },
+  "toast_base": {
+    "url": "/images/message-ui/toast_base.png",
+    "size": [
+      120,
+      120
+    ],
+    "border": [
+      60.0,
+      60.0,
+      60.0,
+      60.0
+    ],
+    "source": {
+      "apk": "base.apk",
+      "file": "d34a59ea3813241358fd2ae4956f316b",
+      "pathId": 1
+    },
+    "sha256": "1543d0a4008370224d212821a443acf40979a8baf0263d7375acf602131bc52e",
+    "cssSlice": [
+      59.0,
+      59.0,
+      59.0,
+      59.0
+    ],
+    "instances": [
+      {
+        "prefab": "history-cell",
+        "object": "TalkHistoryPageListCell/HistoryView/Choise3/SelectMask",
+        "tint": [
+          0.0784313753247261,
+          0.1568627506494522,
+          1.0,
+          0.7859588861465454
+        ],
+        "size": [
+          800.0,
+          104.0
+        ]
+      },
+      {
+        "prefab": "history-cell",
+        "object": "TalkHistoryPageListCell/HistoryView/Choise2",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          800.0,
+          104.0
+        ]
+      },
+      {
+        "prefab": "history-cell",
+        "object": "TalkHistoryPageListCell/HistoryView/Choise4",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          800.0,
+          104.0
+        ]
+      },
+      {
+        "prefab": "history-cell",
+        "object": "TalkHistoryPageListCell/HistoryView/Choise1",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          800.0,
+          104.0
+        ]
+      },
+      {
+        "prefab": "history-cell",
+        "object": "TalkHistoryPageListCell/HistoryView/Choise3",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          800.0,
+          104.0
+        ]
+      },
+      {
+        "prefab": "history-cell",
+        "object": "TalkHistoryPageListCell/HistoryView/Choise1/SelectMask",
+        "tint": [
+          0.0784313753247261,
+          0.1568627506494522,
+          1.0,
+          0.7859588861465454
+        ],
+        "size": [
+          800.0,
+          104.0
+        ]
+      },
+      {
+        "prefab": "history-cell",
+        "object": "TalkHistoryPageListCell/HistoryView/Choise4/SelectMask",
+        "tint": [
+          0.0784313753247261,
+          0.1568627506494522,
+          1.0,
+          0.7859588861465454
+        ],
+        "size": [
+          800.0,
+          104.0
+        ]
+      },
+      {
+        "prefab": "history-cell",
+        "object": "TalkHistoryPageListCell/HistoryView/Choise2/SelectMask",
+        "tint": [
+          0.0784313753247261,
+          0.1568627506494522,
+          1.0,
+          0.7859588861465454
+        ],
+        "size": [
+          800.0,
+          104.0
+        ]
+      }
+    ]
+  },
+  "circle": {
+    "url": "/images/message-ui/circle.png",
+    "size": [
+      80,
+      80
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "source": {
+      "apk": "base.apk",
+      "file": "e25c5d3aea8844c99b3b16a63b1fe2d3",
+      "pathId": 2
+    },
+    "sha256": "48780c0985eddfb50dc7228278ded11f45f8d2519671c3ba78241c77edd29b5c",
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": [
+      {
+        "prefab": "history-sheet",
+        "object": "TalkHistoryActionSheet/Canvas/Root/UIContentArea/SheetContainer/Background/RightCircle",
+        "tint": [
+          0.9411764740943909,
+          0.9411764740943909,
+          0.9411764740943909,
+          1.0
+        ],
+        "size": [
+          120.0,
+          120.0
+        ]
+      },
+      {
+        "prefab": "history-sheet",
+        "object": "TalkHistoryActionSheet/Canvas/Root/UIContentArea/SheetContainer/ContentContainer/ContentMask/ContentViewport/Content/TalkHistoryPageList/PageController/ActiveImage",
+        "tint": [
+          0.0784313753247261,
+          0.1568627506494522,
+          1.0,
+          1.0
+        ],
+        "size": [
+          24.0,
+          24.0
+        ]
+      },
+      {
+        "prefab": "history-sheet",
+        "object": "TalkHistoryActionSheet/Canvas/Root/UIContentArea/SheetContainer/Background/LeftCircle",
+        "tint": [
+          0.9411764740943909,
+          0.9411764740943909,
+          0.9411764740943909,
+          1.0
+        ],
+        "size": [
+          120.0,
+          120.0
+        ]
+      }
+    ]
+  },
+  "waiting_dot": {
+    "url": "/images/message-ui/waiting_dot.png",
+    "size": [
+      80,
+      80
+    ],
+    "border": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "source": {
+      "apk": "base.apk",
+      "file": "a94e652fd41b946859a1dc5f8ba48e69",
+      "pathId": 2
+    },
+    "sha256": "d847dca6dbc44522c4fa74b50680ab99f7f5b9f28ec7001e29aa993653bee258",
+    "cssSlice": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "instances": [
+      {
+        "prefab": "telephone",
+        "object": "TelephoneManager/Canvas/Anchor/CallingMessage/WaitingAnimation/WaitingIcon3",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          25.0,
+          25.0
+        ]
+      },
+      {
+        "prefab": "telephone",
+        "object": "TelephoneManager/Canvas/Anchor/CallingMessage/WaitingAnimation/WaitingIcon2",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          25.0,
+          25.0
+        ]
+      },
+      {
+        "prefab": "telephone",
+        "object": "TelephoneManager/Canvas/Anchor/CallingMessage/WaitingAnimation/WaitingIcon1",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "size": [
+          25.0,
+          25.0
+        ]
+      }
+    ]
+  }
+}

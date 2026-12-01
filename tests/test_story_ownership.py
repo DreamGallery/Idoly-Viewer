@@ -15,9 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def master_tables():
-    return {name: [] for name in ['Character', 'CharacterGroup', 'Card', 'CardEvolution',
+    tables = {name: [] for name in ['Character', 'CharacterGroup', 'Card', 'CardEvolution',
         'Story', 'StoryPart', 'EventStory', 'ExtraStory', 'ExtraStoryPart',
-        'LoveStoryEpisode', 'Skill', 'PhotoAllInOne']}
+        'LoveStoryEpisode', 'Skill', 'PhotoAllInOne', 'Message', 'MessageGroup', 'Telephone']}
+    tables['Setting'] = [{'id': '1', 'characterMotifAssetId': 'idol-00'}]
+    return tables
 
 
 def episode(story_id, asset):
@@ -128,6 +130,9 @@ class StoryOwnershipPipelineTest(unittest.TestCase):
                 'description': 'After Story', 'episodes': [
                     {**episode(f'{event_id}-{n:03}', asset), 'episode': n} for n, asset in enumerate(assets, 1)
                 ]}]
+            tables['MessageGroup'] = [{'id': 'group', 'characterIds': []}]
+            tables['Message'] = [{'id': 'message-one', 'messageGroupId': 'group', 'details': [
+                {'messageDetailId': '1', 'text': 'Message original text'}]}]
             for name, rows in tables.items():
                 (master/(name+'.json')).write_text(json.dumps(rows))
             for file in ['glossary/names.json', 'glossary/terms.json', 'master/zh-Hans/Story.json']:
@@ -158,6 +163,10 @@ class StoryOwnershipPipelineTest(unittest.TestCase):
             catalog = json.loads((output/'catalog.json').read_text())
             directory = json.loads((output/'directory.json').read_text())
             updates = json.loads((output/'updates.json').read_text())
+            messages = json.loads((output/'messages.json').read_text())
+            thread = json.loads((output/'messages/message-one.json').read_text())
+            self.assertEqual(messages['contacts'][0]['threads'][0]['url'], '/data/messages/message-one.json')
+            self.assertEqual(thread['messages'][0]['text'], 'Message original text')
             ids = ['adv_'+asset for asset in assets]
             self.assertNotIn('main:unmapped', directory['nodes'])
             node = directory['nodes'][event_id]

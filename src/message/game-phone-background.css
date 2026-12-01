@@ -1,0 +1,7 @@
+.game-phone-background{position:absolute;inset:0;overflow:hidden;pointer-events:none;user-select:none;isolation:isolate}
+.game-phone-background-stage{position:absolute;left:50%;top:50%;transform-origin:center}
+.game-phone-background-portrait{position:absolute;left:50%;top:50%;visibility:hidden;max-width:none;will-change:transform}
+.game-phone-background-layer{position:absolute;left:50%;top:50%;will-change:transform}
+.game-phone-background-copy{position:absolute;inset:0}
+.game-phone-background-copy>img{position:absolute;display:block;max-width:none;object-fit:fill;transform-origin:center}
+@media(prefers-reduced-motion:reduce){.game-phone-background-layer,.game-phone-background-portrait{will-change:auto}}

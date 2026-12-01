@@ -111,7 +111,7 @@ def materialize_snapshot(root,stage,manifest,workers,voice_encoding=VoiceEncodin
         def process(job):
             kind,name,names=job
             try:
-                bank=plan['voices'][name] if kind=='voice' else plan['videos'][name] if kind=='video' else name
+                bank=plan['voices'][name] if kind=='voice' else plan['videos'][name] if kind=='video' else plan.get('imageSources',{}).get(name,name)
                 encoding=encoding_for_bank(bank,voice_encoding)
                 extension={'image':'.webp','voice':encoding.extension,'video':'.mp4'}[kind]
                 cached=root/'cache/media'/plan['assets'][bank]['md5']

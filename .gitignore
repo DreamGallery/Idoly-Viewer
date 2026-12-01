@@ -32,6 +32,9 @@ public/images/*
 !public/images/photos/
 public/images/photos/*
 !public/images/photos/photo_frame_5.png
+!public/images/message-ui/
+public/images/message-ui/*
+!public/images/message-ui/*.png
 
 # Credentials and private machine configuration (examples are safe to commit)
 .env*

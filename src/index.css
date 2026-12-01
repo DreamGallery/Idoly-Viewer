@@ -167,8 +167,8 @@ body::before{content:"";position:fixed;inset:-439px;z-index:-1;pointer-events:no
 .photo-preview-image>.photo-rarity-frame{position:absolute;inset:0;display:block;padding:0;border:1px solid transparent;border-image-slice:12;border-image-width:4.65% 2.61%;border-image-repeat:stretch;pointer-events:none}
 .card-lightbox>.photo-preview-image{max-width:86vw}
 
-/* Shared rounded dropdowns for the collaboration and update filters. */
-.filterbar select,.work-page select,.work-editor select{
+/* Shared rounded dropdowns. */
+.filterbar select,.work-page select,.work-editor select,.phone-speed select{
  appearance:none;
  -webkit-appearance:none;
  min-height:42px;
@@ -186,9 +186,9 @@ body::before{content:"";position:fixed;inset:-439px;z-index:-1;pointer-events:no
  cursor:pointer;
  transition:border-color .18s,box-shadow .18s,background-color .18s;
 }
-.filterbar select:hover,.work-page select:hover,.work-editor select:hover{border-color:#aeb9db;background-color:#fafbff}
-.filterbar select:focus-visible,.work-page select:focus-visible,.work-editor select:focus-visible{outline:0;border-color:#777ff0;box-shadow:0 0 0 3px #353dff14}
-[data-theme=dark] .filterbar select,[data-theme=dark] .work-page select,[data-theme=dark] .work-editor select{background-color:#262b33;color:#e5e4e1;border-color:#555d70}
+.filterbar select:hover,.work-page select:hover,.work-editor select:hover,.phone-speed select:hover{border-color:#aeb9db;background-color:#fafbff}
+.filterbar select:focus-visible,.work-page select:focus-visible,.work-editor select:focus-visible,.phone-speed select:focus-visible{outline:0;border-color:#777ff0;box-shadow:0 0 0 3px #353dff14}
+[data-theme=dark] .filterbar select,[data-theme=dark] .work-page select,[data-theme=dark] .work-editor select,[data-theme=dark] .phone-speed select{background-color:#262b33;color:#e5e4e1;border-color:#555d70}
 
 /* Main covers already carry alpha-rounded corners; no square backing may show through. */
 .story-directory[data-category="main"] .directory-card-grid>.directory-group:has(>.group-cover-preview){background:transparent;border:0}

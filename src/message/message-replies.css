@@ -1,0 +1,93 @@
+/* MessageDetailFooter: 300ms OutQuad resize, 100ms icon cross-fades. */
+.message-game-controls {
+  flex: none;
+  position: relative;
+  background: #333;
+  --reply-ease: cubic-bezier(.333333, .666667, .666667, 1);
+}
+.message-game-footer { position: relative; height: clamp(62px, 18.52cqw, 90px); }
+.message-history-actions {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  display: flex; gap: 6px; transition: opacity .1s linear .15s;
+}
+.message-history-actions button, .message-choice-close {
+  border: 0; background: none; color: white !important; padding: 7px;
+  min-width: 38px; min-height: 44px;
+}
+.message-select-button {
+  position: absolute; top: 50%; left: 108px; right: 14px; transform: translateY(-50%);
+  border: 0; background: none; color: white !important; min-width: 0;
+  height: clamp(40px, 9.63cqw, 54px); padding: 0 16px;
+  justify-content: flex-start !important; text-align: left;
+  font-size: clamp(14px, 3.7cqw, 18px) !important;
+  transition: left .3s var(--reply-ease), right .3s var(--reply-ease);
+}
+.message-select-button:disabled { opacity: 1; color: #787878 !important; }
+.message-select-button > span:last-child { position: relative; }
+.message-select-highlight, .message-choice-highlight { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.message-game-choices button > span.message-choice-highlight { position: absolute; }
+.message-select-button > .game-sprite-surface, .message-select-highlight { transition: opacity .1s linear; }
+.message-select-button:not(:disabled) > .game-sprite-surface { opacity: 0; }
+.message-select-button:not(:disabled)[aria-expanded=false] .message-select-label { animation: game-message-select-label 2s linear infinite; }
+.message-select-button:not(:disabled)[aria-expanded=false] .message-select-highlight { animation: game-message-select-surface 2s linear infinite; }
+.message-choice-close {
+  position: absolute; right: max(4px, calc(7.4074% - 19px)); top: 50%; transform: translateY(-50%);
+  opacity: 0; pointer-events: none; transition: opacity .1s linear;
+}
+.message-choice-close .game-ui-icon { width: clamp(18px, 4.63cqw, 25px); height: clamp(18px, 4.63cqw, 25px); }
+.is-selecting .message-history-actions { opacity: 0; pointer-events: none; transition-delay: 0s; }
+.is-selecting .message-select-button { left: 12.963%; right: 12.963%; }
+.is-selecting .message-select-button > .game-sprite-surface { opacity: 0; }
+.is-selecting .message-select-label { opacity: 1; }
+.is-selecting .message-select-highlight { opacity: .15; }
+.is-selecting .message-choice-close { opacity: 1; pointer-events: auto; }
+.message-choices-reveal { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s var(--reply-ease); }
+.is-selecting .message-choices-reveal { grid-template-rows: 1fr; }
+.message-choices-clip { overflow: hidden; min-height: 0; }
+.message-game-choices {
+  display: grid; gap: 3.333cqw; padding: 3.7cqw 12.963% 5.55cqw;
+  border-top: 1px solid #ffffff34; max-height: 45vh; overflow-y: auto;
+  opacity: 0; transition: opacity .1s linear; scrollbar-width: thin;
+}
+.is-selecting .message-game-choices { opacity: 1; transition-delay: .1s; }
+.message-game-choices button {
+  position: relative; min-height: clamp(44px, 9.63cqw, 56px);
+  padding: 8px 16px; border: 0; background: none; color: white !important;
+  justify-content: flex-start; text-align: left; line-height: 1.4;
+  font-size: clamp(14px, 4.444cqw, 22px); transition: none;
+}
+.message-game-choices button:disabled { opacity: 1; }
+.message-game-choices button:active .message-choice-highlight { opacity: 1; }
+.message-game-choices button > span:last-child { position: relative; }
+.message-game-choices button:focus-visible { outline-color: #aaa; }
+.message-game-line { animation: game-message-enter .3s linear both; }
+.message-game-line > .message-avatar, .message-game-line > .message-bubble-wrap {
+  animation: game-message-rise .3s cubic-bezier(.333333, 1, .666667, 1) both;
+}
+/* Original MessageCell waiting dots: 25px diameter/jump, 40px centers on the 1080px game canvas. */
+.message-typing-dots {
+  --typing-dot-size: min(2.314815cqw, 8.333333px);
+  display: flex; align-items: center; gap: min(1.388889cqw, 5px);
+  min-height: 37px; padding: 0 2px; color: #fff;
+}
+.message-typing-dots > .game-ui-icon {
+  width: var(--typing-dot-size); height: var(--typing-dot-size); opacity: 0;
+  animation: game-message-typing-dot 1.833333s linear infinite;
+}
+.message-typing-dots > .game-ui-icon:nth-child(2) { animation-delay: .166667s; }
+.message-typing-dots > .game-ui-icon:nth-child(3) { animation-delay: .333333s; }
+@keyframes game-message-typing-dot {
+  0% { opacity: 1; transform: translateY(0); animation-timing-function: cubic-bezier(.333333,.666667,.666667,1); }
+  13.6364% { opacity: 1; transform: translateY(calc(-1 * var(--typing-dot-size))); animation-timing-function: cubic-bezier(.333333,0,.666667,.333333); }
+  27.2727%, 100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes game-message-enter { from { opacity: 0; } to { opacity: 1; } }
+@keyframes game-message-rise { from { transform: translateY(9.259cqw); } to { transform: translateY(0); } }
+@keyframes game-message-select-label { 0%, 100% { opacity: 0; } 25%, 75% { opacity: 1; } }
+@keyframes game-message-select-surface { 0%, 100% { opacity: 0; } 25%, 75% { opacity: .15; } }
+@media (prefers-reduced-motion: reduce) {
+  .message-game-controls *, .message-game-line, .message-game-line > *, .message-typing-dots > * { animation: none !important; transition: none !important; }
+  .message-typing-dots > .game-ui-icon { opacity: 1; }
+  .message-select-button:not(:disabled) .message-select-label { opacity: 1; }
+  .message-select-button:not(:disabled) .message-select-highlight { opacity: .15; }
+}

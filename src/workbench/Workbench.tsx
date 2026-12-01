@@ -1,3 +1,4 @@
+import { buildSpeakerAvatarMap, resolveSpeaker, type ChapterSpeakerAvatar } from '../speaker-avatars';
 import type { IdolyVoices } from '../StoryChapter';
 import { taskDatePages } from './date-pages';
 import { TaskExport } from './TaskExport';
@@ -163,23 +164,21 @@ export function WorkbenchPage() {
     </section>
   </section>;
 }
-function Speaker({ name, index, choice, title }: { name: string; index: number; choice: boolean; title: boolean }) {
+function Speaker({ name, index, choice, title, sourceAvatar }: { name: string; index: number; choice: boolean; title: boolean; sourceAvatar?: string }) {
   const catalog = useCatalog();
-  const normalize = (value: string) => value.replace(/\s+/g, '');
-  const matches = (catalog.speaker_avatars || catalog.characters.map(c => ({ ...c, aliases: [c.name, c.first_name] })))
-    .filter(c => c.aliases.some(alias => normalize(alias) === normalize(name)));
-  const avatar = matches.length === 1 ? matches[0].avatar : null;
-  const label = name === '{user}' ? '经纪人' : matches[0]?.name || name || (title ? '标题' : choice ? '选项' : '旁白');
-  const [failed, setFailed] = useState(false);
-  return <div className="work-speaker"><span className="work-speaker-avatar">{avatar && !failed ? <img src={avatar} alt="" loading="lazy" onError={() => setFailed(true)} /> : <UserRound size={24} aria-hidden="true" />}</span><small>{String(index + 1).padStart(3, '0')} · {label}</small></div>;
+  const speaker = resolveSpeaker(catalog, name);
+  const avatar = sourceAvatar || speaker?.avatar;
+  const label = name.includes('{user}') ? '经纪人' : speaker?.name || name || (title ? '标题' : choice ? '选项' : '旁白');
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  return <div className="work-speaker"><span className="work-speaker-avatar">{avatar && failedUrl !== avatar ? <img src={avatar} alt="" loading="lazy" onError={() => setFailedUrl(avatar)} /> : <UserRound size={24} aria-hidden="true" />}</span><small>{String(index + 1).padStart(3, '0')} · {label}</small></div>;
 }
-const TranslationRow = memo(function TranslationRow({ row, index, clips, disabled, onChange, onPlay }: {
-  row: CsvDataLine; index: number; clips?: ChapterVoices['lines'][number]['clips']; disabled: boolean;
+const TranslationRow = memo(function TranslationRow({ row, index, clips, avatar, disabled, onChange, onPlay }: {
+  row: CsvDataLine; index: number; clips?: ChapterVoices['lines'][number]['clips']; avatar?: string; disabled: boolean;
   onChange: (index: number, value: string) => void; onPlay: (audio: HTMLAudioElement) => void;
 }) {
   const validation = validateTranslation(row.text, row.trans);
   return <article className="work-row"><div className="work-original">
-    <Speaker name={row.name} index={index} choice={row.id.includes(':choice:')} title={row.id.includes(':title:')} />
+    <Speaker sourceAvatar={avatar} name={row.name} index={index} choice={row.id.includes(':choice:')} title={row.id.includes(':title:')} />
     <p>{editorText(row.text).replace(/\n+$/, '')}</p>
     {clips && <VoicePlayer clips={clips} row={index + 1} onPlay={onPlay} />}
   </div><div>
@@ -188,7 +187,7 @@ const TranslationRow = memo(function TranslationRow({ row, index, clips, disable
   </div></article>;
 });
 
-export function ChapterWorkbench({ scriptId, voices, idolyVoices }: { scriptId: string; voices?: ChapterVoices; idolyVoices?: IdolyVoices }) {
+export function ChapterWorkbench({ scriptId, voices, idolyVoices, speakerAvatars }: { scriptId: string; voices?: ChapterVoices; idolyVoices?: IdolyVoices; speakerAvatars?: ChapterSpeakerAvatar[] }) {
   const playingAudio = useRef<HTMLAudioElement | null>(null);
   useEffect(() => () => { playingAudio.current?.pause(); }, []);
   const playVoice = useCallback((audio: HTMLAudioElement) => {
@@ -283,6 +282,7 @@ export function ChapterWorkbench({ scriptId, voices, idolyVoices }: { scriptId: 
     }).catch(e => { if (active && generation === generationCounter.current) setError(message(e)); });
     return () => { active = false; generationCounter.current++; };
   }, [scriptId, storageKey, canCollaborate, readerIdentity, authReady]);
+  const speakerAvatarMap = useMemo(() => buildSpeakerAvatarMap(visibleDoc?.data || [], speakerAvatars), [visibleDoc, speakerAvatars]);
   const draftCsv = useMemo(() => visibleDoc && changed ? toCsvText(visibleDoc) : null, [visibleDoc,changed]);
   useEffect(() => {
     if (draftCsv === null) return;
@@ -476,7 +476,7 @@ export function ChapterWorkbench({ scriptId, voices, idolyVoices }: { scriptId: 
       </form>
       <button aria-pressed={rowFilter.onlyEmpty} onClick={() => applySearch(rowFilter.query, !rowFilter.onlyEmpty)}>只看未翻译</button>
       <span>编辑自动保存到此浏览器；上传需点击「保存 GitHub 草稿」</span>
-    </div><div className="work-rows">{rows?.map(({ row, i }) => <TranslationRow key={i} row={row} index={i} clips={voiceMap.get(i)?.clips} disabled={busy} onChange={editRow} onPlay={playVoice} />)}</div></> : !error && animateLoading && <PageLoading/>}
+    </div><div className="work-rows">{rows?.map(({ row, i }) => <TranslationRow key={i} row={row} index={i} clips={voiceMap.get(i)?.clips} avatar={speakerAvatarMap.get(row.id)} disabled={busy} onChange={editRow} onPlay={playVoice} />)}</div></> : !error && animateLoading && <PageLoading/>}
     {visibleDoc && canCollaborate && <footer className="work-editor-actions">{remoteReady && task && <div className="work-toolbar"><button disabled={busy || active?.activeRole !== role} onClick={() => run(() => submit(false))}>{auth?.local?'保存本地协作草稿':'保存 GitHub 草稿'}</button><button className="work-primary" disabled={busy || active?.activeRole !== role} onClick={() => run(() => submit(true))}>完成{role === 'tr' ? '翻译' : '校对'}</button></div>}
 {error && <p className="work-error" role="alert">{error}</p>}<ActionStatus processing={processing} /></footer>}
     {auth?.canCollaborate && !auth.local && taskCreation !== null && <CreateStoryTask key={scriptId + readerIdentity}

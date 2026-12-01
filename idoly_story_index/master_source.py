@@ -13,7 +13,8 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 TABLES = ('Character', 'CharacterGroup', 'Story', 'StoryPart', 'EventStory',
-          'ExtraStory', 'ExtraStoryPart', 'LoveStoryEpisode', 'Card', 'CardEvolution', 'Skill', 'Music', 'PhotoAllInOne')
+          'ExtraStory', 'ExtraStoryPart', 'LoveStoryEpisode', 'Card', 'CardEvolution', 'Skill', 'Music', 'PhotoAllInOne',
+          'Message', 'MessageGroup', 'Telephone', 'Setting')
 REPO_PATTERN = re.compile(r'^[\w.-]+/[\w.-]+$')
 
 

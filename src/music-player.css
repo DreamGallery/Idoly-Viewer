@@ -11,7 +11,16 @@ body:has(.music-player){padding-bottom:104px}
 [data-theme=dark] .music-player{--music-accent:#b1aafa;--music-panel:#303039}.music-player .music-play{color:#fff}[data-theme=dark] .music-play{background:#7770c4}[data-theme=dark] .music-play:hover{background:#8982d6}
 /* Center the triangle's centroid, rather than its SVG bounding box. */
 .music-play-triangle{transform:translateX(9.7222%)}
-.music-dock{transition:opacity .18s ease}
+.music-dock{transition:opacity .18s ease,transform .28s cubic-bezier(.2,.75,.25,1),visibility 0s}
+.music-edge-button{position:fixed;bottom:0;left:50%;z-index:26;display:flex;align-items:center;justify-content:center;width:56px;min-height:28px;padding:3px 10px calc(3px + env(safe-area-inset-bottom));border:1px solid var(--music-line);border-bottom:0;border-radius:12px 12px 0 0;background:var(--card);color:var(--music-accent);box-shadow:0 -3px 16px #20204712;transform:translateX(-50%);opacity:1;transition:opacity .18s ease,transform .24s cubic-bezier(.2,.75,.25,1),visibility 0s}
+.music-edge-button:before{content:'';position:absolute;inset:-16px 0 0}
+.music-edge-button:hover{background:var(--music-panel)}
+.music-edge-state{display:grid;place-items:center;width:24px;height:21px}
+.music-player button:focus-visible{outline:2px solid var(--music-accent);outline-offset:3px}
+.music-edge-button:focus-visible{outline-offset:-4px}
+.music-player[data-dock=collapsed] .music-dock{opacity:0;transform:translate(-50%,calc(100% + 24px + env(safe-area-inset-bottom)));visibility:hidden;pointer-events:none;transition:opacity .18s ease,transform .28s cubic-bezier(.2,.75,.25,1),visibility 0s .28s}
+.music-player[data-dock=open] .music-edge-button{opacity:0;transform:translate(-50%,100%);visibility:hidden;pointer-events:none;transition:opacity .16s ease,transform .24s cubic-bezier(.2,.75,.25,1),visibility 0s .24s}
+.music-edge-button .music-equalizer{display:flex}
 .music-player[data-panel=open] .music-dock{opacity:0;pointer-events:none}
 .music-dialog[open]{animation:music-panel-in .26s ease-out both}
 .music-dialog[open]::backdrop{animation:music-backdrop-in .26s ease-out both}

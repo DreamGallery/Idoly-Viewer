@@ -13,6 +13,7 @@ from idoly_story_index.game_archive import portable_member, prepare_archives, sn
 from idoly_story_index.master_source import TABLES, artifact_tables, unpack_table
 from idoly_story_index.publish import inventory_for, publish, snapshot_plan, upload_batch
 from idoly_story_index.octo_source import decrypt_bundle
+from idoly_story_index.runtime import fingerprint
 
 
 class MasterTests(unittest.TestCase):
@@ -28,11 +29,31 @@ class MasterTests(unittest.TestCase):
         tables,version=artifact_tables(self.artifact())
         self.assertEqual(set(tables),set(TABLES));self.assertEqual(version,'version-id')
     def test_incomplete_artifact_rejected(self):
-        for missing in ('Story','PhotoAllInOne'):
+        for missing in ('Story','PhotoAllInOne','Message','MessageGroup','Telephone','Setting'):
             with self.subTest(table=missing), self.assertRaises(ValueError):artifact_tables(self.artifact(missing))
     def test_compressed_json_supported_and_schema_checked(self):
         self.assertEqual(json.loads(unpack_table('Reward.json.gz',gzip.compress(b'[{"id":1}]'))),[{'id':1}])
         with self.assertRaises(ValueError):unpack_table('Story.json',b'{}')
+
+
+class ReleaseIdentityTests(unittest.TestCase):
+    def test_message_avatar_and_ui_updates_rebuild_unchanged_source_revisions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            paths = ['scripts/build-idoly-data.py', 'idoly_story_index/message_index.py',
+                     'idoly_story_index/speaker_avatars.py', 'public/images/message-ui/icon_phone.png']
+            for relative in paths:
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b'original')
+            with patch('idoly_story_index.runtime.ROOT', root):
+                identity = fingerprint({'source': 'same', 'translations': 'same', 'octo': 'same'})
+                for relative in paths[1:]:
+                    path = root / relative
+                    path.write_bytes(b'updated')
+                    self.assertNotEqual(fingerprint({'source': 'same', 'translations': 'same', 'octo': 'same'}), identity)
+                    path.write_bytes(b'original')
+                    self.assertEqual(fingerprint({'source': 'same', 'translations': 'same', 'octo': 'same'}), identity)
 
 
 class ArchiveTests(unittest.TestCase):

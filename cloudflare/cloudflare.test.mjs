@@ -190,7 +190,7 @@ test('Idoly snapshot routes preserve MIME, ranges, HEAD, pointer switches and mi
   const req=(path,opts)=>new Request('https://site.test'+path,opts);
   const media='media/'+'d'.repeat(64)+'/voice.wav';
   const files={};
-  for(const path of ['web/data/catalog.json','web/data/directory.json','web/data/updates.json','web/data/media/400001.json','web/catalog/manifest.json']){
+  for(const path of ['web/data/catalog.json','web/data/directory.json','web/data/updates.json','web/data/media/400001.json','web/data/messages.json','web/data/messages/message-card-ai-05-idol-00.json','web/catalog/manifest.json']){
     files[path]='releases/first/'+path;await bucket.put('idoly/'+files[path],'{"ok":true}');
   }
   files['media/voice/voice.wav']=media;files['media/video/card.mp4']='media/'+'e'.repeat(64)+'/card.mp4';
@@ -198,7 +198,7 @@ test('Idoly snapshot routes preserve MIME, ranges, HEAD, pointer switches and mi
   for(const target of [media,files['media/video/card.mp4'],files['media/image/card.webp'],files['web/images/characters/test.png']])await bucket.put('idoly/'+target,'0123456789');
   await bucket.put('idoly/releases/first/file-map.json',JSON.stringify({schema_version:1,files}));
   await bucket.put('idoly/current.json',JSON.stringify({schema_version:1,release:'first'}));
-  for(const path of ['/data/catalog.json','/data/directory.json','/data/updates.json','/data/media/400001.json','/catalog/releases/first/manifest.json'])assert.equal((await data.route(req(path))).status,200);
+  for(const path of ['/data/catalog.json','/data/directory.json','/data/updates.json','/data/media/400001.json','/data/messages.json','/data/messages/message-card-ai-05-idol-00.json','/catalog/releases/first/manifest.json'])assert.equal((await data.route(req(path))).status,200);
   for(const [path,type] of [['/api/media/voice/voice.wav','audio/wav'],['/api/media/video/card.mp4','video/mp4'],['/api/media/image/card.webp','image/webp'],['/images/characters/test.png','image/png']]){
     const full=await data.route(req(path));assert.equal(full.headers.get('Content-Type'),type);assert.equal(full.headers.get('Cache-Control'),'no-store');
     const etag=full.headers.get('ETag');assert.equal(await full.text(),'0123456789');
@@ -225,6 +225,48 @@ test('Idoly snapshot routes preserve MIME, ranges, HEAD, pointer switches and mi
   assert.equal(await pinnedAudio.text(),'789');assert.equal(pinnedAudio.headers.get('X-Idoly-Release'),'first');
   await assert.rejects(()=>data.route(req('/data/catalog.json?release=missing')),{status:404});
   await assert.rejects(()=>data.route(req('/data/catalog.json?release=../bad')),{status:400});
+}));
+
+test('message history, speaker avatars and phone artwork stay pinned after a release switch',()=>fixture(async bucket=>{
+  const data=resources({RESOURCES:bucket,IDOLY_R2_PREFIX:'messages'});
+  const req=(path,opts)=>new Request('https://site.test'+path,opts);
+  const phone='img_chr_full_ai_idol-00__phone_rgba_v1.webp';
+  const index={contacts:[{threads:[{url:'/data/messages/message-card-ai-05-idol-00.json'}]}],
+    speakers:[{avatar:'/api/media/image/speaker.webp'}],uiImages:{'phone.png':'/images/message-ui/phone.png'}};
+  const history={phones:[{backgroundUrl:'/api/media/image/'+phone,cues:[{startMs:0,endMs:1000,text:'原文'}]}]};
+  const payloads={
+    'web/data/messages.json':JSON.stringify(index),
+    'web/data/messages/message-card-ai-05-idol-00.json':JSON.stringify(history),
+    'web/data/media/demo.json':JSON.stringify({speakerAvatars:[{row_id:'1',url:'/api/media/image/speaker.webp'}]}),
+    ['media/image/'+phone]:'phone-image',
+    'media/image/speaker.webp':'speaker-image',
+    'web/images/message-ui/phone.png':'phone-ui',
+  };
+  const files={};
+  for(const [logical,body] of Object.entries(payloads)){
+    const media=logical.startsWith('media/')||logical.startsWith('web/images/');
+    const target=(media?'media/':'text/')+createHash('sha256').update(body).digest('hex')+'/'+logical.split('/').at(-1);
+    files[logical]=target;await bucket.put('messages/'+target,body);
+  }
+  await bucket.put('messages/releases/first/file-map.json',JSON.stringify({schema_version:1,files}));
+  await bucket.put('messages/current.json',JSON.stringify({release:'first'}));
+  assert.deepEqual(await(await data.route(req('/data/messages.json'))).json(),index);
+  await bucket.put('messages/releases/second/web/data/messages.json','{"contacts":[]}');
+  await bucket.put('messages/current.json',JSON.stringify({release:'second'}));
+  assert.deepEqual(await(await data.route(req('/data/messages.json'))).json(),{contacts:[]});
+  for(const [logical,body] of Object.entries(payloads)){
+    const path=logical.startsWith('web/')?'/'+logical.slice(4):'/api/'+logical;
+    const response=await data.route(req(path+'?release=first'));
+    assert.equal(await response.text(),body);assert.equal(response.headers.get('X-Idoly-Release'),'first');
+    assert.match(response.headers.get('Cache-Control'),/immutable/);
+    const head=await data.route(req(path+'?release=first',{method:'HEAD'}));
+    assert.equal(head.status,200);assert.equal(await head.text(),'');
+    assert.equal(Number(head.headers.get('Content-Length')),Buffer.byteLength(body));
+    assert.equal((await data.route(req(path+'?release=first',{method:'POST'}))).status,405);
+  }
+  for(const path of ['/data/messages/missing.json','/data/messages/nested/thread.json','/data/media-plan.json']){
+    await assert.rejects(()=>data.route(req(path+'?release=first')),{status:404});
+  }
 }));
 
 test('download endpoint exposes only the latest five Idoly archives and streams byte ranges',()=>fixture(async bucket=>{

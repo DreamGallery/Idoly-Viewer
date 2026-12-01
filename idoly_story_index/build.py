@@ -17,6 +17,7 @@ from .card_traits import card_traits
 from .exclusions import confirmed_exclusions
 from .text_updates import build_updates
 from .index_visibility import is_indexed_story
+from .speaker_avatars import build_speaker_avatars, script_speaker_avatars
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT.parent
@@ -176,7 +177,9 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
         if image and image in assets and not nodes[key]['images']:
             nodes[key]['images'] = [image_info(image, label)]
         return key
-    used_images = set()
+    catalog['speakerAvatars'], used_images = build_speaker_avatars(
+        tables['Character'], load(translations/'glossary/names.json'), assets)
+    save(output/'catalog.json', catalog)
     def image_info(asset, label):
         used_images.add(asset)
         ratio = 16/9 if asset.startswith(('img_card_full_', 'img_photo_full_phot-birthday-')) else 4/3 if asset.startswith('img_story_parttop_') else 1 if asset.startswith('img_story_partthumb_') else 3 if asset.startswith(('img_story_event_banner_', 'img_banner_l_')) else None
@@ -340,6 +343,8 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
         script=(source/'Resource'/(sid+'.txt')).read_text()
         fields=[f for f in adv.fields(script) if f.key!='name']
         rows=[{'id':adv.csv_identifier(f),'name':f.name,'text':f.source} for f in fields]
+        speaker_avatars, speaker_images = script_speaker_avatars(script, rows, assets)
+        used_images.update(speaker_images)
         voice=voice_links(script,rows,assets,voice_extension)
         for line in voice:
             for clip in line['clips']:
@@ -350,7 +355,7 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
             if asset in assets and not any(x['asset']==asset for x in images):
                 images.append(image_info(asset,'场景预览'))
         story_media[sid]={'group':key,'images':images,'voiceLines':len(voice),'indexVisible':is_indexed_story(s,key,nodes)}
-        save(output/'media'/(sid+'.json'),{'script_id':sid,'source_script_sha256':hashlib.sha256(script.encode()).hexdigest(),'images':images,'voices':{'lines':voice}})
+        save(output/'media'/(sid+'.json'),{'script_id':sid,'source_script_sha256':hashlib.sha256(script.encode()).hexdigest(),'images':images,'voices':{'lines':voice},'speakerAvatars':speaker_avatars})
         counts['voiceLines']+=len(voice)
         counts['storiesWithVoice']+=bool(voice)
     # A missing Card/Story row does not mean the artwork is missing. Only use
@@ -387,6 +392,8 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
     selected_assets={k:assets[k] for k in sorted(selected)}
     selected_assets.update({k:resources[k] for k in used_videos.values()})
     save(output/'media-plan.json',{'revision':octo['revision'],'urlFormat':octo['urlFormat'],'assets':selected_assets,'images':sorted(used_images),'voices':voice_plan,'videos':used_videos})
+    from .message_index import write_message_snapshot
+    write_message_snapshot(master, translations, output, octo, voice_extension=voice_extension)
     save(report,{'stories':len(catalog['stories']),'groups':len(active),'images':len(used_images),'voiceAssets':len(voice_plan),'videoAssets':len(used_videos),'stats':dict(counts)})
     print(json.dumps({'stories':len(catalog['stories']),'groups':len(active),'images':len(used_images),**counts}))
 

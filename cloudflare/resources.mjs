@@ -174,7 +174,7 @@ export function resources(env, options={}) {
       return jsonResponse(request,JSON.parse(story),info.release,Boolean(pinned));
     }
     if(path.startsWith('/data/') || (path.startsWith('/catalog/') && !path.startsWith('/catalog/releases/'))) {
-      if(path.startsWith('/data/')?!/^\/data\/(?:(?:catalog|directory|updates|music|glossary)\.json|media\/[\w-]{1,200}\.json)$/.test(path):!validCatalog(path.slice('/catalog/'.length)))throw error(404);
+      if(path.startsWith('/data/')?!/^\/data\/(?:(?:catalog|directory|updates|music|messages|glossary)\.json|(?:media|messages)\/[\w-]{1,200}\.json)$/.test(path):!validCatalog(path.slice('/catalog/'.length)))throw error(404);
       const info=await snapshot();
       return stream(request,'releases/'+safe(info.release)+'/web/'+safe(path.slice(1)),false,Boolean(pinned),scope);
     }

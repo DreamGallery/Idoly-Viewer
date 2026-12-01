@@ -1,4 +1,18 @@
 """Resolve the texture exposed by a Unity bundle, including same-named variants."""
+PHONE_BACKGROUND_SUFFIX = '__phone_rgba_v1'
+
+
+def pack_phone_background(picture):
+    """Preserve hidden RGB through browser image decoding using two opaque halves."""
+    from PIL import Image
+    rgba = picture.convert('RGBA')
+    red, green, blue, alpha = rgba.split()
+    packed = Image.new('RGB', (rgba.width, rgba.height * 2))
+    packed.paste(Image.merge('RGB', (red, green, blue)), (0, 0))
+    packed.paste(Image.merge('RGB', (alpha, alpha, alpha)), (0, rgba.height))
+    return packed
+
+
 def select_texture(env, name):
     # UnityPy ContainerHelper supports indexing, but older releases have no get().
     try:

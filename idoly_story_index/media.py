@@ -10,7 +10,7 @@ from .build import ROOT, WORK, load
 from .downloads import download_file
 from .audio import encode_flac, encode_audio
 from .voice_encoding import VoiceEncoding, encoding_for_bank
-from .textures import select_texture
+from .textures import PHONE_BACKGROUND_SUFFIX, pack_phone_background, select_texture
 from .unity import load_bundle
 
 
@@ -23,7 +23,12 @@ def select_voice_clips(clips, names):
     for name in names:
         matches = indexed.get(name) or indexed.get(name + '.wav') or []
         if len(matches) > 1:
-            raise ValueError('Ambiguous audio name in game bundle: ' + name)
+            # Some game bundles repeat the same AudioClip object. Accept only
+            # byte-identical decoded streams; different audio stays ambiguous.
+            samples = [getattr(clip, 'samples', None) for clip in matches]
+            if (any(not isinstance(stream, dict) or len(stream) != 1 for stream in samples)
+                    or len({next(iter(stream.values())) for stream in samples}) != 1):
+                raise ValueError('Ambiguous audio name in game bundle: ' + name)
         if matches:
             selected[name] = matches[0]
     return selected
@@ -35,7 +40,9 @@ def materialize(kind, name, root=ROOT, *, plan=None, cache_root=None, voice_name
     if not re.fullmatch(r'[A-Za-z0-9_.-]+',name):
         raise ValueError('Invalid asset name')
     if kind=='image' and name in plan['images']:
-        bank=name
+        bank=plan.get('imageSources',{}).get(name,name)
+        if bank!=name and (name!=bank+PHONE_BACKGROUND_SUFFIX or not bank.startswith('img_chr_full_')):
+            raise ValueError('Unsupported derived image')
     elif kind=='voice' and name in plan['voices']:
         bank=plan['voices'][name]
     elif kind=='video' and name in plan.get('videos',{}):
@@ -72,10 +79,15 @@ def materialize(kind, name, root=ROOT, *, plan=None, cache_root=None, voice_name
     decoded=decrypt_bundle(raw,bank)
     env=load_bundle(decoded)
     if kind=='image':
-        picture=select_texture(env,name).image
-        picture.thumbnail((1600,1600))
+        picture=select_texture(env,bank).image
         from io import BytesIO
-        output=BytesIO();picture.save(output,format='WEBP',quality=88);atomic(target,output.getvalue())
+        output=BytesIO()
+        if name!=bank:
+            pack_phone_background(picture).save(output,format='WEBP',lossless=True,exact=True)
+        else:
+            picture.thumbnail((1600,1600))
+            picture.save(output,format='WEBP',quality=88)
+        atomic(target,output.getvalue())
     else:
         # Decode the whole bank once, keeping exact AudioClip names (not array order).
         allowed=set(voice_names) if voice_names is not None else {n for n,b in plan['voices'].items() if b==bank}
