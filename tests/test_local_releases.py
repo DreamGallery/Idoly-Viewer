@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from idoly_story_index.runtime import cleanup_local_releases, run_once
+from index.runtime import cleanup_local_releases, run_once
 
 
 OLD='idoly-r1-'+'a'*16
@@ -89,7 +89,7 @@ class LocalReleaseTests(unittest.TestCase):
     def test_permission_failure_is_logged_and_retried_later(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);release(root,CURRENT);old=release(root,OLD)
-            with patch('idoly_story_index.runtime.shutil.rmtree',side_effect=PermissionError),patch('sys.stdout',new_callable=io.StringIO) as log:
+            with patch('index.runtime.shutil.rmtree',side_effect=PermissionError),patch('sys.stdout',new_callable=io.StringIO) as log:
                 cleanup_local_releases(root,CURRENT)
                 self.assertIn('removed=0 deferred=1',log.getvalue())
             self.assertTrue(old.exists())
@@ -118,7 +118,7 @@ class RuntimeCleanupTests(unittest.TestCase):
                 'prepare_archives':{'side_effect':archives},
                 'publish':{},
             }.items():
-                mocks[name]=stack.enter_context(patch('idoly_story_index.runtime.'+name,**kwargs))
+                mocks[name]=stack.enter_context(patch('index.runtime.'+name,**kwargs))
             yield mocks
 
     def fixture(self,root):

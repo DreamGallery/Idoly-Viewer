@@ -29,7 +29,7 @@ MasterDB 使用 [ipr-master-diff](https://github.com/MalitsPlus/ipr-master-diff)
 
 ```sh
 docker compose -f deploy/compose.r2.yaml build
-docker compose -f deploy/compose.r2.yaml run --rm updater python -m idoly_story_index.runtime --once
+docker compose -f deploy/compose.r2.yaml run --rm updater python -m index.runtime --once
 docker compose -f deploy/compose.r2.yaml up -d
 docker compose -f deploy/compose.r2.yaml logs -f --tail=100
 ```
@@ -47,7 +47,7 @@ npm run dev:api:github
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-音乐播放器与本地曲库配置见 [音乐说明](docs/local-music.md)。本地数据准备见 [索引生成说明](docs/indexer.md)，语音解码见 [语音说明](docs/voice-index.md)。本地 GitHub 登录使用 `.env.oauth.local`，回调为 `http://127.0.0.1:5173/api/auth/callback`。`npm run dev:api` 可使用本地演示协作模式。现有本地资源路径和构建参数见 `python scripts/build-idoly-data.py --help` 与 `python -m idoly_story_index.build --help`。
+音乐播放器与本地曲库配置见 [音乐说明](docs/local-music.md)。本地数据准备见 [索引生成说明](docs/indexer.md)，语音解码见 [语音说明](docs/voice-index.md)。本地 GitHub 登录使用 `.env.oauth.local`，回调为 `http://127.0.0.1:5173/api/auth/callback`。`npm run dev:api` 可使用本地演示协作模式。现有本地资源路径和构建参数见 `python scripts/build-idoly-data.py --help` 与 `python -m index.build --help`。
 
 ```sh
 npm run build

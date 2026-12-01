@@ -1,4 +1,4 @@
-import {resourceUrl} from '../../resource-snapshot';
+import {resourceUrl} from '../../shared/resource-snapshot';
 import { validateTranslation } from '../idoly-script';
 import { mergeScriptText } from '../script-text'
 /* eslint-disable @typescript-eslint/no-explicit-any */

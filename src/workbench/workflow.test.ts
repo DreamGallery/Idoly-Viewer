@@ -281,7 +281,7 @@ test('empty formatted translator falls back to the translation record',async()=>
  assert.equal(await completionTranslator(w,{role:'pr',sourcePath:'',fileId:'test',contentB64:b64(csv)},{translation:{display_id:'记录译者'}},'校对者'),'记录译者');
 });
 
-import { groupUpdates, type TextUpdate } from '../text-updates';
+import { groupUpdates, type TextUpdate } from '../updates/text-updates';
 test('text updates group recognized pending chapters without merging unrelated scripts or characters',()=>{
  const row=(id:string,more:Partial<TextUpdate>={}):TextUpdate=>({script_id:id,entry_id:id,title:'名称待补全',group_title:null,category_id:'event.story',character_ids:[],pending:true,images:[],csv_path:'CSV/'+id+'.csv',line_count:1,updated_at:1,change_kind:'added',commit:null,...more});
  const groups=groupUpdates([row('adv_event_030_main-02'),row('adv_event_030_main-01'),row('adv_event_031_main-01'),row('unknown_01'),row('unknown_02')]);

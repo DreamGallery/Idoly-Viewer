@@ -1,4 +1,4 @@
-import {resourceUrl} from '../resource-snapshot';
+import {resourceUrl} from '../shared/resource-snapshot';
 /* Adapter for the upstream Octokit-style workflow. Tokens stay in the API service. */
 export interface Auth { local?: boolean; canCollaborate: boolean; configured: boolean; user: { login: string; name: string } | null; csrf: string | null; work: { owner: string; repo: string; branch: string } }
 export async function api<T>(path: string, body?: unknown, csrf?: string | null): Promise<T> {

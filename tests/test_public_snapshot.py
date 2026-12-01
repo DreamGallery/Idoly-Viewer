@@ -10,9 +10,9 @@ import unittest
 import shutil
 from unittest.mock import patch
 
-from idoly_story_index.public_text import original_csv, original_story
-from idoly_story_index.publish import public_media_base, snapshot_plan
-from idoly_story_index.runtime import build_snapshot, run_once
+from index.public_text import original_csv, original_story
+from index.publish import public_media_base, snapshot_plan
+from index.runtime import build_snapshot, run_once
 
 
 SOURCE_CSV = 'id,name,text,trans\r\n1:text:1,A,"原文,引用\n続き",PRIVATE_TRANSLATION\r\ninfo,adv_test.txt,source-hash,\r\n译者,PRIVATE_CREDIT,,\r\n'
@@ -168,7 +168,7 @@ class OriginalRuntimeTests(unittest.TestCase):
                 for logical, value in {'data-validation.json': {'warnings': []}, 'web/data/catalog.json': {'stories': [{'id': 'adv_test', 'path': 'card/adv_test.csv'}]},
                                        'web/catalog/chapters/adv_test.json': {'csv_path': 'card/adv_test.csv'}, 'web/catalog/manifest.json': {}}.items():
                     path = stage/logical;path.parent.mkdir(parents=True, exist_ok=True);path.write_text(json.dumps(value))
-            with patch('idoly_story_index.runtime.seed_images'), patch('idoly_story_index.runtime.subprocess.run', side_effect=data_build), patch('idoly_story_index.runtime.build'), patch('idoly_story_index.runtime.add_music_snapshot'):
+            with patch('index.runtime.seed_images'), patch('index.runtime.subprocess.run', side_effect=data_build), patch('index.runtime.build'), patch('index.runtime.add_music_snapshot'):
                 build_snapshot(root, stage, root/'master', root/'toolkit', source, translations, {}, with_media=False)
             self.assertNotIn('PRIVATE_', (stage/'story/card/adv_test.csv').read_text())
             self.assertIn('原文,引用', (stage/'story/card/adv_test.csv').read_text())
@@ -177,7 +177,7 @@ class OriginalRuntimeTests(unittest.TestCase):
     def test_changing_media_origin_creates_a_new_index_without_a_game_update(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with patch('idoly_story_index.runtime.sync_repo', return_value=(root/'source', 'a'*40)), patch('idoly_story_index.runtime.fetch_master', return_value=(root/'master', {})), patch('idoly_story_index.runtime.update_manifest', return_value={'revision': 1}), patch('idoly_story_index.runtime.digest', return_value='manifest-hash'), patch('idoly_story_index.runtime.build_snapshot'), patch('idoly_story_index.runtime.prepare_archives', return_value={'versions': []}):
+            with patch('index.runtime.sync_repo', return_value=(root/'source', 'a'*40)), patch('index.runtime.fetch_master', return_value=(root/'master', {})), patch('index.runtime.update_manifest', return_value={'revision': 1}), patch('index.runtime.digest', return_value='manifest-hash'), patch('index.runtime.build_snapshot'), patch('index.runtime.prepare_archives', return_value={'versions': []}):
                 for origin in ['https://first.example.test', 'https://second.example.test']:
                     run_once(root, env={'IDOLY_R2_PUBLIC_BASE_URL': origin}, prepare_only=True)
             releases = list((root/'releases').glob('*/complete.json'))

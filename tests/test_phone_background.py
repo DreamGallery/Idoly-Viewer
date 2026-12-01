@@ -8,10 +8,10 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from idoly_story_index.media import materialize
-from idoly_story_index.publish import snapshot_plan
-from idoly_story_index.runtime import load, materialize_snapshot
-from idoly_story_index.textures import PHONE_BACKGROUND_SUFFIX
+from index.media import materialize
+from index.publish import snapshot_plan
+from index.runtime import load, materialize_snapshot
+from index.textures import PHONE_BACKGROUND_SUFFIX
 
 
 class PhoneBackgroundTests(unittest.TestCase):
@@ -33,10 +33,10 @@ class PhoneBackgroundTests(unittest.TestCase):
             cached.mkdir(parents=True)
             (cached / 'source.bundle').write_bytes(raw)
             (cached / (bank + '.webp')).write_bytes(b'old ordinary thumbnail')
-            with patch('idoly_story_index.octo_source.decrypt_bundle', return_value=raw), \
-                    patch('idoly_story_index.media.load_bundle', return_value=object()), \
-                    patch('idoly_story_index.media.select_texture', return_value=SimpleNamespace(image=source)) as select, \
-                    patch('idoly_story_index.media.download_file') as download:
+            with patch('index.octo_source.decrypt_bundle', return_value=raw), \
+                    patch('index.media.load_bundle', return_value=object()), \
+                    patch('index.media.select_texture', return_value=SimpleNamespace(image=source)) as select, \
+                    patch('index.media.download_file') as download:
                 target = materialize('image', name, plan=plan, cache_root=root / 'cache/media')
                 select.assert_called_once()
                 self.assertEqual(select.call_args.args[1], bank)
@@ -55,8 +55,8 @@ class PhoneBackgroundTests(unittest.TestCase):
                 'char-ai': {'backgroundPortraitUrl': '/api/media/image/' + name + '.webp'}}}))
             def read(path):
                 return {} if path.name == 'image-assets.json' else load(path)
-            with patch('idoly_story_index.runtime.load', side_effect=read), \
-                    patch('idoly_story_index.media.load_bundle') as decode:
+            with patch('index.runtime.load', side_effect=read), \
+                    patch('index.media.load_bundle') as decode:
                 materialize_snapshot(root, stage, {'assetBundleList': []}, 1)
                 decode.assert_not_called()
             self.assertEqual((stage / 'media/image' / target.name).read_bytes(), target.read_bytes())

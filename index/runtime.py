@@ -183,7 +183,7 @@ def build_snapshot(root,stage,master,toolkit,source,translations,manifest,worker
 
 def fingerprint(inputs):
     recipe=hashlib.sha256()
-    for folder in ('idoly_story_index','vendor/hoshimi','deploy/docker'):
+    for folder in ('index','vendor/hoshimi','deploy/docker'):
         for path in sorted((ROOT/folder).rglob('*')):
             if path.is_file() and path.suffix in ('.py','.json') and '.local.' not in path.name:
                 recipe.update(path.relative_to(ROOT).as_posix().encode());recipe.update(path.read_bytes())

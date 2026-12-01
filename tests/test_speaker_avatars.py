@@ -1,6 +1,6 @@
 import unittest
 
-from idoly_story_index.speaker_avatars import build_speaker_avatars, script_speaker_avatars
+from index.speaker_avatars import build_speaker_avatars, script_speaker_avatars
 
 
 class SpeakerAvatarTests(unittest.TestCase):

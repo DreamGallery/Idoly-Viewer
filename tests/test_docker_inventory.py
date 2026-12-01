@@ -10,8 +10,8 @@ from unittest.mock import patch
 import boto3
 from botocore.stub import Stubber
 
-from idoly_story_index.publish import publish, upload_batch
-from idoly_story_index.r2_inventory import inventory_for, verification_prefixes
+from index.publish import publish, upload_batch
+from index.r2_inventory import inventory_for, verification_prefixes
 
 
 def media_key(number):
@@ -154,7 +154,7 @@ class InventoryTests(unittest.TestCase):
                 if not heartbeat.wait(2):
                     raise AssertionError('No listing heartbeat during network wait')
                 yield {'Contents': [], 'ResponseMetadata': {'RetryAttempts': 2}}
-        with patch('idoly_story_index.r2_inventory.LOG_INTERVAL', 0.01), patch('builtins.print', side_effect=log):
+        with patch('index.r2_inventory.LOG_INTERVAL', 0.01), patch('builtins.print', side_effect=log):
             inventory_for(SlowS3(), 'bucket', 'prefix', {media_key(1): None})
         self.assertIn('pages=0', lines[1])
         self.assertIn('complete', lines[-1])

@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from idoly_story_index.message_index import graph_root, message_index, phone_cues, write_message_snapshot
+from index.message_index import graph_root, message_index, phone_cues, write_message_snapshot
 
 
 class MessageIndexTests(unittest.TestCase):
@@ -100,7 +100,7 @@ class MessageIndexTests(unittest.TestCase):
         self.assertNotIn('backgroundPortraitUrl', index['speakers']['char-ai'])
 
     def test_fixed_ui_artwork_gets_immutable_media_urls_in_publication(self):
-        from idoly_story_index.publish import snapshot_plan
+        from index.publish import snapshot_plan
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             master = root / 'master'

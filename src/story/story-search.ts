@@ -1,4 +1,4 @@
-import type { Catalog, Story } from './idoly-types';
+import type { Catalog, Story } from '../shared/idoly-types';
 import type { Directory } from './StoryDirectory';
 import { matchesCardFilters, type CardFilters, type CardTraits } from './card-filters';
 import { storyTranslationStatus } from './translation-status';

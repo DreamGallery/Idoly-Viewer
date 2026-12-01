@@ -9,7 +9,7 @@ const exec=promisify(execFile);
 export function localMusicHandler(root,env={}) {
  const pending=new Map();let running=0;const queue=[];
  const python=env.IDOLY_MUSIC_PYTHON||process.env.IDOLY_PYTHON||'python3';
- const run=(args)=>exec(python,['-m','idoly_story_index.music',...args],{cwd:root,env:{...process.env,...env},timeout:180000,maxBuffer:1024*1024});
+ const run=(args)=>exec(python,['-m','index.music',...args],{cwd:root,env:{...process.env,...env},timeout:180000,maxBuffer:1024*1024});
  const once=(key,job)=>{
   if(!pending.has(key))pending.set(key,(async()=>{if(running>=3)await new Promise(r=>queue.push(r));running++;try{return await job()}finally{running--;queue.shift()?.()}})().finally(()=>pending.delete(key)));
   return pending.get(key);

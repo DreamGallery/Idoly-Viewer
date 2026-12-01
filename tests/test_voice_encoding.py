@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from idoly_story_index.build import voice_links
-from idoly_story_index.runtime import materialize_snapshot, fingerprint
-from idoly_story_index.voice_encoding import VoiceEncoding, load_voice_encoding
+from index.build import voice_links
+from index.runtime import materialize_snapshot, fingerprint
+from index.voice_encoding import VoiceEncoding, load_voice_encoding
 
 
 class EncodingSettingsTests(unittest.TestCase):
@@ -59,11 +59,11 @@ class EncodingSettingsTests(unittest.TestCase):
             selected = root/'cache/media/dialogue/voice-aac-64/line.m4a'
             song = root/'cache/media/music/song.flac'
             for file in (selected, song):file.parent.mkdir(parents=True, exist_ok=True);file.write_bytes(b'audio')
-            from idoly_story_index.runtime import load
+            from index.runtime import load
             def read(path):
                 return {} if path.name == 'image-assets.json' else load(path)
-            with patch('idoly_story_index.runtime.load', side_effect=read), \
-                    patch('idoly_story_index.media.download_file') as download:
+            with patch('index.runtime.load', side_effect=read), \
+                    patch('index.media.download_file') as download:
                 materialize_snapshot(root, stage, {'assetBundleList': []}, 1, VoiceEncoding('aac', 64))
                 download.assert_not_called()
             self.assertEqual((stage/'media/voice/line.m4a').read_bytes(), b'audio')

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 
 test('browser pins nested media and later data/source requests while preserving local and external URLs',async t=>{
- const result=await build({entryPoints:['src/resource-snapshot.ts'],bundle:true,platform:'node',format:'esm',write:false});
+ const result=await build({entryPoints:['src/shared/resource-snapshot.ts'],bundle:true,platform:'node',format:'esm',write:false});
  const client=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
  assert.equal(client.resourceUrl('/data/catalog.json'),'/data/catalog.json');
  assert.equal(client.resourceCatalogBase(),'/catalog');

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, Download, FileDown, MessageCircle, MessagesSquare, Phone, Search, Upload, Users } from 'lucide-react';
-import { resourceJson } from '../resource-snapshot';
+import { resourceJson } from '../shared/resource-snapshot';
 import type { MessageCatalog, MessageContact, MessagePhone, MessageThread, MessageThreadSummary } from './types';
 import { downloadMessageFile, emptyMessageDraft, exportMessageTranslations, messageDraftKey, parseMessageDraft, type MessageDraft, type MessageTranslation } from './drafts';
 import GamePreview, { MessageAvatar } from './GamePreview';

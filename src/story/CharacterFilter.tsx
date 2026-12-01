@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { Users } from 'lucide-react';
-import birthdayCake from './assets/birthday-cake.svg';
+import birthdayCake from '../assets/birthday-cake.svg';
 import { attributeOptions, roleOptions, defaultCardFilters, type CardFilters } from './card-filters';
-import type { Catalog } from './idoly-types';
+import type { Catalog } from '../shared/idoly-types';
 import type { Directory } from './StoryDirectory';
-import { resourceUrl } from './resource-snapshot';
+import { resourceUrl } from '../shared/resource-snapshot';
 
 const colorGroupIcons = new Set(['character_group_1','character_group_2','character_group_3','character_group_4','character_group_6']);
 

@@ -1,6 +1,6 @@
 /* Loaded by index.html so the entry screen is visible before the application bundle. */
 .loading-indicator{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;min-height:260px;padding:48px 24px;color:var(--primary,#1428ff)}
-.loading-mark{display:block;width:112px;aspect-ratio:310/188;background:currentColor;mask:url('./assets/idoly-loading-logo.svg') center/contain no-repeat;-webkit-mask:url('./assets/idoly-loading-logo.svg') center/contain no-repeat;animation:loading-breathe 2s ease-in-out infinite}
+.loading-mark{display:block;width:112px;aspect-ratio:310/188;background:currentColor;mask:url('../assets/idoly-loading-logo.svg') center/contain no-repeat;-webkit-mask:url('../assets/idoly-loading-logo.svg') center/contain no-repeat;animation:loading-breathe 2s ease-in-out infinite}
 .loading-caption{display:flex;justify-content:center;gap:.24em;font-family:Arial,sans-serif;font-size:14px;font-weight:500;line-height:1.4}
 .loading-caption>.loading-letter{display:block;animation:loading-letter 1.6s ease-in-out infinite both}
 @keyframes loading-breathe{0%,100%{opacity:.7}50%{opacity:1}}

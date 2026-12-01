@@ -1,7 +1,7 @@
-import type { ChapterSpeakerAvatar } from './speaker-avatars';
-import {resourceJson} from './resource-snapshot';
+import type { ChapterSpeakerAvatar } from '../shared/speaker-avatars';
+import {resourceJson} from '../shared/resource-snapshot';
 import {useEffect,useState} from 'react';
-import {ChapterWorkbench} from './workbench/Workbench';
+import {ChapterWorkbench} from '../workbench/Workbench';
 export type IdolyVoices={lines:{row_id:string;text:string;speaker:string;clips:{url:string;label:string}[]}[]};
 export default function StoryChapter({scriptId}:{scriptId:string}){
  const [media,setMedia]=useState<{voices:IdolyVoices;speakerAvatars?:ChapterSpeakerAvatar[]}|null>(null);

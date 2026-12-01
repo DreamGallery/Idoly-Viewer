@@ -29,8 +29,8 @@
 !requirements-r2.txt
 
 # Docker: audited code and public artwork only. Never include toolkit config/cache.
-!idoly_story_index/
-!idoly_story_index/*.py
+!index/
+!index/*.py
 !vendor/
 !vendor/hoshimi/
 !vendor/hoshimi/**

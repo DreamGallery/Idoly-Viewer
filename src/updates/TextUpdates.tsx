@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { PageLink } from './PageTransition';
-import PageLoading from './PageLoading';
+import { PageLink } from '../motion/PageTransition';
+import PageLoading from '../motion/PageLoading';
 import { ArrowRight, BookOpen, ChevronDown, Search, X } from 'lucide-react';
-import { useJson } from './catalog';
-import CardPreview from './CardPreview';
-import type { Catalog } from './idoly-types';
+import { useJson } from '../shared/catalog';
+import CardPreview from '../shared/CardPreview';
+import type { Catalog } from '../shared/idoly-types';
 import { groupUpdates, textUpdateView, type TextUpdate } from './text-updates';
-import { isTextOnlyStoryGroup } from './story-presentation';
-import ListPagination from './ListPagination';
+import { isTextOnlyStoryGroup } from '../story/story-presentation';
+import ListPagination from '../shared/ListPagination';
 
 type Updates = { items: TextUpdate[]; source_commit: string; pending_count: number };
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeZone: 'Asia/Shanghai' });

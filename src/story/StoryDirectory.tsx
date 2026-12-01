@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, BookOpen } from 'lucide-react';
 import { storyTranslationStatus, translationStatusLabels } from './translation-status';
-import CardPreview, { type CardVideo } from './CardPreview';
+import CardPreview, { type CardVideo } from '../shared/CardPreview';
 import type { CardTraits } from './card-filters';
-import type { Catalog, Story } from './idoly-types';
+import type { Catalog, Story } from '../shared/idoly-types';
 import { isTextOnlyStoryGroup } from './story-presentation';
-import ListPagination from './ListPagination';
+import ListPagination from '../shared/ListPagination';
 
 export type SortOrder = 'default' | 'newest' | 'oldest';
 export type MediaImage = { url: string; label: string; asset?: string; aspect_ratio?: number; frame_url?: string };

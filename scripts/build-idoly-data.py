@@ -13,10 +13,10 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT.parent
 sys.path.insert(0, str(ROOT))
-from idoly_story_index.exclusions import confirmed_exclusions
-from idoly_story_index.translation_status import translation_status
-from idoly_story_index.public_text import original_story
-from idoly_story_index.story_ownership import StoryOwnershipIndex
+from index.exclusions import confirmed_exclusions
+from index.translation_status import translation_status
+from index.public_text import original_story
+from index.story_ownership import StoryOwnershipIndex
 
 def digest(value):
     return hashlib.sha256(value).hexdigest()

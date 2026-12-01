@@ -9,11 +9,11 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from idoly_story_index.game_archive import portable_member, prepare_archives, snapshot, stretch_size, write_archive
-from idoly_story_index.master_source import TABLES, artifact_tables, unpack_table
-from idoly_story_index.publish import inventory_for, publish, snapshot_plan, upload_batch
-from idoly_story_index.octo_source import decrypt_bundle
-from idoly_story_index.runtime import fingerprint
+from index.game_archive import portable_member, prepare_archives, snapshot, stretch_size, write_archive
+from index.master_source import TABLES, artifact_tables, unpack_table
+from index.publish import inventory_for, publish, snapshot_plan, upload_batch
+from index.octo_source import decrypt_bundle
+from index.runtime import fingerprint
 
 
 class MasterTests(unittest.TestCase):
@@ -40,13 +40,13 @@ class ReleaseIdentityTests(unittest.TestCase):
     def test_message_avatar_and_ui_updates_rebuild_unchanged_source_revisions(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            paths = ['scripts/build-idoly-data.py', 'idoly_story_index/message_index.py',
-                     'idoly_story_index/speaker_avatars.py', 'public/images/message-ui/icon_phone.png']
+            paths = ['scripts/build-idoly-data.py', 'index/message_index.py',
+                     'index/speaker_avatars.py', 'public/images/message-ui/icon_phone.png']
             for relative in paths:
                 path = root / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b'original')
-            with patch('idoly_story_index.runtime.ROOT', root):
+            with patch('index.runtime.ROOT', root):
                 identity = fingerprint({'source': 'same', 'translations': 'same', 'octo': 'same'})
                 for relative in paths[1:]:
                     path = root / relative
@@ -87,7 +87,7 @@ class ArchiveTests(unittest.TestCase):
                       'resourceList':[{'name':'adv_unindexed.txt','md5':'new','size':3}]}
             def fake_extract(manifest,kind,item,cache,dest,on_download=None):
                 target=dest/kind/item['name'];target.parent.mkdir(parents=True,exist_ok=True);target.write_text('abc')
-            with patch('idoly_story_index.game_archive.process_item',side_effect=fake_extract):
+            with patch('index.game_archive.process_item',side_effect=fake_extract):
                 versions=prepare_archives(root,stage,manifest,old,1)
             self.assertEqual(len(versions['versions']),5)
             with tarfile.open(root/'downloads'/versions['versions'][0]['filename']) as archive:
@@ -172,7 +172,7 @@ class PublicationTests(unittest.TestCase):
             def put_object(self,**kwargs):self.writes.append(kwargs)
         with tempfile.TemporaryDirectory() as temp:
             stage=self.fixture(temp);s3=S3()
-            with patch('idoly_story_index.publish.upload_batch',side_effect=RuntimeError('failed')):
+            with patch('index.publish.upload_batch',side_effect=RuntimeError('failed')):
                 with self.assertRaises(RuntimeError):publish(s3,'bucket','prefix',stage,{'revision':1,'versions':[]},'old-etag',Path(temp))
             self.assertFalse(s3.writes)
     def test_pointer_written_last_with_etag(self):
@@ -184,7 +184,7 @@ class PublicationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             stage=self.fixture(temp)
             def batch(*args):calls.append(('batch',args[3]))
-            with patch('idoly_story_index.publish.upload_batch',side_effect=batch):
+            with patch('index.publish.upload_batch',side_effect=batch):
                 publish(S3(),'bucket','prefix',stage,{'revision':1,'versions':[]},'expected',Path(temp))
             self.assertEqual(calls[-1][0],'pointer');self.assertEqual(calls[-1][1]['IfMatch'],'expected')
             self.assertTrue(any('maps/' in key for _,value in calls[:-1] for key in value))

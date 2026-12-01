@@ -18,14 +18,14 @@
     "data:build": "python3 scripts/build-idoly-data.py",
     "data:package": "node scripts/package-idoly-resources.mjs",
     "test:corpus": "python3 scripts/verify-toolkit-merge.py && node scripts/verify-idoly-data.mjs",
-    "index:build": "python3 -m idoly_story_index.build",
+    "index:build": "python3 -m index.build",
     "test:index": "python3 -m unittest discover -s tests -p test_idoly_index.py -v && python3 -m unittest discover -s tests -p test_story_ownership.py -v",
-    "test:card-filters": "esbuild src/card-filters.test.ts --bundle --platform=node --format=esm --outfile=.test-build/card-filters.test.js && node --test .test-build/card-filters.test.js",
-    "test:updates": "python3 -m unittest discover -s tests -p test_idoly_text_updates.py -v && esbuild src/text-updates.test.ts --bundle --platform=node --format=esm --outfile=.test-build/text-updates.test.js && node --test .test-build/text-updates.test.js",
+    "test:card-filters": "esbuild src/story/card-filters.test.ts --bundle --platform=node --format=esm --outfile=.test-build/card-filters.test.js && node --test .test-build/card-filters.test.js",
+    "test:updates": "python3 -m unittest discover -s tests -p test_idoly_text_updates.py -v && esbuild src/updates/text-updates.test.ts --bundle --platform=node --format=esm --outfile=.test-build/text-updates.test.js && node --test .test-build/text-updates.test.js",
     "dev:api:github": "node server/github.mjs",
     "test:docker": "python3 -m unittest discover -s tests -p 'test_docker*.py' -v",
-    "test:catalog": "esbuild src/story-search.test.ts --bundle --platform=node --format=esm --outfile=.test-build/story-search.test.js && node --test .test-build/story-search.test.js",
-    "test:motion": "esbuild src/page-motion.test.ts --bundle --platform=node --format=esm --packages=external --outfile=.test-build/page-motion.test.js && node --test .test-build/page-motion.test.js"
+    "test:catalog": "esbuild src/story/story-search.test.ts --bundle --platform=node --format=esm --outfile=.test-build/story-search.test.js && node --test .test-build/story-search.test.js",
+    "test:motion": "esbuild src/motion/page-motion.test.ts --bundle --platform=node --format=esm --packages=external --outfile=.test-build/page-motion.test.js && node --test .test-build/page-motion.test.js"
   },
   "dependencies": {
     "@ibm/plex-sans": "^1.1.0",

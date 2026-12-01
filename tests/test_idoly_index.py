@@ -1,11 +1,11 @@
 import json
 from pathlib import Path
 import unittest
-from idoly_story_index.build import voice_links, timing, event_sort_time, birthday_group_label, birthday_photos, card_cover_reference
-from idoly_story_index.card_traits import card_traits, is_birthday_card
-from idoly_story_index.translation_status import translation_status
-from idoly_story_index.exclusions import confirmed_exclusions
-from idoly_story_index.index_visibility import is_indexed_story
+from index.build import voice_links, timing, event_sort_time, birthday_group_label, birthday_photos, card_cover_reference
+from index.card_traits import card_traits, is_birthday_card
+from index.translation_status import translation_status
+from index.exclusions import confirmed_exclusions
+from index.index_visibility import is_indexed_story
 
 ROOT=Path(__file__).resolve().parents[1]
 

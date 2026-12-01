@@ -1,7 +1,7 @@
 import hashlib
 import unittest
 
-from idoly_story_index.octo_source import aes_key
+from index.octo_source import aes_key
 
 
 class OctoKeyTests(unittest.TestCase):

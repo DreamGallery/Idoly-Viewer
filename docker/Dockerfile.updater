@@ -31,10 +31,10 @@ COPY --from=audio-tools /opt/audio-tools/share/ /usr/local/share/
 WORKDIR /app
 COPY requirements.txt requirements-audio.txt requirements-assets.txt requirements-r2.txt ./
 RUN python -m pip install --no-cache-dir --upgrade --index-url "$PIP_INDEX_URL" -r requirements-r2.txt
-COPY idoly_story_index ./idoly_story_index
+COPY index ./index
 COPY vendor/hoshimi ./vendor/hoshimi
 COPY scripts/build-idoly-data.py ./scripts/build-idoly-data.py
 COPY deploy/docker/image-assets.json deploy/docker/character-portraits.json ./deploy/docker/
 COPY public/images ./public/images
 ENV PYTHONUNBUFFERED=1 IDOLY_RUNTIME_ROOT=/runtime
-CMD ["python", "-m", "idoly_story_index.runtime"]
+CMD ["python", "-m", "index.runtime"]

@@ -1,7 +1,7 @@
 """Cover resolution follows bundle references, including duplicate texture names."""
 from types import SimpleNamespace
 import unittest
-from idoly_story_index.music import select_cover
+from index.music import select_cover
 
 
 def texture(name, marker):
@@ -39,7 +39,7 @@ class MusicCoverTests(unittest.TestCase):
 
 class MusicIndexTests(unittest.TestCase):
     def fixture(self):
-        from idoly_story_index.music_index import music_index
+        from index.music_index import music_index
         rows=[{'id':'music-hsm-001','assetId':'hsm-001','name':'IDOLY PRIDE','singer':'Original','order':1},
               {'id':'duplicate','assetId':'hsm-001','name':'Duplicate','singer':'Other','order':2},
               {'id':'missing','assetId':'missing','name':'Missing cover','singer':'Other','order':3}]
@@ -62,8 +62,8 @@ class MusicIndexTests(unittest.TestCase):
     def test_docker_music_merges_existing_media_plan(self):
         import tempfile
         from pathlib import Path
-        from idoly_story_index.build import save,load
-        from idoly_story_index.runtime import add_music_snapshot
+        from index.build import save,load
+        from index.runtime import add_music_snapshot
         _,rows,manifest=self.fixture()
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder);stage=root/'stage';master=root/'master';translations=root/'translations'

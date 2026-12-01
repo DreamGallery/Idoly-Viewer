@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Disc3, Headphones, ListMusic, Loader2, Maximize2, Music2, Pause, Play, Repeat, Repeat1, Search, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
 import './music-player.css';
-import { resourceJson } from './resource-snapshot';
+import { resourceJson } from '../shared/resource-snapshot';
 
 type Track = { id: string; title: string; originalTitle: string; artist: string; audio: string; cover: string; version: string };
 type Mode = 'repeat' | 'single' | 'shuffle';

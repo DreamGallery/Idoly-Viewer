@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildStorySearchIndex, filterStories } from './story-search';
 import { defaultCardFilters } from './card-filters';
-import type { Catalog, Story } from './idoly-types';
+import type { Catalog, Story } from '../shared/idoly-types';
 import type { Directory } from './StoryDirectory';
 
 function fixture() {

@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from idoly_story_index.text_updates import build_updates, text_changes, matching_history
+from index.text_updates import build_updates, text_changes, matching_history
 
 class TextUpdatesTest(unittest.TestCase):
     def test_birthday_updates_use_memorial_photo_without_changing_other_groups(self):
@@ -23,7 +23,7 @@ class TextUpdatesTest(unittest.TestCase):
         }
         media={sid:{'group':group,'indexVisible':True} for sid,group in zip(ids,['year','player','bond:szk'])}
         changes={'CSV/'+sid+'.csv':{'at':100,'kind':'added','commit':'source'} for sid in ids}
-        with patch('idoly_story_index.text_updates.text_changes',return_value=changes):
+        with patch('index.text_updates.text_changes',return_value=changes):
             rows={r['script_id']:r for r in build_updates(Path('.'),catalog,nodes,media)['items']}
         for sid in ids[:2]:
             self.assertEqual(rows[sid]['images'],photo)

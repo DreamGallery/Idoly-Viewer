@@ -17,4 +17,4 @@ IDOLY_MUSIC_MANIFEST=/path/to/OctoManifest.json
 IDOLY_MUSIC_MASTER=/path/to/Music.json
 ```
 
-运行 `npm run dev` 后，首次请求生成曲库，歌曲与封面按需下载并缓存到 `.local/music/`，音频使用 FLAC 8 级。更新资源清单后可运行 `python -m idoly_story_index.music catalog` 刷新曲库。
+运行 `npm run dev` 后，首次请求生成曲库，歌曲与封面按需下载并缓存到 `.local/music/`，音频使用 FLAC 8 级。更新资源清单后可运行 `python -m index.music catalog` 刷新曲库。

@@ -1,6 +1,6 @@
 # 剧情索引生成
 
-索引器位于 `idoly_story_index/`。Docker 更新器自动同步数据、构建索引、处理媒体并发布 R2；安装步骤见 [部署教程](cloudflare-deployment.md)。
+索引器位于 `index/`。Docker 更新器自动同步数据、构建索引、处理媒体并发布 R2；安装步骤见 [部署教程](cloudflare-deployment.md)。
 
 ## 输入
 
@@ -24,7 +24,7 @@ python scripts/build-idoly-data.py \
   --original-only \
   --output public/data
 
-python -m idoly_story_index.build \
+python -m index.build \
   --master /path/to/master-tables \
   --toolkit /path/to/HoshimiToolkit \
   --source /path/to/source-repository \

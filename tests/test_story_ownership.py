@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from idoly_story_index.build import build, event_sort_time
-from idoly_story_index.story_ownership import StoryOwnershipIndex
+from index.build import build, event_sort_time
+from index.story_ownership import StoryOwnershipIndex
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -157,8 +157,8 @@ class StoryOwnershipPipelineTest(unittest.TestCase):
                     patch.object(builder, 'confirmed_exclusions', return_value=set()):
                 builder.main()
             changes = {'CSV/main/adv_'+asset+'.csv': {'at': 1793318400000, 'kind': 'added', 'commit': 'a'*40} for asset in assets}
-            with patch('idoly_story_index.build.confirmed_exclusions', return_value=set()), \
-                    patch('idoly_story_index.text_updates.text_changes', return_value=changes):
+            with patch('index.build.confirmed_exclusions', return_value=set()), \
+                    patch('index.text_updates.text_changes', return_value=changes):
                 build(master, toolkit, source, translations, output, report=root/'index-report.json', history_cache=None)
             catalog = json.loads((output/'catalog.json').read_text())
             directory = json.loads((output/'directory.json').read_text())

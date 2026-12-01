@@ -1,5 +1,5 @@
-import type { ChapterVoices } from '../catalog';
-import type { IdolyVoices } from '../StoryChapter';
+import type { ChapterVoices } from '../shared/catalog';
+import type { IdolyVoices } from '../story/StoryChapter';
 import type { CsvTextInfo } from './upstream/csv';
 
 export function buildVoiceMap(source: CsvTextInfo | null, sourceHash: string, voices?: ChapterVoices, idolyVoices?: IdolyVoices) {

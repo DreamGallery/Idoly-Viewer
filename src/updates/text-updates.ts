@@ -1,4 +1,4 @@
-import type { Entry } from './catalog';
+import type { Entry } from '../shared/catalog';
 export interface TextUpdate {
   script_id: string; entry_id: string; title: string; group_title: string | null;
   group_id?: string | null; category_id: string; character_ids: string[]; pending: boolean;

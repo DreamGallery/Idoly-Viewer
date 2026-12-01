@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 import unittest
 
-from idoly_story_index.media import select_voice_clips
+from index.media import select_voice_clips
 
 
 class VoiceNameTests(unittest.TestCase):

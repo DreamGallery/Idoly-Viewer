@@ -8,9 +8,9 @@ from unittest.mock import Mock, patch, call
 
 import requests
 
-from idoly_story_index.downloads import download_bytes, download_file
-from idoly_story_index.publish import Progress
-from idoly_story_index.game_archive import download_raw
+from index.downloads import download_bytes, download_file
+from index.publish import Progress
+from index.game_archive import download_raw
 
 
 class Response:
@@ -29,8 +29,8 @@ class Response:
 
 class DownloadTests(unittest.TestCase):
     def setUp(self):
-        self.sleep = self.enterContext(patch('idoly_story_index.downloads.time.sleep'))
-        self.get = self.enterContext(patch('idoly_story_index.downloads.requests.get'))
+        self.sleep = self.enterContext(patch('index.downloads.time.sleep'))
+        self.get = self.enterContext(patch('index.downloads.requests.get'))
         self.logs = io.StringIO()
         self.enterContext(contextlib.redirect_stdout(self.logs))
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -94,7 +94,7 @@ class DownloadTests(unittest.TestCase):
         self.get.assert_not_called(); callback.assert_not_called()
     def test_disk_failure_is_not_retried(self):
         self.get.return_value = Response()
-        with patch('idoly_story_index.downloads.os.replace', side_effect=OSError('disk full')):
+        with patch('index.downloads.os.replace', side_effect=OSError('disk full')):
             with self.assertRaisesRegex(OSError, 'disk full'): self.download()
         self.assertEqual(self.get.call_count, 1)
         self.sleep.assert_not_called()

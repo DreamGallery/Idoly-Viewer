@@ -9,7 +9,7 @@ import UnityPy
 from UnityPy.exceptions import UnityVersionFallbackWarning
 from UnityPy.files.BundleFile import BundleFile
 
-from idoly_story_index import unity
+from index import unity
 
 
 class UnitySetupTests(unittest.TestCase):

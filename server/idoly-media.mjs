@@ -33,7 +33,7 @@ export async function localMediaHandler(root){
    try{await access(file)}catch{
     // Audio extraction writes the whole bank; image variants are separate outputs.
     const job=kind==='voice'?bank:kind+':'+name;
-    if(!pending.has(job))pending.set(job,limit(()=>exec(python,['-m','idoly_story_index.media',kind,name],{cwd:root,timeout:180000,maxBuffer:1024*1024})).finally(()=>pending.delete(job)));
+    if(!pending.has(job))pending.set(job,limit(()=>exec(python,['-m','index.media',kind,name],{cwd:root,timeout:180000,maxBuffer:1024*1024})).finally(()=>pending.delete(job)));
     await pending.get(job);
    }
    const info=await stat(file);let range;

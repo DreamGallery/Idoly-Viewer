@@ -9,9 +9,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import wave
-from idoly_story_index.audio import encode_flac, encode_audio
-from idoly_story_index.voice_encoding import VoiceEncoding
-from idoly_story_index.media import materialize
+from index.audio import encode_flac, encode_audio
+from index.voice_encoding import VoiceEncoding
+from index.media import materialize
 
 
 class AudioCacheTests(unittest.TestCase):
@@ -27,10 +27,10 @@ class AudioCacheTests(unittest.TestCase):
             def encode(value,target):
                 self.assertEqual(value,pcm)
                 target.write_bytes(b'fLaC-game-audio');return target
-            with patch('idoly_story_index.media.download_file') as download, \
-                 patch('idoly_story_index.octo_source.decrypt_bundle',return_value=b'decoded'), \
+            with patch('index.media.download_file') as download, \
+                 patch('index.octo_source.decrypt_bundle',return_value=b'decoded'), \
                  patch('UnityPy.load',return_value=SimpleNamespace(objects=[obj])) as decode, \
-                 patch('idoly_story_index.media.encode_flac',side_effect=encode) as encoder:
+                 patch('index.media.encode_flac',side_effect=encode) as encoder:
                 result=materialize('voice','voice',plan=plan,cache_root=root)
                 self.assertEqual(result,cache/'voice.flac')
                 self.assertEqual(result.read_bytes(),b'fLaC-game-audio')
@@ -51,10 +51,10 @@ class AudioCacheTests(unittest.TestCase):
             def encode(value,target,encoding):
                 self.assertEqual(value,pcm)
                 target.write_bytes(encoding.label.encode());return target
-            with patch('idoly_story_index.media.download_file') as download, \
-                 patch('idoly_story_index.octo_source.decrypt_bundle',return_value=b'decoded'), \
+            with patch('index.media.download_file') as download, \
+                 patch('index.octo_source.decrypt_bundle',return_value=b'decoded'), \
                  patch('UnityPy.load',return_value=SimpleNamespace(objects=[obj])) as decode, \
-                 patch('idoly_story_index.media.encode_audio',side_effect=encode) as encoder:
+                 patch('index.media.encode_audio',side_effect=encode) as encoder:
                 for profile in (VoiceEncoding('mp3',64),VoiceEncoding('mp3',96),VoiceEncoding('aac',96)):
                     first=materialize('voice','voice',plan=plan,cache_root=root,voice_encoding=profile)
                     self.assertEqual(first.read_bytes(),profile.label.encode())
@@ -115,7 +115,7 @@ class RealLossyTests(unittest.TestCase):
             wav_bytes = io.BytesIO()
             with wave.open(wav_bytes, 'wb') as wav:
                 wav.setparams((1, 2, 44100, 0, 'NONE', ''));wav.writeframes(b'\x00'*8820)
-            with patch('idoly_story_index.audio.subprocess.run', return_value=SimpleNamespace(returncode=1)):
+            with patch('index.audio.subprocess.run', return_value=SimpleNamespace(returncode=1)):
                 with self.assertRaises(RuntimeError):encode_audio(wav_bytes.getvalue(), target, VoiceEncoding('mp3', 96))
             self.assertEqual(target.read_bytes(), b'previous')
             self.assertFalse(list(Path(temp).glob('*.tmp')))
