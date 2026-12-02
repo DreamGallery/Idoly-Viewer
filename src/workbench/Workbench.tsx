@@ -125,7 +125,7 @@ export function WorkbenchPage() {
   const currentDate = datePages[currentPage - 1];
   const pageTasks = currentDate?.tasks || [];
   return <section className="work-page">
-    <header className="page-heading work-heading"><div><p className="eyebrow">TRANSLATION WORKSPACE</p><h2>翻译协作</h2></div><Login auth={auth} refresh={refresh} /></header>
+    <header className="page-heading work-heading"><div><p className="eyebrow">TRANSLATION WORKSPACE</p><h1>翻译协作</h1></div><Login auth={auth} refresh={refresh} /></header>
     <section className="category-directory">{auth?.local&&<p className="local-notice">本地协作测试 · 任务与稿件仅保存到本机，不会提交 GitHub。</p>}
     {error && <p className="work-error" role="alert">{error}<button onClick={() => refresh()}>重试</button></p>}
     {loading && animateLoading && <PageLoading/>}
@@ -182,12 +182,12 @@ const TranslationRow = memo(function TranslationRow({ row, index, clips, avatar,
     <p>{editorText(row.text).replace(/\n+$/, '')}</p>
     {clips && <VoicePlayer clips={clips} row={index + 1} onPlay={onPlay} />}
   </div><div>
-    <TranslationInput index={index} value={row.trans} disabled={disabled} onChange={trans => onChange(index, trans)} />
-    {validation && <p className="row-validation" role="alert">{validation}</p>}
+    <TranslationInput index={index} value={row.trans} disabled={disabled} validation={validation} onChange={trans => onChange(index, trans)} />
   </div></article>;
 });
 
 export function ChapterWorkbench({ scriptId, voices, idolyVoices, speakerAvatars }: { scriptId: string; voices?: ChapterVoices; idolyVoices?: IdolyVoices; speakerAvatars?: ChapterSpeakerAvatar[] }) {
+  const importFile = useRef<HTMLInputElement>(null);
   const playingAudio = useRef<HTMLAudioElement | null>(null);
   useEffect(() => () => { playingAudio.current?.pause(); }, []);
   const playVoice = useCallback((audio: HTMLAudioElement) => {
@@ -456,7 +456,7 @@ export function ChapterWorkbench({ scriptId, voices, idolyVoices, speakerAvatars
   }
   const rows = visibleDoc?.data.flatMap((row, i) => rowFilter.indices === null || rowFilter.indices.has(i) ? [{ row, i }] : []);
   return <section className="work-editor" aria-label="剧情翻译编辑器">{authLoading && animateLoading && <PageLoading/>}<header><h2>剧情文本</h2><Login auth={auth} refresh={refreshAuth} beforeLogin={beforeLogin} /></header>
-    <div className="work-toolbar">{auth?.local&&<p className="local-notice">本地协作测试 · 所有提交保存在本机</p>}<span>{remoteLabel} · {visibleDoc?.data.filter(r => r.trans.trim()).length || 0} / {visibleDoc?.data.length || 0}</span><button disabled={!visibleDoc} onClick={() => run(async()=>{if(visibleDoc){const errors=validateRowsHtmlTags(visibleDoc.data);if(errors.length)throw new Error(errors.join('；'));download(toCsvText(visibleDoc, { stripTrailingBreaks: true }),scriptId+'.csv')}})}>导出 CSV</button><label className="work-button">导入 CSV<input type="file" accept=".csv,text/csv" hidden disabled={!visibleDoc || busy} onChange={e => { const file = e.target.files?.[0]; if (file) run(() => importCsv(file)); e.target.value = ''; }} /></label><button disabled={!visibleDoc || busy} onClick={() => run(async () => { if (visibleDoc) { downloadFile(await exportTxt(scriptId, toCsvText(visibleDoc), remoteReady), scriptId + '.txt'); setNotice('TXT 已导出；未翻译的台词保留原文'); } })}>导出 TXT</button>{visibleDoc && draftAvailable && <button onClick={() => download(draftAvailable, scriptId + '-旧草稿.csv')}>下载旧草稿</button>}</div>
+    <div className="work-toolbar">{auth?.local&&<p className="local-notice">本地协作测试 · 所有提交保存在本机</p>}<span>{remoteLabel} · {visibleDoc?.data.filter(r => r.trans.trim()).length || 0} / {visibleDoc?.data.length || 0}</span><button disabled={!visibleDoc} onClick={() => run(async()=>{if(visibleDoc){const errors=validateRowsHtmlTags(visibleDoc.data);if(errors.length)throw new Error(errors.join('；'));download(toCsvText(visibleDoc, { stripTrailingBreaks: true }),scriptId+'.csv')}})}>导出 CSV</button><button type="button" disabled={!visibleDoc || busy} onClick={() => importFile.current?.click()}>导入 CSV</button><input ref={importFile} type="file" accept=".csv,text/csv" hidden disabled={!visibleDoc || busy} onChange={e => { const file = e.target.files?.[0]; if (file) run(() => importCsv(file)); e.target.value = ''; }} /><button disabled={!visibleDoc || busy} onClick={() => run(async () => { if (visibleDoc) { downloadFile(await exportTxt(scriptId, toCsvText(visibleDoc), remoteReady), scriptId + '.txt'); setNotice('TXT 已导出；未翻译的台词保留原文'); } })}>导出 TXT</button>{visibleDoc && draftAvailable && <button onClick={() => download(draftAvailable, scriptId + '-旧草稿.csv')}>下载旧草稿</button>}</div>
     {canCollaborate && draftBackups.length > 0 && <div className="work-toolbar">{draftBackups.map((draft, i) => <button key={i} onClick={() => download(draft.csv, `${scriptId}-保留草稿-${i + 1}.csv`)}>下载保留草稿{draftBackups.length > 1 ? ` ${i + 1}` : ''}</button>)}</div>}
     {auth?.canCollaborate && <div className="work-collaboration"><div className="work-toolbar"><select aria-label="协作工序" value={role} disabled={busy} onChange={e => { setRole(e.target.value as TrackKey); setRevising(false); setRemoteReady(false); setDraftLoaded(false); }}><option value="tr">翻译</option><option value="pr">校对</option></select>{remoteReady && task && <><button disabled={busy || !auth?.user || task[role].state !== '待认领'} onClick={() => run(claim)}>认领{role === 'tr' ? '翻译' : '校对'}</button>{task[role].state === '完成' && !revising && <button disabled={busy || !auth?.user} onClick={() => setRevising(true)}>修订{role === 'tr' ? '翻译' : '校对'}</button>}</>}<button disabled={busy || remoteReady} onClick={() => run(connect)}>{remoteReady ? '已连接任务' : '连接协作任务'}</button>{task && !auth?.local && <a href={`https://github.com/${WORK_OWNER}/${WORK_REPO}/issues/${task.number}`} target="_blank" rel="noreferrer">任务 #{task.number}</a>}</div>
     {remoteReady && task && <><p>翻译：{task.tr.state} {task.tr.user.trim() || '—'} / 校对：{task.pr.state} {task.pr.user.trim() || '—'}</p><div className="work-toolbar">{(['ai', 'translated', 'proofread', 'draft'] as const).map((s, i) => <button disabled={busy} key={s} onClick={() => run(() => loadStage(s))}>{['载入机器译文', '载入翻译稿', '载入校对稿', '恢复远端草稿'][i]}</button>)}</div>{active?.blocked && <p>{active.blockMsg}</p>}</>}
@@ -476,7 +476,7 @@ export function ChapterWorkbench({ scriptId, voices, idolyVoices, speakerAvatars
       </form>
       <button aria-pressed={rowFilter.onlyEmpty} onClick={() => applySearch(rowFilter.query, !rowFilter.onlyEmpty)}>只看未翻译</button>
       <span>编辑自动保存到此浏览器；上传需点击「保存 GitHub 草稿」</span>
-    </div><div className="work-rows">{rows?.map(({ row, i }) => <TranslationRow key={i} row={row} index={i} clips={voiceMap.get(i)?.clips} avatar={speakerAvatarMap.get(row.id)} disabled={busy} onChange={editRow} onPlay={playVoice} />)}</div></> : !error && animateLoading && <PageLoading/>}
+    </div><div className="work-rows">{rows?.length === 0 && <p className="work-rows-empty" role="status">没有匹配的台词</p>}{rows?.map(({ row, i }) => <TranslationRow key={i} row={row} index={i} clips={voiceMap.get(i)?.clips} avatar={speakerAvatarMap.get(row.id)} disabled={busy} onChange={editRow} onPlay={playVoice} />)}</div></> : !error && animateLoading && <PageLoading/>}
     {visibleDoc && canCollaborate && <footer className="work-editor-actions">{remoteReady && task && <div className="work-toolbar"><button disabled={busy || active?.activeRole !== role} onClick={() => run(() => submit(false))}>{auth?.local?'保存本地协作草稿':'保存 GitHub 草稿'}</button><button className="work-primary" disabled={busy || active?.activeRole !== role} onClick={() => run(() => submit(true))}>完成{role === 'tr' ? '翻译' : '校对'}</button></div>}
 {error && <p className="work-error" role="alert">{error}</p>}<ActionStatus processing={processing} /></footer>}
     {auth?.canCollaborate && !auth.local && taskCreation !== null && <CreateStoryTask key={scriptId + readerIdentity}

@@ -1,5 +1,6 @@
 .message-history-sheet {
   container-type: inline-size;
+  font-weight: 500;
 }
 
 .message-history-sheet > header {

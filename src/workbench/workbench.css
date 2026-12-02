@@ -11,7 +11,7 @@
 [data-theme=dark] .work-row textarea{background:var(--card)}[data-theme=dark] .work-error{color:#f2a4a4}[data-theme=dark] .work-notice{color:var(--primary)}
 @media(max-width:700px){.work-row{grid-template-columns:1fr;gap:4px}.work-toolbar button,.work-button{font-size:.8rem}.work-editor header{align-items:flex-start}.work-toolbar input{width:100%}.work-editor-search{flex-basis:100%}}
 
-.work-page select{border:1px solid var(--input);border-radius:8px;padding:8px 12px;background:transparent;color:inherit;font:inherit}.work-page .work-toolbar label{display:flex;align-items:center;gap:8px;font-size:.85rem}.work-page .work-access{padding:24px;border:1px solid var(--border);border-radius:12px}.work-page button:disabled{opacity:.4;cursor:not-allowed}.work-page .back-link{display:inline-flex;align-items:center;gap:8px}.work-tasks small{opacity:.65}
+.work-page select{border:1px solid var(--input);border-radius:8px;padding:8px 12px;background:transparent;color:inherit;font:inherit}.work-page .work-toolbar label{display:flex;align-items:center;gap:8px;font-size:.85rem}.work-page .work-access{padding:24px;border:1px solid var(--border);border-radius:12px}.work-page button:disabled{opacity:.4;cursor:not-allowed}.work-page .back-link{display:inline-flex;align-items:center;gap:8px}.work-tasks small{opacity:.7}
 
 .work-heading .work-login{margin-left:auto;width:auto;max-width:100%;justify-content:flex-end}.work-login .work-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;white-space:nowrap}.work-page .work-tasks{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}@media(max-width:700px){.work-page .work-tasks{grid-template-columns:1fr}}
 
@@ -85,3 +85,5 @@
 @media(max-width:480px){.work-confirm-content{padding:22px}.work-confirm-actions button{flex:1}}
 @media(max-width:480px){.work-task-dialog{height:288px}.work-task-dialog .work-confirm-content{grid-template-rows:auto 3em minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.work-confirm-dialog,.work-confirm-dialog::backdrop,.work-action-status>span{transition:none}}
+
+.work-rows-empty{margin:24px 0;font-size:.9rem;text-align:center}

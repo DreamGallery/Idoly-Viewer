@@ -13,16 +13,19 @@ export function useMobileHeaderScroll(mobile: boolean, ready: boolean) {
 
     function scrollHeader(target: EventTarget | null, delta: number) {
       if (!(target instanceof Element) || target.closest('dialog,[role="dialog"],input[type="range"],.phone-timeline-scroll')) return;
-      let scroller: Element | null = target;
-      while (scroller && scroller !== element) {
-        if (/auto|scroll/.test(getComputedStyle(scroller).overflowY)) break;
-        scroller = scroller.parentElement;
+      let insideScrollArea = false;
+      for (let scroller: Element | null = target; scroller && scroller !== element; scroller = scroller.parentElement) {
+        if (!/auto|scroll/.test(getComputedStyle(scroller).overflowY)) continue;
+        insideScrollArea = true;
+        // A textarea at its own top can still belong to a list scrolled midway.
+        // Reveal the header only after every scrolling ancestor reaches its top.
+        if (delta < 0 && scroller.scrollHeight > scroller.clientHeight && scroller.scrollTop > 0) return;
       }
       // Outside an inner scroll area, the browser scrolls the document itself.
-      if (!scroller || scroller === element) return;
+      if (!insideScrollArea) return;
       const visible = header!.getBoundingClientRect().bottom;
       if (delta > 0 && visible > 0) window.scrollBy({ top: Math.min(delta, visible), behavior: 'instant' });
-      else if (delta < 0 && scroller.scrollTop <= 0 && window.scrollY > 0) window.scrollBy({ top: Math.max(delta, -window.scrollY), behavior: 'instant' });
+      else if (delta < 0 && window.scrollY > 0) window.scrollBy({ top: Math.max(delta, -window.scrollY), behavior: 'instant' });
     }
     function wheel(event: WheelEvent) {
       if (event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;

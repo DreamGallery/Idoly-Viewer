@@ -40,7 +40,8 @@ export default function MusicPlayer() {
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [catalogError, setCatalogError] = useState(false);
+  const [catalogState, setCatalogState] = useState<'loading' | 'retrying' | 'ready' | 'missing' | 'error'>('loading');
+  const catalogError = catalogState === 'error';
   const [retry, setRetry] = useState(0);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -52,7 +53,7 @@ export default function MusicPlayer() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setCatalogError(false);
+    setCatalogState(retry ? 'retrying' : 'loading');
     const request = import.meta.env.DEV
       ? fetch('/api/local-music/catalog', { signal: controller.signal }).then(async res => {
           if (!res.ok) throw Error('catalog');
@@ -60,9 +61,17 @@ export default function MusicPlayer() {
         })
       : resourceJson<{tracks: Track[]}>('/data/music.json', { signal: controller.signal });
     request.then(data => {
-      if (!Array.isArray(data.tracks) || !data.tracks.length) throw Error('empty');
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(data.tracks)) throw Error('catalog');
       setTracks(data.tracks);
-    }).catch(err => { if (err.name !== 'AbortError') setCatalogError(true); });
+      setCatalogState(data.tracks.length ? 'ready' : 'missing');
+      if (!data.tracks.length) setPanel('closed');
+    }).catch(err => {
+      if (controller.signal.aborted) return;
+      const missing = !import.meta.env.DEV && err instanceof Error && err.message === 'HTTP 404';
+      setCatalogState(missing ? 'missing' : 'error');
+      if (missing) setPanel('closed');
+    });
     return () => controller.abort();
   }, [retry]);
 
@@ -150,7 +159,7 @@ export default function MusicPlayer() {
   const modeIcon = mode === 'single' ? <Repeat1 size={19}/> : mode === 'shuffle' ? <Shuffle size={19}/> : <Repeat size={19}/>;
 
   // Old snapshots remain usable while the Docker prepares the first music release.
-  if (!import.meta.env.DEV && !tracks.length) return null;
+  if (!import.meta.env.DEV && !tracks.length && (catalogState === 'loading' || catalogState === 'missing')) return null;
   return <div className="music-player" data-panel={panel} data-dock={dockCollapsed ? 'collapsed' : 'open'}>
     <audio ref={audio} preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
       onPlaying={() => setLoading(false)} onWaiting={() => { if (wantsPlay.current) setLoading(true); }}
@@ -192,7 +201,7 @@ export default function MusicPlayer() {
               <span className={`music-playing-dot ${playing ? 'active' : ''}`} aria-label={playing ? '正在播放' : '已暂停'}><i/><i/><i/></span>
             </div>
             <div className="music-volume"><button className="music-icon" aria-label={muted?'取消静音':'静音'} onClick={() => setMuted(!muted)}>{muted || volume===0 ? <VolumeX size={18}/> : <Volume2 size={18}/>}</button><input type="range" min={0} max={1} step={.01} value={muted?0:volume} aria-label="音乐音量" onChange={event => {setVolume(Number(event.target.value));setMuted(false)}}/><span>{Math.round((muted?0:volume)*100)}%</span></div>
-            <p className="music-status" role="status">{error || (loading ? '首次播放正在准备资源，请稍候…' : catalogError ? '曲库暂时无法载入' : '')}{catalogError&&<button onClick={()=>setRetry(retry+1)}>重试</button>}</p>
+            <p className="music-status" role="status">{error || (loading ? '首次播放正在准备资源，请稍候…' : catalogError ? '曲库暂时无法载入' : catalogState === 'retrying' ? '正在载入曲库…' : '')}{(catalogError || catalogState === 'retrying')&&<button disabled={catalogState === 'retrying'} onClick={()=>setRetry(retry+1)}>重试</button>}</p>
           </section>
           <MusicLibrary tracks={tracks} currentId={track?.id} query={query} onQueryChange={setQuery} onChoose={choose}/>
         </div>

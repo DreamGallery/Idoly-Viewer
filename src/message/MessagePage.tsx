@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, Download, FileDown, MessageCircle, MessagesSquare, Phone, Search, Upload, Users } from 'lucide-react';
 import { resourceJson } from '../shared/resource-snapshot';
 import type { MessageCatalog, MessageContact, MessagePhone, MessageThread, MessageThreadSummary } from './types';
@@ -125,6 +125,7 @@ export default function MessagePage() {
   const [editorSelection, setEditorSelection] = useState<{ phoneId?: string }>({});
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 960px)').matches);
   const request = useRef<AbortController | null>(null), historyRef = useRef<HTMLDivElement>(null);
+  const historyTrigger = useRef<HTMLElement | null>(null), restoreHistoryFocus = useRef(false);
   useEffect(() => {
     const controller = new AbortController(); setError('');
     resourceJson<MessageCatalog>('/data/messages.json', { signal: controller.signal }).then(setCatalog).catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : '无法读取消息索引'); });
@@ -137,12 +138,21 @@ export default function MessagePage() {
     media.addEventListener('change', change);
     return () => media.removeEventListener('change', change);
   }, []);
-  useEffect(() => { if (historyOpen) historyRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true }); }, [historyOpen]);
   const workspace = useMobileHeaderScroll(mobile, Boolean(catalog));
+  useLayoutEffect(() => {
+    if (historyOpen) historyRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+    else if (restoreHistoryFocus.current) {
+      restoreHistoryFocus.current = false;
+      const trigger = historyTrigger.current;
+      const target = trigger?.isConnected ? trigger : workspace.current?.querySelector<HTMLButtonElement>(`.message-history-actions button[aria-label="${historyMode === 'phone' ? '通话记录' : '过去的交流'}"]`);
+      target?.focus({ preventScroll: true });
+    }
+  }, [historyOpen, historyMode, workspace]);
   const contact = catalog?.contacts.find(item => item.id === contactId);
   const contacts = catalog?.contacts.filter(item => item.kind === kind && (!query.trim() || `${item.name} ${item.id}`.toLowerCase().includes(query.trim().toLowerCase()))) || [];
   function switchPanel(value: Panel) { if (value !== 'preview') setPhone(null); setPanel(value); }
   function previewPhone(value: MessagePhone) { setEditorSelection({ phoneId: value.id }); setPhone(value); }
+  function closeHistory() { restoreHistoryFocus.current = true; setHistoryOpen(false); }
   function chooseContact(value: MessageContact) {
     request.current?.abort(); setLoading(false); setLoadError(''); setContactId(value.id); setThread(null); setDraft(null); setPhone(null); setHistoryMode('message');
     setHistoryOpen(false);
@@ -154,7 +164,10 @@ export default function MessagePage() {
       const result = await resourceJson<MessageThread>(value.url, { signal: controller.signal });
       if (controller.signal.aborted) return;
       if (thread?.id !== result.id || thread?.sourceSha256 !== result.sourceSha256) { setThread(result); setDraft(null); }
-      setEditorSelection({ phoneId }); setHistoryOpen(false); setPanel('preview');
+      setEditorSelection({ phoneId });
+      if (historyOpen && !phoneId) closeHistory();
+      else setHistoryOpen(false);
+      setPanel('preview');
       if (phoneId) setPhone(result.phones.find(item => item.id === phoneId) || null);
     } catch (cause) { if (!controller.signal.aborted) setLoadError(cause instanceof Error ? cause.message : '无法读取消息'); }
     finally { if (!controller.signal.aborted) setLoading(false); }
@@ -163,7 +176,7 @@ export default function MessagePage() {
   return <div ref={workspace} className="message-workspace" data-panel={panel}>
     <nav className="message-mobile-navigation" aria-label="Message 界面"><button aria-current={panel === 'contacts' ? 'page' : undefined} onClick={() => switchPanel('contacts')}><Users size={17} />联系人</button><button aria-current={panel === 'preview' ? 'page' : undefined} onClick={() => switchPanel('preview')}><MessagesSquare size={17} />消息</button><button aria-current={panel === 'editor' ? 'page' : undefined} onClick={() => switchPanel('editor')}><FileDown size={17} />编辑</button></nav>
     <aside className="message-contacts-panel" aria-label="联系人与过去的交流">
-      <header className="message-contacts-heading">{contact ? <><button className="message-icon-button" aria-label="返回全部联系人" onClick={() => { request.current?.abort(); setLoading(false); setContactId(''); setThread(null); setDraft(null); setPhone(null); }}><ArrowLeft size={20} /></button><MessageAvatar src={contact.avatar} name={contact.name} /><h2>{contact.name}</h2></> : <><MessagesSquare size={25} /><h2>Message</h2></>}</header>
+      <header className="message-contacts-heading">{contact ? <><button className="message-icon-button" aria-label="返回全部联系人" onClick={() => { request.current?.abort(); setLoading(false); setContactId(''); setThread(null); setDraft(null); setPhone(null); setHistoryOpen(false); }}><ArrowLeft size={20} /></button><MessageAvatar src={contact.avatar} name={contact.name} /><h2>{contact.name}</h2></> : <><MessagesSquare size={25} /><h2>Message</h2></>}</header>
       {contact ? <><div className="message-contact-tabs"><button aria-pressed={historyMode === 'message'} onClick={() => setHistoryMode('message')}>过去的交流</button><button aria-pressed={historyMode === 'phone'} onClick={() => setHistoryMode('phone')}>通话记录</button></div><HistoryList contact={contact} mode={historyMode} current={thread?.id} onChoose={(item, id) => void chooseThread(item, id)} /></> : <>
         <label className="message-contact-search"><Search size={16} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索联系人" aria-label="搜索联系人" /></label>
         <div className="message-contact-tabs"><button aria-pressed={kind === 'character'} onClick={() => setKind('character')}>人物</button><button aria-pressed={kind === 'group'} onClick={() => setKind('group')}>特别群组</button></div>
@@ -172,8 +185,8 @@ export default function MessagePage() {
       {(loading || loadError) && <div className="message-load-status" role="status">{loading ? '正在读取…' : `读取失败：${loadError}`}</div>}
     </aside>
     <GameUiImages.Provider value={catalog.uiImages || {}}><div className="message-preview-slot"><div className="message-preview-column">
-      <GamePreview key={thread ? `${thread.id}:${thread.sourceSha256}` : contactId || 'empty'} catalog={catalog} contact={contact} thread={thread} draft={draft} selectedPhone={!mobile || panel === 'preview' ? phone : null} onPhone={previewPhone} onPhoneClose={() => setPhone(null)} language={language} onLanguage={() => setLanguage(value => value === 'original' ? 'translation' : 'original')} onHistory={mode => { setHistoryMode(mode); if (contact) setHistoryOpen(true); else setPanel('contacts'); }} />
-      {historyOpen && contact && <div className="message-sheet-backdrop" onClick={() => setHistoryOpen(false)}><div ref={historyRef} className="message-history-sheet" role="dialog" aria-label={historyMode === 'phone' ? `与${contact.name}的通话记录` : '过去的交流'} onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') setHistoryOpen(false); }}><header><GameSurface name="rect" color="#f0f0f0" /><GameIcon name="indicator" className="message-sheet-handle" /><GameIcon name="icon_Venus" className="message-sheet-logo" /><div><h3>{historyMode === 'phone' ? `与${contact.name}的通话记录` : '过去的交流'}</h3><p>{historyMode === 'phone' ? `可以与${contact.name}通话。` : `可以回顾与${contact.name}过去的交流。`}</p></div><button aria-label="关闭记录" onClick={() => setHistoryOpen(false)}><GameIcon name="icon_cross" /></button></header>{(loading || loadError) && <div className="message-load-status" role="status">{loading ? '正在读取…' : `读取失败：${loadError}`}</div>}<HistoryList game contact={contact} mode={historyMode} current={thread?.id} onChoose={(item, id) => void chooseThread(item, id)} /></div></div>}
+      <GamePreview key={thread ? `${thread.id}:${thread.sourceSha256}` : contactId || 'empty'} catalog={catalog} contact={contact} thread={thread} draft={draft} covered={historyOpen && Boolean(contact)} selectedPhone={!mobile || panel === 'preview' ? phone : null} onPhone={previewPhone} onPhoneClose={() => setPhone(null)} language={language} onLanguage={() => setLanguage(value => value === 'original' ? 'translation' : 'original')} onHistory={mode => { setHistoryMode(mode); if (contact) { historyTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setHistoryOpen(true); } else setPanel('contacts'); }} />
+      {historyOpen && contact && <div className="message-sheet-backdrop" onClick={closeHistory}><div ref={historyRef} className="message-history-sheet" role="dialog" aria-label={historyMode === 'phone' ? `与${contact.name}的通话记录` : '过去的交流'} onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') closeHistory(); }}><header><GameSurface name="rect" color="#f0f0f0" /><GameIcon name="indicator" className="message-sheet-handle" /><GameIcon name="icon_Venus" className="message-sheet-logo" /><div><h3>{historyMode === 'phone' ? `与${contact.name}的通话记录` : '过去的交流'}</h3><p>{historyMode === 'phone' ? `可以与${contact.name}通话。` : `可以回顾与${contact.name}过去的交流。`}</p></div><button aria-label="关闭记录" onClick={closeHistory}><GameIcon name="icon_cross" /></button></header>{(loading || loadError) && <div className="message-load-status" role="status">{loading ? '正在读取…' : `读取失败：${loadError}`}</div>}<HistoryList game contact={contact} mode={historyMode} current={thread?.id} onChoose={(item, id) => void chooseThread(item, id)} /></div></div>}
     </div></div></GameUiImages.Provider>
     <section className="message-editor-panel" aria-label="消息与电话字幕编辑">
       {thread ? <ThreadWorkspace key={`${thread.id}:${thread.sourceSha256}`} thread={thread} contact={contact} catalog={catalog} onPreviewPhone={previewPhone} onDraft={setDraft} onPanel={switchPanel} selection={editorSelection} active={!mobile || panel === 'editor'} /> : <><header className="message-editor-heading"><div><span>TRANSLATION</span><h2>消息编辑</h2></div></header><div className="message-editor-tabs"><button disabled><MessageCircle size={16} />消息</button><button disabled><Phone size={16} />电话字幕</button></div><div className="message-panel-empty"><MessageCircle size={34} strokeWidth={1.25} /><span>选择一段消息或电话开始编辑</span></div></>}

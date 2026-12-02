@@ -1,2 +1,16 @@
-import {csvText,editorText,lineLengths} from './text-format';
-export function TranslationInput({value,index,disabled,onChange}:{value:string;index:number;disabled:boolean;onChange:(value:string)=>void}){const lengths=lineLengths(value);return <div className="translation-input"><div className="translation-tools"><span>{lengths.join(' / ')} 字</span></div><textarea aria-label={`第 ${index+1} 行译文`} rows={3} value={editorText(value)} disabled={disabled} placeholder="填写译文，保持与原文相同的换行" onChange={e=>onChange(csvText(e.target.value))}/></div>}
+import { useId } from 'react';
+import { csvText, editorText, lineLengths } from './text-format';
+
+export function TranslationInput({ value, index, disabled, validation, onChange }: {
+  value: string; index: number; disabled: boolean; validation: string; onChange: (value: string) => void;
+}) {
+  const validationId = useId();
+  const lengths = lineLengths(value);
+  return <div className="translation-input">
+    <div className="translation-tools"><span>{lengths.join(' / ')} 字</span></div>
+    <textarea aria-label={`第 ${index + 1} 行译文`} aria-invalid={!!validation}
+      aria-describedby={validation ? validationId : undefined} rows={3} value={editorText(value)} disabled={disabled}
+      placeholder="填写译文，保持与原文相同的换行" onChange={e => onChange(csvText(e.target.value))} />
+    {validation && <p id={validationId} className="row-validation" role="alert">{validation}</p>}
+  </div>;
+}

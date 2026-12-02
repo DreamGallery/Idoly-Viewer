@@ -53,11 +53,16 @@ export function PhonePreview({ phone, cues, speaker, language, onClose }: { lang
   }, [connected]);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
+    const preview = decline.current?.closest('.message-game-panel');
     const operation = action.current;
     operation.disposed = false;
     decline.current?.focus({ preventScroll: true });
     const player = audio.current;
-    return () => { operation.disposed = true; clearTimeout(closeTimer.current); player?.pause(); previous?.focus({ preventScroll: true }); };
+    return () => {
+      operation.disposed = true; clearTimeout(closeTimer.current); player?.pause();
+      const target = previous?.isConnected && previous !== document.body ? previous : preview?.querySelector<HTMLButtonElement>('.message-history-actions button[aria-label="通话记录"]');
+      if (target?.isConnected && !target.closest('[inert]')) target.focus({ preventScroll: true });
+    };
   }, []);
   useEffect(() => {
     const pause = (event: Event) => { if (event.target instanceof HTMLMediaElement && event.target !== audio.current) audio.current?.pause(); };
@@ -132,14 +137,21 @@ function MessageBackground() {
   } as CSSProperties}/>;
 }
 
-export default function GamePreview({ catalog, contact, thread, draft, selectedPhone, onPhone, onHistory, onPhoneClose, language, onLanguage }: {
+export default function GamePreview({ catalog, contact, thread, draft, selectedPhone, onPhone, onHistory, onPhoneClose, language, onLanguage, covered = false }: {
   catalog: MessageCatalog; contact?: MessageContact; thread: MessageThread | null; draft: MessageDraft | null;
   selectedPhone: MessagePhone | null; onPhone: (phone: MessagePhone) => void; onPhoneClose: () => void;
   onHistory: (mode: 'message' | 'phone') => void; language: 'original' | 'translation'; onLanguage: () => void;
+  covered?: boolean;
 }) {
   const [selections, setSelections] = useState<Record<string, string>>({});
   const [replay, setReplay] = useState(0);
   const body = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    for (const child of panel.current?.children || []) {
+      if (child instanceof HTMLElement) child.inert = covered || Boolean(selectedPhone && !child.classList.contains('message-phone-overlay'));
+    }
+  }, [covered, selectedPhone]);
   const followTail = useRef(true);
   const route = useMemo(() => {
     try { return { ...resolveMessageRoute(thread?.messages || [], thread?.rootId || null, selections), error: '' }; }
@@ -161,7 +173,7 @@ export default function GamePreview({ catalog, contact, thread, draft, selectedP
   const speaker = (id: string) => catalog.speakers[id || 'user'] || { id, name: id ? contact?.name || id : '经纪人', avatar: null };
   const translated = (id: string, source: string, field: 'text' | 'choiceText' = 'text') => language === 'translation' ? draft?.messages[id]?.[field]?.trim() || source : source;
   const phoneSpeaker = selectedPhone ? speaker(selectedPhone.characterId) : null;
-  return <GameUiImages.Provider value={catalog.uiImages || {}}><section className="message-game-panel" aria-label="游戏消息预览">
+  return <GameUiImages.Provider value={catalog.uiImages || {}}><section ref={panel} className="message-game-panel" aria-label="游戏消息预览">
     <MessageBackground/>
     <header className="message-game-heading"><GameSurface name="rect_bottom_shadow" color="#333333" /><span className="message-header-watermark-clip" aria-hidden="true"><GameIcon name="icon_Message" className="message-header-watermark" /></span><GameIcon name="icon_Message" /><h2>{contact?.name || '消息'}</h2><button onClick={onLanguage} aria-label={`预览语言：${language === 'original' ? '原文' : '译文'}`}>{language === 'original' ? '原文' : '译文'}</button></header>
     <div ref={body} className="message-game-body" onScroll={event => {
