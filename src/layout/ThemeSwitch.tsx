@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 
-export default function ThemeSwitch() {
+export default function ThemeSwitch({ compactMobile = false }: { compactMobile?: boolean }) {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -18,5 +18,6 @@ export default function ThemeSwitch() {
   return <div className="header-theme" role="group" aria-label="网页主题">
     <button type="button" aria-label="浅色主题" aria-pressed={theme === 'light'} onClick={() => setTheme('light')}><Sun size={17} aria-hidden="true" /></button>
     <button type="button" aria-label="深色主题" aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}><Moon size={17} aria-hidden="true" /></button>
+    {compactMobile && <button type="button" className="theme-mobile-toggle" aria-label={theme === 'dark' ? '切换为浅色主题' : '切换为深色主题'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Moon size={17} aria-hidden="true" /> : <Sun size={17} aria-hidden="true" />}</button>}
   </div>;
 }

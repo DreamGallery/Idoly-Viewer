@@ -1,0 +1,59 @@
+/* Allocate one visible viewport; only the panel contents scroll. */
+html:has(.message-page-shell){overflow:hidden;overscroll-behavior:none;scrollbar-gutter:auto}
+body:has(.message-page-shell){padding-bottom:0}
+.page-transition:has(.message-page-shell){height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.message-topbar{flex:none;position:relative}
+.workspace.message-page-shell{width:100%;max-width:1600px;min-height:0;flex:1;overflow:hidden}
+.message-page-shell>.content{height:100%;max-width:none;min-height:0;display:flex;flex-direction:column;padding:16px 24px 0}
+.message-page-shell .page-heading{display:none}
+.message-page-shell .message-bootstrap{flex:1;min-height:0;overflow:auto}
+.message-workspace{flex:1;width:100%;min-height:0;grid-template-columns:minmax(210px,.72fr) minmax(280px,1.1fr) minmax(300px,1fr);grid-template-rows:minmax(0,1fr);max-height:1000px;margin:0 auto}
+.message-preview-slot{min-width:0;min-height:0;container-type:size;display:grid;place-items:center}
+.message-preview-column{width:min(100cqw,200cqh);height:min(100cqh,200cqw)}
+.message-editor-panel{overflow:clip}
+.message-page-shell .content>footer{flex:none;margin-top:16px;padding:8px 0 calc(32px + env(safe-area-inset-bottom));gap:2px;font-size:10px;line-height:1.6}
+.message-workspace :is(.message-contact-list,.message-history-list,.message-editor-scroll,.message-game-body){overscroll-behavior:contain}
+
+@media(max-width:1200px) and (min-width:961px){
+ .message-page-shell>.content{padding:12px 16px 0}
+ .message-workspace{gap:10px;grid-template-columns:210px minmax(280px,1fr) minmax(270px,.95fr)}
+}
+
+@media(max-width:960px){
+ html:has(.message-page-shell){overflow-y:auto;overscroll-behavior-y:none}
+ .page-transition:has(.message-page-shell){--message-top-gap:8px;height:auto;overflow:clip}
+ .workspace.message-page-shell{height:calc(100dvh - var(--message-top-gap));flex:none;overflow:clip;margin-top:var(--message-top-gap)}
+ .message-topbar{height:calc(48px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(6px,env(safe-area-inset-right)) 0 max(6px,env(safe-area-inset-left));grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:48px;gap:6px}
+ .message-topbar .header-left{grid-row:1;grid-column:1;gap:4px}
+ .message-topbar .menu-toggle{padding:0 7px;min-width:32px;min-height:44px}
+ .message-topbar .menu-toggle>span:last-child,.message-topbar .header-resource{display:none}
+ .message-topbar .brand svg{width:clamp(58px,19vw,112px)}
+ .message-topbar .header-theme{grid-row:1;grid-column:3;position:static;justify-self:end;padding:2px;gap:0}
+ .message-topbar .header-theme>button{display:none}
+ .message-topbar .header-theme .theme-mobile-toggle{display:grid;width:36px;height:36px;min-width:36px;color:var(--primary)}
+ .message-topbar .header-theme svg{width:15px;height:15px}
+ .message-topbar nav{display:flex;grid-row:1;grid-column:2;position:static;justify-self:stretch;justify-content:center;min-width:0;height:48px;gap:clamp(2px,1vw,12px);padding:0;margin:0}
+ .message-topbar nav button{padding:0 2px;min-width:0;font-size:12px;letter-spacing:0}
+ .message-topbar nav svg{display:none}
+ .message-topbar~.story-menu{top:calc(48px + env(safe-area-inset-top))}
+ .message-topbar~.menu-backdrop{top:calc(48px + env(safe-area-inset-top))}
+ .message-page-shell>.content{padding:0 max(8px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+ .message-page-shell .content>footer{display:none}
+ .message-workspace{display:flex;flex-direction:column;gap:8px;max-width:680px;max-height:none;margin:0 auto}
+ .message-mobile-navigation{position:sticky;top:var(--message-top-gap);z-index:10;min-height:44px}
+ .message-mobile-navigation button{padding:6px 3px}
+ .message-preview-slot{display:none;flex:1;min-height:0}
+ .message-contacts-panel,.message-editor-panel{width:100%}
+ .message-game-heading,.message-contacts-heading,.message-editor-heading{height:56px;min-height:56px}
+}
+@media(max-width:359px){
+ .message-topbar{gap:3px}
+ .message-topbar nav button{padding:0 1px}
+}
+@media(max-width:960px) and (max-height:500px){
+ .message-editor-panel{overflow-y:auto;overscroll-behavior-y:contain}
+ .message-editor-scroll,.message-editor-scroll.is-phone{display:block;flex:none;overflow:visible;overscroll-behavior:auto}
+ .message-editor-panel .phone-editor{display:block;container-type:inline-size;overflow:visible}
+ .message-editor-panel .phone-cue-list{overflow:visible}
+ .message-editor-panel .phone-audio-panel{position:sticky;top:0;z-index:2}
+}

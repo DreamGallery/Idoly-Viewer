@@ -69,5 +69,15 @@
 [data-theme=dark] .phone-editor .phone-error{color:#ffafb7}
 @media(max-width:700px){.phone-audio-panel{padding:14px}.phone-editor .phone-cue textarea{font-size:16px;min-height:76px}.phone-cue-heading input{font-size:16px;width:75px;padding:5px 2px}.phone-cue{padding:13px 14px}.phone-cue-heading .phone-icon-button{width:34px;height:34px}.phone-editor button{min-height:36px}.phone-editor .phone-cue-actions button{min-height:36px;font-size:11px}.phone-source{font-size:13px}.phone-edit-tools>button{font-size:12px}.phone-editor .phone-region-body,.phone-editor .phone-region-handle{min-height:0}}
 @container phone-editor (max-width:290px){.phone-transport{gap:4px}.phone-editor .phone-speed select{width:72px}}
-@container phone-editor (max-height:380px){.phone-audio-panel{padding:8px 12px}.phone-editor .phone-seek{margin:9px 0 12px}.phone-ruler{height:18px}.phone-regions{height:33px}.phone-timeline-scroll{padding-bottom:3px}.phone-timeline-tools{margin-top:1px}.phone-edit-tools{padding:6px 12px}.phone-notice{padding:4px 8px;margin-bottom:4px}}
+/* Short viewports must leave room for subtitles even when audio notices wrap. */
+@container phone-editor (max-height:380px){
+ .phone-audio-panel{padding:8px 12px;max-height:42cqh;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y pinch-zoom;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+ .phone-editor .phone-seek{margin:9px 0 12px}
+ .phone-ruler{height:18px}
+ .phone-regions{height:33px}
+ .phone-timeline-scroll{padding-bottom:3px}
+ .phone-timeline-tools{margin-top:1px}
+ .phone-edit-tools{padding:4px 8px}
+ .phone-notice{padding:4px 8px;margin-bottom:4px;max-height:18cqh;overflow-y:auto}
+}
 @media(prefers-reduced-motion:reduce){.phone-editor *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
