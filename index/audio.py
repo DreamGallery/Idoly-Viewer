@@ -1,8 +1,54 @@
 """Encode game-decoded audio atomically as FLAC 8, MP3 or AAC-LC."""
+import json
+import math
 import os
 from pathlib import Path
 import subprocess
 import tempfile
+
+
+def audio_duration_ms(path):
+    """Probe a decoded clip once, keeping metadata beside its immutable cache."""
+    path = Path(path)
+    info = path.stat()
+    signature = {'size': info.st_size, 'mtimeNs': info.st_mtime_ns}
+    cache = path.with_suffix(path.suffix + '.duration.json')
+    try:
+        saved = json.loads(cache.read_text())
+        duration = saved.get('durationMs')
+        if (saved.get('source') == signature and type(duration) is int and duration > 0):
+            return duration
+    except (OSError, ValueError, AttributeError):
+        pass
+    probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a:0',
+                            '-show_entries', 'stream=duration:format=duration', '-of', 'json', str(path)],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
+    if probe.returncode:
+        raise RuntimeError('Audio duration probe failed: ' + path.name)
+    data = json.loads(probe.stdout)
+    streams = data.get('streams', [])
+    durations = [stream.get('duration') for stream in streams]
+    durations.append(data.get('format', {}).get('duration'))
+    duration = None
+    for value in durations:
+        try:
+            seconds = float(value)
+        except (ValueError, TypeError):
+            continue
+        if math.isfinite(seconds) and seconds > 0:
+            duration = round(seconds * 1000)
+            if duration > 0:
+                break
+    if not streams or not duration:
+        raise ValueError('Audio duration unavailable: ' + path.name)
+    fd, name = tempfile.mkstemp(prefix=path.stem + '-duration-', suffix='.tmp', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'w') as output:
+            json.dump({'source': signature, 'durationMs': duration}, output)
+        os.replace(name, cache)
+    finally:
+        Path(name).unlink(missing_ok=True)
+    return duration
 
 
 def encode_flac(wav, target):

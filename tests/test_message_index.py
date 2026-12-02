@@ -3,10 +3,35 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from index.message_index import graph_root, message_index, phone_cues, write_message_snapshot
+from index.message_index import add_phone_durations, graph_root, message_index, phone_cues, write_message_snapshot
 
 
 class MessageIndexTests(unittest.TestCase):
+    def test_duration_uses_decoded_audio_without_changing_draft_fingerprints(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder)
+            path = output / 'messages' / 'message-one.json'
+            path.parent.mkdir()
+            thread = {'sourceSha256': 'original-thread-hash', 'phones': [
+                {'id': 'call', 'assetId': 'call', 'audioUrl': '/api/media/voice/call.flac',
+                 'sourceSha256': 'original-phone-hash',
+                 'cues': [{'startMs': 0, 'endMs': 1000, 'text': 'short ASR excerpt'}]},
+                {'id': 'unknown', 'assetId': 'unknown', 'audioUrl': '/api/media/voice/unknown.flac'},
+                {'id': 'missing', 'assetId': 'missing', 'audioUrl': None},
+            ]}
+            path.write_text(json.dumps(thread))
+            add_phone_durations(output, {'sud_vo_phone_call': 63250,
+                                         'sud_vo_phone_missing': 1000})
+            saved = json.loads(path.read_text())
+            self.assertEqual(saved['phones'][0]['durationMs'], 63250)
+            self.assertEqual(saved['sourceSha256'], thread['sourceSha256'])
+            self.assertEqual(saved['phones'][0]['sourceSha256'], thread['phones'][0]['sourceSha256'])
+            self.assertNotIn('durationMs', saved['phones'][1])
+            self.assertNotIn('durationMs', saved['phones'][2])
+            before = path.stat().st_mtime_ns
+            add_phone_durations(output, {'sud_vo_phone_call': 63250})
+            self.assertEqual(path.stat().st_mtime_ns, before)
+
     def test_graph_rejects_missing_duplicate_and_cyclic_details(self):
         self.assertEqual(graph_root([
             {'messageDetailId': '10', 'nextMessageDetailIds': []},

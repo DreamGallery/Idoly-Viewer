@@ -1,5 +1,6 @@
 import hashlib
 import io
+import json
 from pathlib import Path
 import shutil
 import struct
@@ -9,12 +10,40 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import wave
-from index.audio import encode_flac, encode_audio
+from index.audio import audio_duration_ms, encode_flac, encode_audio
 from index.voice_encoding import VoiceEncoding
 from index.media import materialize
 
 
 class AudioCacheTests(unittest.TestCase):
+    def test_duration_is_cached_until_the_encoded_file_changes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'call.flac'
+            path.write_bytes(b'first encoded clip')
+            result = SimpleNamespace(returncode=0, stdout=json.dumps({
+                'streams': [{'duration': '63.125'}], 'format': {'duration': '64'}}).encode())
+            with patch('index.audio.subprocess.run', return_value=result) as probe:
+                self.assertEqual(audio_duration_ms(path), 63125)
+                self.assertEqual(audio_duration_ms(path), 63125)
+                probe.assert_called_once()
+                path.write_bytes(b'replacement encoded clip with a different length')
+                result.stdout = b'{"streams":[{}],"format":{"duration":"72.5"}}'
+                self.assertEqual(audio_duration_ms(path), 72500)
+                self.assertEqual(probe.call_count, 2)
+            self.assertFalse(list(Path(temp).glob('*.tmp')))
+
+    def test_invalid_duration_is_not_cached(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'call.m4a'
+            path.write_bytes(b'encoded clip')
+            for duration in ('nan', 'inf', '0', '-1', 'N/A'):
+                result = SimpleNamespace(returncode=0, stdout=json.dumps({
+                    'streams': [{'duration': duration}]}).encode())
+                with patch('index.audio.subprocess.run', return_value=result):
+                    with self.assertRaisesRegex(ValueError, 'duration unavailable'):
+                        audio_duration_ms(path)
+                self.assertFalse(path.with_suffix('.m4a.duration.json').exists())
+
     def test_decode_game_clip_ignores_legacy_wav_and_reuses_flac(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);bundle=b'game-bundle';checksum=hashlib.md5(bundle).hexdigest()
@@ -66,6 +95,16 @@ class AudioCacheTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which('flac'),'FLAC executable required; run inside updater image')
 class RealFlacTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('ffprobe'), 'FFprobe executable required; run inside updater image')
+    def test_duration_reads_the_encoded_flac_sample_count(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp); source = root/'call.wav'; target = root/'call.flac'
+            with wave.open(str(source), 'wb') as wav:
+                wav.setparams((1, 2, 48000, 0, 'NONE', ''))
+                wav.writeframes(b'\x00\x00' * 60000)
+            encode_flac(source, target)
+            self.assertEqual(audio_duration_ms(target), 1250)
+
     def test_level8_roundtrip_preserves_samples_and_reduces_size(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);source=root/'voice.wav';target=root/'voice.flac'
@@ -105,6 +144,7 @@ class RealLossyTests(unittest.TestCase):
                         stream = json.loads(result.stdout)['streams'][0]
                         self.assertEqual(stream['codec_name'], codec)
                         self.assertEqual(stream['channels'], channels)
+                        self.assertAlmostEqual(audio_duration_ms(target), 1000, delta=150)
                         self.assertLess(target.stat().st_size, len(pcm))
                         self.assertEqual(target.stat().st_mode & 0o777, 0o644)
                         self.assertFalse(list(root.glob('*.tmp')))

@@ -17,6 +17,8 @@ from .build import ROOT, build, load, save
 from .game_archive import prepare_archives
 from .master_source import fetch_master, REPO_PATTERN
 from .media import materialize
+from .audio import audio_duration_ms
+from .message_index import add_phone_durations
 from .music_index import music_index
 from .octo_source import update_manifest
 from .publish import connect, digest, read_current, publish, Progress, public_media_base
@@ -102,7 +104,7 @@ def materialize_snapshot(root,stage,manifest,workers,voice_encoding=VoiceEncodin
         elif not (web/path).is_file():
             raise ValueError('No source for UI artwork: '+path)
     # One job per bank: media.materialize writes all referenced AudioClips at once.
-    voices={}
+    voices={};phone_durations={}
     for name,bank in plan['voices'].items():voices.setdefault(bank,[]).append(name)
     jobs=[('image',name,[name]) for name in plan['images']]
     jobs += [('voice',names[0],names) for names in voices.values()]
@@ -123,10 +125,13 @@ def materialize_snapshot(root,stage,manifest,workers,voice_encoding=VoiceEncodin
                 for item in names:
                     file=first.parent/(item+extension)
                     if not file.is_file(): raise ValueError('Referenced media was not decoded: '+item)
+                    if kind=='voice' and bank.startswith('sud_vo_phone_'):
+                        phone_durations[item]=audio_duration_ms(file)
                     link_file(file,stage/'media'/kind/file.name)
                 progress.finish('cached' if reused else 'completed')
             except Exception:progress.finish('failed');raise
         with ThreadPoolExecutor(max_workers=workers) as pool:list(pool.map(process,jobs))
+    add_phone_durations(web/'data',phone_durations)
     for relative,name in ui_assets.items():
         file=stage/'media/image'/(name+'.webp')
         if not file.exists():continue

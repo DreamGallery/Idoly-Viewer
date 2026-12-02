@@ -41,7 +41,8 @@ class ReleaseIdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             paths = ['scripts/build-idoly-data.py', 'index/message_index.py',
-                     'index/speaker_avatars.py', 'public/images/message-ui/icon_phone.png']
+                     'index/audio.py', 'index/runtime.py', 'index/speaker_avatars.py',
+                     'public/images/message-ui/icon_phone.png']
             for relative in paths:
                 path = root / relative
                 path.parent.mkdir(parents=True, exist_ok=True)

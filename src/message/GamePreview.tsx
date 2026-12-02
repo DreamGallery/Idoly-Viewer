@@ -7,6 +7,9 @@ import { resolveMessageRoute } from './data';
 import GamePhoneBackground from './GamePhoneBackground';
 import MessageReplyControls from './MessageReplyControls';
 import { useMessagePlayback } from './useMessagePlayback';
+import PhoneMessage from './PhoneMessage';
+import incomingCall from './assets/incoming-call.mp3';
+import { phoneTime } from './phone-editor';
 
 // Display colors sampled from the game's call buttons.
 const callButtonColors = { decline: '#df3b3a', answer: '#5053df' };
@@ -39,6 +42,7 @@ export function PhonePreview({ phone, cues, speaker, language, onClose }: { lang
   const circle = useGameImage('venus_circle');
   const rectangle = useGameImage('rect');
   const audio = useRef<HTMLAudioElement>(null), close = useRef<HTMLButtonElement>(null);
+  const ringtone = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false), [started, setStarted] = useState(false), [time, setTime] = useState(0), [error, setError] = useState('');
   const [answering, setAnswering] = useState(false), [closing, setClosing] = useState(false), [ended, setEnded] = useState(false);
   const [controlsReady, setControlsReady] = useState(false);
@@ -58,17 +62,31 @@ export function PhonePreview({ phone, cues, speaker, language, onClose }: { lang
     operation.disposed = false;
     decline.current?.focus({ preventScroll: true });
     const player = audio.current;
+    const ringing = ringtone.current;
     return () => {
-      operation.disposed = true; clearTimeout(closeTimer.current); player?.pause();
+      operation.disposed = true; clearTimeout(closeTimer.current); player?.pause(); ringing?.pause();
       const target = previous?.isConnected && previous !== document.body ? previous : preview?.querySelector<HTMLButtonElement>('.message-history-actions button[aria-label="通话记录"]');
       if (target?.isConnected && !target.closest('[inert]')) target.focus({ preventScroll: true });
     };
   }, []);
   useEffect(() => {
-    const pause = (event: Event) => { if (event.target instanceof HTMLMediaElement && event.target !== audio.current) audio.current?.pause(); };
+    const pause = (event: Event) => {
+      if (!(event.target instanceof HTMLMediaElement)) return;
+      if (event.target !== audio.current) audio.current?.pause();
+      if (event.target !== ringtone.current) ringtone.current?.pause();
+    };
     document.addEventListener('play', pause, true);
     return () => document.removeEventListener('play', pause, true);
   }, []);
+  useEffect(() => {
+    const player = ringtone.current;
+    if (!player || connected || closing || ended) return;
+    let active = true;
+    void player.play().then(() => { if (!active) player.pause(); }).catch(() => {
+      // Browser audio permissions must not prevent answering the call.
+    });
+    return () => { active = false; player.pause(); player.currentTime = 0; };
+  }, [connected, closing, ended]);
   useEffect(() => {
     if (!playing) return;
     let frame = 0;
@@ -77,16 +95,17 @@ export function PhonePreview({ phone, cues, speaker, language, onClose }: { lang
     return () => cancelAnimationFrame(frame);
   }, [playing]);
   const cue = cues.find(item => item.startMs <= time * 1000 && item.endMs > time * 1000);
-  const format = (seconds: number) => `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`;
   function finishCall() {
     if (action.current.closing) return;
     action.current.closing = true;
+    ringtone.current?.pause();
     audio.current?.pause(); setClosing(true);
     closeTimer.current = setTimeout(onClose, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 330);
   }
   async function answer() {
     const player = audio.current;
     if (!player || ended || action.current.pending || action.current.closing) return;
+    ringtone.current?.pause();
     action.current.pending = true; setAnswering(true); setError('');
     try {
       if (player.error) player.load();
@@ -111,7 +130,7 @@ export function PhonePreview({ phone, cues, speaker, language, onClose }: { lang
       </span>
       <PhoneSubtitle text={started && !ended && cue ? language === 'original' ? cue.text : cue.translation?.trim() || cue.text : undefined} />
       <div className="message-call-waiting" role="status" aria-hidden={connected}><span>来电中</span><span className="message-call-waiting-dots" aria-hidden="true">{[0, 1, 2].map(index => <GameIcon key={index} name="waiting_dot" />)}</span></div>
-      {started && <time aria-hidden={ended}>{format(time)}</time>}
+      {started && <time aria-hidden={ended}>{phoneTime(time * 1000)}</time>}
       {ended && <><span className="message-call-finish-mask" aria-hidden="true" style={{ maskImage: `url("${rectangle}")`, WebkitMaskImage: `url("${rectangle}")` }}/><span className="message-call-ended" role="status">通话结束</span></>}
       {error && <p role="alert">{error}</p>}
       {!phone.audioUrl && <p>暂无可播放的电话音频</p>}
@@ -122,6 +141,7 @@ export function PhonePreview({ phone, cues, speaker, language, onClose }: { lang
         {started && !ended && !playing && !answering && !closing && <button className="message-call-resume" onClick={() => void answer()} aria-label="继续电话"><span className="message-call-button-face"><GameSurface name="venus_circle" color={callButtonColors.answer} /><GameIcon name="icon_tell" /></span></button>}
       </div>
     </div></div>
+    <audio ref={ringtone} src={incomingCall} loop preload="auto" />
     {phone.audioUrl && <audio ref={audio} src={phone.audioUrl} preload="metadata" onTimeUpdate={event => setTime(event.currentTarget.currentTime)} onPlay={() => { if (action.current.closing) { audio.current?.pause(); return; } setPlaying(true); setStarted(true); }} onPause={() => setPlaying(false)} onEnded={event => { setTime(event.currentTarget.currentTime); setPlaying(false); setEnded(true); }} onError={() => { setError('音频暂时无法读取，请重试。'); setPlaying(false); }} />}
   </div>;
 }
@@ -196,13 +216,13 @@ export default function GamePreview({ catalog, contact, thread, draft, selectedP
                 {text && <div className="message-bubble"><GameSurface name="balloon_round_44px" color={own ? '#29fd6e' : '#fff'} flip={own} /><span>{text.replace(/\\n/g, '\n')}</span></div>}
                 {line.stampUrl && <img className="message-stamp" src={line.stampUrl} alt={`${person.name}的表情`} loading="lazy" />}
                 {line.imageUrl && <img className="message-attachment" src={line.imageUrl} alt="消息图片" loading="lazy" />}
-                {phone && <button className="message-call-bubble" onClick={() => onPhone(phone)}><GameSurface name="balloon_round_44px" /><GameIcon name="icon_tell" /><span>{phone.title}</span><small><GameIcon name="icon_play" />播放电话</small></button>}
+                {phone && <PhoneMessage phone={phone} onPlay={() => onPhone(phone)} />}
               </>}
               {own && <small className="message-read">已读</small>}
             </div>
           </div>;
         })}
-        {!thread.messages.length && thread.phones.map(phone => <button key={phone.id} className="message-standalone-phone" onClick={() => onPhone(phone)}><GameSurface name="balloon_round_44px" /><GameIcon name="icon_tell" /><span>{phone.title}</span><GameIcon name="icon_play" /></button>)}
+        {!thread.messages.length && thread.phones.map(phone => <PhoneMessage key={phone.id} phone={phone} onPlay={() => onPhone(phone)} standalone />)}
       </>}
     </div>
     <MessageReplyControls key={replay} choices={playback.complete ? route.choices : []} choiceAt={route.choiceAt} onSelect={(at, id) => { followTail.current = true; setSelections(previous => ({ ...previous, [at]: id })); }} onHistory={onHistory} translated={line => translated(line.id, line.choiceText || line.text, line.choiceText ? 'choiceText' : 'text')} />

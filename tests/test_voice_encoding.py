@@ -52,23 +52,34 @@ class EncodingSettingsTests(unittest.TestCase):
     def test_snapshot_reuses_selected_cache_and_keeps_music_flac(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp); stage = root/'release'; data = stage/'web/data';data.mkdir(parents=True)
-            plan = {'images': [], 'videos': {}, 'voices': {'line': 'sud_vo_adv_test', 'song': 'sud_music_short_test'},
-                    'assets': {'sud_vo_adv_test': {'md5': 'dialogue'}, 'sud_music_short_test': {'md5': 'music'}}}
+            plan = {'images': [], 'videos': {}, 'voices': {'line': 'sud_vo_adv_test', 'song': 'sud_music_short_test',
+                                                          'sud_vo_phone_call': 'sud_vo_phone_call'},
+                    'assets': {'sud_vo_adv_test': {'md5': 'dialogue'}, 'sud_music_short_test': {'md5': 'music'},
+                               'sud_vo_phone_call': {'md5': 'phone'}}}
             (data/'catalog.json').write_text('{"characters":[]}')
             (data/'media-plan.json').write_text(json.dumps(plan))
             selected = root/'cache/media/dialogue/voice-aac-64/line.m4a'
             song = root/'cache/media/music/song.flac'
-            for file in (selected, song):file.parent.mkdir(parents=True, exist_ok=True);file.write_bytes(b'audio')
+            phone = root/'cache/media/phone/voice-aac-64/sud_vo_phone_call.m4a'
+            for file in (selected, song, phone):file.parent.mkdir(parents=True, exist_ok=True);file.write_bytes(b'audio')
+            (data/'messages').mkdir()
+            thread = data/'messages/call.json'
+            thread.write_text(json.dumps({'sourceSha256': 'stable', 'phones': [{
+                'assetId': 'call', 'audioUrl': '/api/media/voice/sud_vo_phone_call.m4a'}]}))
             from index.runtime import load
             def read(path):
                 return {} if path.name == 'image-assets.json' else load(path)
             with patch('index.runtime.load', side_effect=read), \
-                    patch('index.media.download_file') as download:
+                    patch('index.media.download_file') as download, \
+                    patch('index.runtime.audio_duration_ms', return_value=67250) as duration:
                 materialize_snapshot(root, stage, {'assetBundleList': []}, 1, VoiceEncoding('aac', 64))
                 download.assert_not_called()
+                duration.assert_called_once_with(phone)
             self.assertEqual((stage/'media/voice/line.m4a').read_bytes(), b'audio')
             self.assertEqual((stage/'media/voice/song.flac').read_bytes(), b'audio')
             self.assertFalse((stage/'media/voice/line.flac').exists())
+            self.assertEqual(load(thread)['phones'][0]['durationMs'], 67250)
+            self.assertEqual(load(thread)['sourceSha256'], 'stable')
 
 
 if __name__ == '__main__':unittest.main()

@@ -10,6 +10,7 @@ export interface MessagePhone {
   title: string;
   characterId: string;
   audioUrl: string | null;
+  durationMs?: number | null;
   cues: PhoneCue[];
   sourceSha256: string;
 }

@@ -23,8 +23,8 @@ const MusicPlayer = lazy(() => import('./music/MusicPlayer'));
 const MessagePage = lazy(() => import('./message/MessagePage'));
 const sortOptions = [['default','默认排序'],['newest','从新到旧'],['oldest','从旧到新']] as const;
 const statusOptions = [['all','全部翻译状态'],['empty','待翻译'],['human','待校对'],['completed','已完成']] as const;
-const categories: Record<string,string> = {main:'主线剧情',group:'组合剧情',bond:'羁绊剧情',card:'卡牌剧情',event:'活动剧情',hbd:'生日剧情'};
-const additionalCategories: Record<string,string> = {hometalk:'HomeTalk',message:'Message'};
+const categories: Record<string,string> = {main:'主线剧情',group:'组合剧情',card:'卡牌剧情',event:'活动剧情',bond:'羁绊剧情',hbd:'生日剧情'};
+const additionalCategories: Record<string,string> = {message:'MESSAGE',hometalk:'HOMETALK'};
 export default function App(){
  const navigate=useNavigate(),route=useLocation();
  const [menuOpen,setMenuOpen]=useState(false);
@@ -84,7 +84,7 @@ export default function App(){
               </svg></a><ResourceVersions revision={data?.provenance.revision}/></div></div>
  <nav aria-label="主导航"><button aria-current={view==='catalog'?'page':undefined} className={view==='catalog'?'active':''} onClick={()=>setView('catalog')}><Library size={17}/>剧情档案</button><button aria-current={view==='updates'?'page':undefined} className={view==='updates'?'active':''} onClick={()=>setView('updates')}><History size={17}/>文本更新</button><button aria-current={view==='tasks'?'page':undefined} className={view==='tasks'?'active':''} onClick={()=>setView('tasks')}><Users size={17}/>翻译协作</button></nav><ThemeSwitch compactMobile={route.pathname==='/message'}/></header>
  <aside id="story-menu" className={`story-menu ${menuOpen?'is-open':''}`} aria-label="剧情分类菜单" aria-hidden={!menuOpen}><nav className="story-menu-list" aria-label="剧情分类">
-  <button className="story-menu-parent" tabIndex={menuOpen?0:-1} aria-expanded={storiesMenuOpen} aria-controls="story-menu-categories" onClick={()=>setStoriesMenuOpen(value=>!value)}><span>通常剧情</span><ChevronDown size={19} aria-hidden="true"/></button>
+  <button className="story-menu-parent" tabIndex={menuOpen?0:-1} aria-expanded={storiesMenuOpen} aria-controls="story-menu-categories" onClick={()=>setStoriesMenuOpen(value=>!value)}><span>STORY</span><ChevronDown size={19} aria-hidden="true"/></button>
   <div id="story-menu-categories" className="story-menu-children" hidden={!storiesMenuOpen}>{Object.entries(categories).map(([key,label])=><button key={key} tabIndex={menuOpen&&storiesMenuOpen?0:-1} aria-current={category===key&&view==='catalog'?'true':undefined} onClick={()=>chooseCategory(key)}><span>{label}</span><small>{data?(searchIndex.get(key)?.length||0).toLocaleString():'—'}</small></button>)}</div>
   {Object.entries(additionalCategories).map(([key,label])=><button key={key} tabIndex={menuOpen?0:-1} aria-current={category===key&&view==='catalog'&&!selected?'true':undefined} onClick={()=>chooseCategory(key)}><span>{label}</span></button>)}
  </nav></aside>

@@ -229,6 +229,24 @@ def write_message_snapshot(master, translations, output, manifest, *, voice_exte
     return index, threads
 
 
+def add_phone_durations(output, durations):
+    """Add decoded audio metadata without invalidating dialogue/subtitle drafts."""
+    if not durations:
+        return
+    for path in sorted((output / 'messages').glob('*.json')):
+        thread = read(path)
+        changed = False
+        for phone in thread.get('phones', []):
+            duration = durations.get('sud_vo_phone_' + phone['assetId'])
+            if (phone.get('audioUrl') and type(duration) is int and duration > 0
+                    and phone.get('durationMs') != duration):
+                phone['durationMs'] = duration
+                changed = True
+        if changed:
+            # sourceSha256 identifies source text/audio, not display metadata.
+            save(path, thread)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--master', required=True, type=Path)
