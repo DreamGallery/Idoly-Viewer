@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useEffect, useState } from 'react';
 import { ChevronDown, Download } from 'lucide-react';
 interface Version { revision: string | number; from_revision: string | number; filename: string; bytes: number; sha256: string; created_at: string | number }
@@ -14,20 +15,20 @@ export default function ResourceVersions({ revision }: { revision?: string | num
     return () => controller.abort();
   }, [open]);
   return <details className="header-resource" onToggle={e => setOpen(e.currentTarget.open)} onKeyDown={e => { if (e.key === 'Escape') { e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus(); } }}>
-    <summary aria-label="资源版本与下载">资源版本 {data?.revision ?? revision ?? '—'}<ChevronDown size={12} aria-hidden="true" /></summary>
-    <div className="header-resource-panel"><strong>资源更新包</strong>
+    <summary aria-label={t('资源版本与下载')}>{t('资源版本 {revision}', {revision:data?.revision ?? revision ?? '—'})}<ChevronDown size={12} aria-hidden="true" /></summary>
+    <div className="header-resource-panel"><strong>{t('资源更新包')}</strong>
       <div className="resource-version-list">
         {data?.versions.slice(0, 5).map(v => (
-          <a className="resource-version-item" key={v.filename} href={'/api/resources/download/' + encodeURIComponent(v.filename)} download aria-label={`下载资源更新包 ${v.from_revision} 至 ${v.revision}（${size(v.bytes)}）`}>
+          <a className="resource-version-item" key={v.filename} href={'/api/resources/download/' + encodeURIComponent(v.filename)} download aria-label={t('下载资源更新包 {fromRevision} 至 {revision}（{size}）',{fromRevision:v.from_revision,revision:v.revision,size:size(v.bytes)})}>
             <span className="resource-version-info">
-              <b>Revision {v.revision}</b>
+              <b>{t('Revision {revision}', {revision:v.revision})}</b>
               <small>{v.from_revision} → {v.revision} · {size(v.bytes)}</small>
             </span>
             <Download size={18} aria-hidden="true" />
           </a>
         ))}
       </div>
-      {!data?.versions.length && <p role="status">{error ? '版本列表暂时无法加载' : data ? '暂无可下载的资源包' : '正在加载…'}</p>}
+      {!data?.versions.length && <p role="status">{t(error ? '版本列表暂时无法加载' : data ? '暂无可下载的资源包' : '正在加载…')}</p>}
     </div>
   </details>;
 }

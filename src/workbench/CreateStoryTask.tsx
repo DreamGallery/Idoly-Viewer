@@ -1,3 +1,4 @@
+import { t, feedback } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { api, type Auth } from './github';
 import { WorkbenchDialog } from './WorkbenchDialog';
@@ -62,21 +63,21 @@ export function CreateStoryTask({ scriptId, auth, disabled, open, onClose, onRea
     await ready.current();
     setNotice('同组任务处理完成。');
   }
-  return <WorkbenchDialog open={open} className="work-task-dialog" title={request ? '创建协作任务' : '尚未建立协作任务'}
-    description={request ? '创建完成后可连接任务。' : '可添加当前分组的缺失任务，已有任务会复用。'} onClose={onClose}>
+  return <WorkbenchDialog open={open} className="work-task-dialog" title={t(request ? '创建协作任务' : '尚未建立协作任务')}
+    description={t(request ? '创建完成后可连接任务。' : '可添加当前分组的缺失任务，已有任务会复用。')} onClose={onClose}>
     <div className="work-task-create">
-      <p className="work-task-group">{group && <>{group.label} · {group.count} 篇</>}</p>
+      <p className="work-task-group">{group && t('{group} · {count} 篇', {group: group.label, count: group.count})}</p>
       <div className="work-task-status">
-        <p role="status">{busy ? '正在处理…' : error ? '' : !group ? '正在读取分组…' : notice}</p>
-        {error && <p className="work-error" role="alert">{error}{refreshGroup && <> <button type="button" disabled={busy || disabled} onClick={() => setReload(n => n + 1)}>刷新分组</button></>}</p>}
+        <p role="status">{t(busy ? '正在处理…' : error ? '' : !group ? '正在读取分组…' : notice)}</p>
+        {error && <p className="work-error" role="alert">{feedback(error)}{refreshGroup && <> <button type="button" disabled={busy || disabled} onClick={() => setReload(n => n + 1)}>{t("刷新分组")}</button></>}</p>}
       </div>
       <div className="work-task-run-slot">
-        {request && <a className="work-task-run" href={request.url} target="_blank" rel="noopener noreferrer">查看 Action</a>}
+        {request && <a className="work-task-run" href={request.url} target="_blank" rel="noopener noreferrer">{t("查看 Action")}</a>}
       </div>
       <div className="work-confirm-actions work-task-actions">
-        <button type="button" autoFocus onClick={onClose}>{request ? '关闭' : '取消'}</button>
-        {(!request || retry) && <button type="button" className="work-primary" disabled={!group || busy || disabled} onClick={() => run(create)}>{request ? '重新添加同组任务' : '添加同组缺失任务'}</button>}
-        {request && !retry && <button type="button" disabled={busy || disabled} onClick={() => run(check)}>{request.runId ? '检查创建进度' : '连接协作任务'}</button>}
+        <button type="button" autoFocus onClick={onClose}>{t(request ? '关闭' : '取消')}</button>
+        {(!request || retry) && <button type="button" className="work-primary" disabled={!group || busy || disabled} onClick={() => run(create)}>{t(request ? '重新添加同组任务' : '添加同组缺失任务')}</button>}
+        {request && !retry && <button type="button" disabled={busy || disabled} onClick={() => run(check)}>{t(request.runId ? '检查创建进度' : '连接协作任务')}</button>}
       </div>
     </div>
   </WorkbenchDialog>;

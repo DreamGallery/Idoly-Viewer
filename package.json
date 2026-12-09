@@ -25,6 +25,7 @@
     "dev:api:github": "node server/github.mjs",
     "test:docker": "python3 -m unittest discover -s tests -p 'test_docker*.py' -v",
     "test:catalog": "esbuild src/story/story-search.test.ts --bundle --platform=node --format=esm --outfile=.test-build/story-search.test.js && node --test .test-build/story-search.test.js",
+    "test:i18n": "esbuild src/i18n/i18n.test.ts --bundle --platform=node --format=esm --outfile=.test-build/i18n.test.js && node --test .test-build/i18n.test.js",
     "test:motion": "esbuild src/motion/page-motion.test.ts --bundle --platform=node --format=esm --packages=external --outfile=.test-build/page-motion.test.js && node --test .test-build/page-motion.test.js"
   },
   "dependencies": {
@@ -32,6 +33,7 @@
     "@ibm/plex-sans-jp": "^3.0.0",
     "@ibm/plex-sans-sc": "^1.1.0",
     "fflate": "^0.8.3",
+    "i18next": "^25.10.10",
     "lucide-react": "^0.344.0",
     "papaparse": "^5.7.0",
     "react": "^18.3.1",

@@ -70,7 +70,7 @@ def main():
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(image, target)
             image_url = f'/images/characters/{code}.png'
-        characters.append({'id': code, 'name': names.get(c['name'], c['name']), 'originalName': c['name'], 'enName': c['enName'], 'group': c['characterGroupId'], 'color': '#'+(c.get('color') or '5678a0'), 'image': image_url})
+        characters.append({'id': code, 'name': c['name'], 'originalName': c['name'], 'translatedName': names.get(c['name'], ''), 'enName': c['enName'], 'group': c['characterGroupId'], 'color': '#'+(c.get('color') or '5678a0'), 'image': image_url})
     ownership = StoryOwnershipIndex(tables)
     references = {}
     def walk(value, table, parent=''):
@@ -127,13 +127,16 @@ def main():
         category, master_id = ownership.resolve(sid.removeprefix('adv_'), relative.split('/')[0])
         master = ownership.stories.get(master_id)
         original_title = (master or {}).get('name') or (title_row or {}).get('text') or sid
-        title = localized.get((master or {}).get('id'), {}).get('name') or (None if args.original_only else (title_row or {}).get('trans')) or original_title
+        translated_title = localized.get(master_id, {}).get('name') or ''
+        title = original_title
         if re.fullmatch(r'adv_userhbd_\d+_[a-z]+', sid):
             title = '玩家生日'
         cast = sorted({r['character'] for r in rows if r['character']})
         # Include actors present in the script even when their speaking name is abbreviated.
         cast = sorted(set(cast) | {c['id'] for c in characters if re.search(r'\[actor id='+re.escape(c['id'])+r'\b', script)})
         item = {'id': sid, 'path': relative, 'category': category, 'title': title.replace('\\n',' ').replace('\n',' '), 'originalTitle': original_title.replace('\\n',' ').replace('\n',' '), 'characters': cast, 'lines': len(rows), 'aiLines': sum(bool(r['ai']) for r in rows), 'humanLines': sum(bool(r['human']) for r in rows), 'reviewedLines': sum(bool(r['reviewed'].strip()) for r in rows), 'translationStatus': translation_status(rows), 'masterId': master_id, 'references': references.get(master_id, []), 'sourceHash': digest(script.encode()), 'sourceFileHash': digest(source_file.read_bytes())}
+        if translated_title and translated_title != original_title:
+            item['translatedTitle'] = translated_title.replace('\\n', ' ').replace('\n', ' ')
         if not any(r['id'] == 'info' and r['text'] == item['sourceFileHash'] for r in metadata):
             raise ValueError(f'Source checksum mismatch: {sid}')
         payload = {**item, 'rows': rows, 'metadata': metadata, 'script': script, 'names': {r['name']: names.get(r['name'], r['name']) for r in rows if r['name']}}

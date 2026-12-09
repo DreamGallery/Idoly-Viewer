@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useEffect, useState } from 'react';
 import { GameIcon, GameSurface } from './GameUi';
 import { phoneTime } from './phone-editor';
@@ -35,7 +36,7 @@ export default function PhoneMessage({ phone, onPlay, standalone = false }: {
   }, [audioUrl, duration]);
   const clock = duration === undefined ? '--:--' : phoneTime(duration);
   return <button className={`message-call-bubble${standalone ? ' message-standalone-phone' : ''}`} onClick={onPlay}
-    aria-label={`播放电话：${phone.title}${duration === undefined ? '' : `，${clock}`}`}>
+    aria-label={duration === undefined ? t('播放电话：{title}', { title: phone.title }) : t('播放电话：{title}，{duration}', { title: phone.title, duration: clock })}>
     <GameSurface name="balloon_round_44px" color="#fff" scale={.4} />
     <GameIcon name="icon_tell" />
     <time dateTime={duration === undefined ? undefined : `PT${Math.floor(duration / 1000)}S`}>{clock}</time>

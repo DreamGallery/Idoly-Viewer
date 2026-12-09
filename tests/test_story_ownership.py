@@ -137,6 +137,12 @@ class StoryOwnershipPipelineTest(unittest.TestCase):
                 (master/(name+'.json')).write_text(json.dumps(rows))
             for file in ['glossary/names.json', 'glossary/terms.json', 'master/zh-Hans/Story.json']:
                 (translations/file).write_text('{}')
+            (translations/'master/zh-Hans/EventStory.json').write_text(json.dumps({
+                event_id: {'description': 'Translated group'},
+            }))
+            (translations/'master/zh-Hans/Story.json').write_text(json.dumps({
+                tables['Story'][0]['id']: {'name': 'Translated episode'},
+            }))
             shutil.copyfile(ROOT/'vendor/hoshimi/src/adv_csv.py', toolkit/'src/adv_csv.py')
             banner = 'img_story_event_banner_event-dice-26-1030'
             (toolkit/'cache/OctoManifest.json').write_text(json.dumps({
@@ -170,6 +176,9 @@ class StoryOwnershipPipelineTest(unittest.TestCase):
             ids = ['adv_'+asset for asset in assets]
             self.assertNotIn('main:unmapped', directory['nodes'])
             node = directory['nodes'][event_id]
+            self.assertEqual((node['label'], node['translatedLabel']), ('After Story', 'Translated group'))
+            self.assertEqual((catalog['stories'][0]['title'], catalog['stories'][0]['translatedTitle']),
+                             (tables['Story'][0]['name'], 'Translated episode'))
             self.assertEqual(node['parent'], 'event:normal')
             self.assertEqual(node['stories'], ids)
             self.assertEqual(node['count'], 6)

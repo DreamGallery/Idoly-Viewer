@@ -10,7 +10,7 @@ function fixture() {
     id, category, path: category+'/'+id+'.csv', title: id, originalTitle: id, characters: ['ai','yu'],
     lines: 2, aiLines: 0, humanLines: 0, masterId: id, references: [], sourceHash: '', sourceFileHash: '', ...extra,
   });
-  const stories = [story('adv_card_ai_01_01','card',{title:'星空',translationStatus:'human'}),
+  const stories = [story('adv_card_ai_01_01','card',{title:'きらめく夜',originalTitle:'きらめく夜',translatedTitle:'星空',translationStatus:'human'}),
     story('adv_card_yu_02_01','card',{translationStatus:'completed'}),
     story('adv_userhbd_01_ai','hbd'), story('adv_love_2501_01','love'),
     story('adv_main_01_01_00','main',{references:[{label:'Tokyo',table:'StoryPart',episode:0}]}),
@@ -20,7 +20,7 @@ function fixture() {
   const node = (id: string, parent: string | null = null): Directory['nodes'][string] => ({id,label:id,parent,children:[],stories:[],count:0,images:[]});
   const directory: Directory = {roots:[],nodes:{chapter:node('Chapter One','main'),main:node('主线')},stories:{}};
   for (const item of stories) directory.stories[item.id] = {group:'chapter',images:[],voiceLines:0,indexVisible:item.id!=='missing'};
-  directory.nodes.card = {...node('card'),cardTraits:{attribute:'vocal',role:'scorer',hasSp:true,hasEvolution:true}};
+  directory.nodes.card = {...node('card'),translatedLabel:'闪耀卡面',cardTraits:{attribute:'vocal',role:'scorer',hasSp:true,hasEvolution:true}};
   directory.stories[stories[0].id].group = 'card';
   return buildStorySearchIndex(catalog,directory);
 }
@@ -45,6 +45,7 @@ test('search includes ancestor labels and references and combines with card/stat
   const index = fixture();
   assert.equal(filterStories(index,{...filters,category:'main',query:'chapter one 主线'}).length,1);
   assert.equal(filterStories(index,{...filters,category:'main',query:'TOKYO'}).length,1);
+  for (const title of ['闪耀卡面', 'きらめく夜']) assert.deepEqual(ids(filterStories(index,{...filters,query:title})), ['adv_card_ai_01_01']);
   const selected = {...filters,query:'星空',status:'human',cardFilters:{...defaultCardFilters,spOnly:true,special:'evolution' as const}};
   assert.deepEqual(ids(filterStories(index,selected)), ['adv_card_ai_01_01']);
   assert.deepEqual(filterStories(index,{...selected,status:'completed'}), []);

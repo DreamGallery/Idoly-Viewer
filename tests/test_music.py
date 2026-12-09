@@ -48,10 +48,12 @@ class MusicIndexTests(unittest.TestCase):
 
     def test_published_catalog_uses_media_routes_and_no_private_manifest(self):
         build,rows,manifest=self.fixture()
-        catalog,plan=build(manifest,rows,{'music-hsm-001':{'singer':'星见Production'}})
+        catalog,plan=build(manifest,rows,{'music-hsm-001':{'name':'译名','singer':'星见Production'}})
         self.assertEqual(len(catalog['tracks']),1)
         track=catalog['tracks'][0]
-        self.assertEqual(track['artist'],'星见Production')
+        self.assertEqual((track['title'], track['artist']), ('IDOLY PRIDE', 'Original'))
+        self.assertEqual(track['originalArtist'], 'Original')
+        self.assertEqual((track['translatedTitle'], track['translatedArtist']), ('译名', '星见Production'))
         self.assertEqual(track['audio'],'/api/media/voice/sud_music_short_hsm-001.flac')
         self.assertEqual(track['cover'],'/api/media/image/img_music_jacket_hsm-001.webp')
         self.assertNotIn('urlFormat',catalog)

@@ -1,3 +1,4 @@
+import { t, feedback } from '../i18n';
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { AlertCircle, Download, Pause, Play, Plus, Repeat2, Scissors, SkipBack, Trash2 } from 'lucide-react';
 import { cueIssues, exportPhoneJson, exportPhoneSrt, phoneTime, splitPhoneCue, type PhoneEditorCue } from './phone-editor';
@@ -227,23 +228,23 @@ export default function PhoneEditor({ phoneId, assetId, active = true, audioUrl,
       }}
       onWaiting={() => setLoading(true)} onPlaying={() => setLoading(false)}
       onError={() => { if (audioUrl) { setAudioError('音频暂时无法播放，请重试。'); setLoading(false); setPlaying(false); } }}/>
-    <section className="phone-audio-panel" aria-label="电话音频与时间轴">
-      <p className="phone-asr-notice" role="note"><AlertCircle size={14} aria-hidden="true"/><span>字幕时间与文本由 ASR 模型导出，仍需逐句听译、校对。</span></p>
+    <section className="phone-audio-panel" aria-label={t('电话音频与时间轴')}>
+      <p className="phone-asr-notice" role="note"><AlertCircle size={14} aria-hidden="true"/><span>{t('字幕时间与文本由 ASR 模型导出，仍需逐句听译、校对。')}</span></p>
       <div className="phone-transport">
-        <button type="button" className="phone-play" aria-label={playing ? '暂停电话音频' : '播放电话音频'} disabled={!audioUrl} onClick={() => { if (playing) audio.current?.pause(); else void play(); }}>{playing ? <Pause size={17}/> : <Play size={17}/>}</button>
-        <button type="button" className="phone-icon-button" aria-label="后退三秒" disabled={!audioUrl} onClick={() => seek(time - 3000)}><SkipBack size={16}/></button>
+        <button type="button" className="phone-play" aria-label={t(playing ? '暂停电话音频' : '播放电话音频')} disabled={!audioUrl} onClick={() => { if (playing) audio.current?.pause(); else void play(); }}>{playing ? <Pause size={17}/> : <Play size={17}/>}</button>
+        <button type="button" className="phone-icon-button" aria-label={t('后退三秒')} disabled={!audioUrl} onClick={() => seek(time - 3000)}><SkipBack size={16}/></button>
         <span className="phone-clock">{phoneTime(time)} <span>/ {duration ? phoneTime(duration) : '—:—'}</span></span>
-        <label className="phone-speed"><span className="phone-sr-only">播放速度</span><select aria-label="电话播放速度" value={speed} onChange={event => setSpeed(Number(event.target.value))}>{[0.5, 0.75, 1, 1.25, 1.5].map(value => <option key={value} value={value}>{value}×</option>)}</select></label>
-        <button type="button" className="phone-icon-button" aria-label="循环试听所选字幕" aria-pressed={repeat} onClick={() => setRepeat(value => !value)}><Repeat2 size={17}/></button>
+        <label className="phone-speed"><span className="phone-sr-only">{t('播放速度')}</span><select aria-label={t('电话播放速度')} value={speed} onChange={event => setSpeed(Number(event.target.value))}>{[0.5, 0.75, 1, 1.25, 1.5].map(value => <option key={value} value={value}>{value}×</option>)}</select></label>
+        <button type="button" className="phone-icon-button" aria-label={t('循环试听所选字幕')} aria-pressed={repeat} onClick={() => setRepeat(value => !value)}><Repeat2 size={17}/></button>
       </div>
-      <input className="phone-seek" aria-label="电话音频播放位置" type="range" min={0} max={total} step={10} value={Math.min(time, total)} disabled={!audioUrl} onChange={event => seek(Number(event.target.value))}/>
-      <div ref={timelineScroll} className="phone-timeline-scroll" role="region" aria-label="电话字幕时间轴" tabIndex={0}>
+      <input className="phone-seek" aria-label={t('电话音频播放位置')} type="range" min={0} max={total} step={10} value={Math.min(time, total)} disabled={!audioUrl} onChange={event => seek(Number(event.target.value))}/>
+      <div ref={timelineScroll} className="phone-timeline-scroll" role="region" aria-label={t('电话字幕时间轴')} tabIndex={0}>
         <div className="phone-timeline" style={{ width: `${total / 1000 * pixelsPerSecond + 8}px` }}>
           <div className="phone-ruler" aria-hidden="true">{ticks.map(value => <span key={value} style={{ left: `${value / total * 100}%` }}>{phoneTime(value)}</span>)}</div>
           <div ref={timeline} className="phone-regions" style={{ backgroundSize: `${5 * pixelsPerSecond}px 100%` }}>
             {cues.map((cue, index) => <div key={index} className={`phone-region${index === selected ? ' is-selected' : ''}${index === activeCue ? ' is-playing' : ''}${issues.has(index) ? ' has-error' : ''}`} style={{ left: `${Math.max(0, cue.startMs) / total * 100}%`, width: `${Math.max(100, cue.endMs - cue.startMs) / total * 100}%` }}>
-              <button type="button" className="phone-region-body" aria-label={`选择第 ${index + 1} 句，${phoneTime(cue.startMs, true)} 至 ${phoneTime(cue.endMs, true)}`} aria-pressed={index === selected} onFocus={() => setSelected(index)} onClick={() => { setSelected(index); revealCue(index); }} onPointerDown={event => drag(event, index, 'move')}>{index + 1}</button>
-              {index === selected && <>{(['start', 'end'] as const).map(edge => <button type="button" key={edge} className={`phone-region-handle is-${edge}`} aria-label={`调整第 ${index + 1} 句${edge === 'start' ? '开始' : '结束'}时间`} onPointerDown={event => drag(event, index, edge)} onKeyDown={event => {
+              <button type="button" className="phone-region-body" aria-label={t('选择第 {index} 句，{start} 至 {end}', { index: index + 1, start: phoneTime(cue.startMs, true), end: phoneTime(cue.endMs, true) })} aria-pressed={index === selected} onFocus={() => setSelected(index)} onClick={() => { setSelected(index); revealCue(index); }} onPointerDown={event => drag(event, index, 'move')}>{index + 1}</button>
+              {index === selected && <>{(['start', 'end'] as const).map(edge => <button type="button" key={edge} className={`phone-region-handle is-${edge}`} aria-label={t(edge === 'start' ? '调整第 {index} 句开始时间' : '调整第 {index} 句结束时间', { index: index + 1 })} onPointerDown={event => drag(event, index, edge)} onKeyDown={event => {
                 if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
                 event.preventDefault();
                 const step = (event.shiftKey ? 1000 : 100) * (event.key === 'ArrowLeft' ? -1 : 1);
@@ -255,28 +256,28 @@ export default function PhoneEditor({ phoneId, assetId, active = true, audioUrl,
           </div>
         </div>
       </div>
-      <div className="phone-timeline-tools"><span>{cues.length} 句</span><label>缩放<input aria-label="字幕时间轴缩放" type="range" min={1} max={4} step={0.5} value={zoom} onChange={event => setZoom(Number(event.target.value))}/></label></div>
-      {audioError ? <p className="phone-error" role="status">{audioError}<button type="button" onClick={() => void play()}>重试</button></p> : !audioUrl ? <p className="phone-audio-state">音频暂未收录</p> : loading ? <p className="phone-audio-state" role="status">正在读取音频…</p> : null}
+      <div className="phone-timeline-tools"><span>{t('{count} 句', { count: cues.length })}</span><label>{t('缩放')}<input aria-label={t('字幕时间轴缩放')} type="range" min={1} max={4} step={0.5} value={zoom} onChange={event => setZoom(Number(event.target.value))}/></label></div>
+      {audioError ? <p className="phone-error" role="status">{feedback(audioError)}<button type="button" onClick={() => void play()}>{t('重试')}</button></p> : !audioUrl ? <p className="phone-audio-state">{t('音频暂未收录')}</p> : loading ? <p className="phone-audio-state" role="status">{t('正在读取音频…')}</p> : null}
     </section>
     <div className="phone-edit-tools">
-      <button type="button" aria-label="添加字幕" onClick={addCue}><Plus size={14}/>添加</button>
-      {onPreview && <button type="button" aria-label="预览电话" disabled={issues.size > 0} onClick={() => { audio.current?.pause(); onPreview(); }}><Play size={14}/>预览</button>}
-      <button type="button" aria-label="导出 SRT" disabled={!cues.length || issues.size > 0} onClick={() => download('srt')}><Download size={14}/>SRT</button>
-      <button type="button" aria-label="导出 JSON" disabled={!cues.length || issues.size > 0} onClick={() => download('json')}><Download size={14}/>JSON</button>
+      <button type="button" aria-label={t('添加字幕')} onClick={addCue}><Plus size={14}/>{t('添加')}</button>
+      {onPreview && <button type="button" aria-label={t('预览电话')} disabled={issues.size > 0} onClick={() => { audio.current?.pause(); onPreview(); }}><Play size={14}/>{t('预览')}</button>}
+      <button type="button" aria-label={t('导出 SRT')} disabled={!cues.length || issues.size > 0} onClick={() => download('srt')}><Download size={14}/>SRT</button>
+      <button type="button" aria-label={t('导出 JSON')} disabled={!cues.length || issues.size > 0} onClick={() => download('json')}><Download size={14}/>JSON</button>
     </div>
-    {notice && <p className="phone-notice" role="status">{notice}</p>}
-    <div ref={cueList} className="phone-cue-list" role="region" aria-label="电话字幕列表" tabIndex={0}>
-      {!cues.length && <div className="phone-no-cues">暂无字幕，可听取音频后添加。</div>}
-      {cues.map((cue, index) => <section key={index} className={`phone-cue${index === selected ? ' is-selected' : ''}${index === activeCue && playing ? ' is-playing' : ''}`} onFocus={() => setSelected(index)} aria-label={`第 ${index + 1} 句电话字幕`}>
+    {notice && <p className="phone-notice" role="status">{feedback(notice)}</p>}
+    <div ref={cueList} className="phone-cue-list" role="region" aria-label={t('电话字幕列表')} tabIndex={0}>
+      {!cues.length && <div className="phone-no-cues">{t('暂无字幕，可听取音频后添加。')}</div>}
+      {cues.map((cue, index) => <section key={index} className={`phone-cue${index === selected ? ' is-selected' : ''}${index === activeCue && playing ? ' is-playing' : ''}`} onFocus={() => setSelected(index)} aria-label={t('第 {index} 句电话字幕', { index: index + 1 })}>
         <div className="phone-cue-heading"><span className="phone-cue-number">{String(index + 1).padStart(2, '0')}</span>
-          <label><span className="phone-sr-only">第 {index + 1} 句开始时间，秒</span><input aria-label={`第 ${index + 1} 句开始时间（秒）`} type="number" min={0} step={0.01} value={Number((cue.startMs / 1000).toFixed(3))} onChange={event => { if (event.target.value !== '') updateCue(index, { startMs: Math.round(Number(event.target.value) * 1000) }); }}/></label><span className="phone-time-arrow">→</span>
-          <label><span className="phone-sr-only">第 {index + 1} 句结束时间，秒</span><input aria-label={`第 ${index + 1} 句结束时间（秒）`} type="number" min={0} step={0.01} value={Number((cue.endMs / 1000).toFixed(3))} onChange={event => { if (event.target.value !== '') updateCue(index, { endMs: Math.round(Number(event.target.value) * 1000) }); }}/></label><span className="phone-unit">s</span>
-          <button type="button" className="phone-icon-button" aria-label={`试听第 ${index + 1} 句`} disabled={!audioUrl || issues.has(index)} onClick={() => { setSelected(index); void play(cue.startMs, cue.endMs); }}><Play size={14}/></button>
+          <label><span className="phone-sr-only">{t('第 {index} 句开始时间（秒）', { index: index + 1 })}</span><input type="number" min={0} step={0.01} value={Number((cue.startMs / 1000).toFixed(3))} onChange={event => { if (event.target.value !== '') updateCue(index, { startMs: Math.round(Number(event.target.value) * 1000) }); }}/></label><span className="phone-time-arrow">→</span>
+          <label><span className="phone-sr-only">{t('第 {index} 句结束时间（秒）', { index: index + 1 })}</span><input type="number" min={0} step={0.01} value={Number((cue.endMs / 1000).toFixed(3))} onChange={event => { if (event.target.value !== '') updateCue(index, { endMs: Math.round(Number(event.target.value) * 1000) }); }}/></label><span className="phone-unit">s</span>
+          <button type="button" className="phone-icon-button" aria-label={t('试听第 {index} 句', { index: index + 1 })} disabled={!audioUrl || issues.has(index)} onClick={() => { setSelected(index); void play(cue.startMs, cue.endMs); }}><Play size={14}/></button>
         </div>
         {cue.text && <p className="phone-source" lang="ja">{cue.text}</p>}
-        <textarea ref={element => { if (element) rows.current.set(index, element); else rows.current.delete(index); }} aria-label={`第 ${index + 1} 句电话译文`} rows={2} value={cue.translation || ''} placeholder="填写电话译文" onChange={event => updateCue(index, { translation: event.target.value })}/>
-        <div className="phone-cue-actions"><button type="button" onClick={() => split(index)}><Scissors size={13}/>在播放位置分句</button><button type="button" className="phone-delete" aria-label={`删除第 ${index + 1} 句字幕`} onClick={() => remove(index)}><Trash2 size={13}/></button></div>
-        {issues.has(index) && <p className="phone-error" role="status">{issues.get(index)}</p>}
+        <textarea ref={element => { if (element) rows.current.set(index, element); else rows.current.delete(index); }} aria-label={t('第 {index} 句电话译文', { index: index + 1 })} rows={2} value={cue.translation || ''} placeholder={t('填写电话译文')} onChange={event => updateCue(index, { translation: event.target.value })}/>
+        <div className="phone-cue-actions"><button type="button" onClick={() => split(index)}><Scissors size={13}/>{t('在播放位置分句')}</button><button type="button" className="phone-delete" aria-label={t('删除第 {index} 句字幕', { index: index + 1 })} onClick={() => remove(index)}><Trash2 size={13}/></button></div>
+        {issues.has(index) && <p className="phone-error" role="status">{feedback(issues.get(index) || '')}</p>}
       </section>)}
     </div>
   </div>;

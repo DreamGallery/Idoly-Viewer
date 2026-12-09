@@ -15,7 +15,8 @@ class SpeakerAvatarTests(unittest.TestCase):
         })
         self.assertEqual(len(avatars), 2)
         self.assertIn('{user}', avatars[0]['aliases'])
-        self.assertEqual(avatars[1]['name'], '桥本里美')
+        self.assertEqual(avatars[1]['name'], '橋本さとみ')
+        self.assertIn('桥本里美', avatars[1]['aliases'])
         self.assertIn('さとみ', avatars[1]['aliases'])
         self.assertEqual(used, {'img_chr_adv_koh-00', 'img_message_icon_stm'})
 

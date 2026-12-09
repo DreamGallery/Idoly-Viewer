@@ -1,3 +1,5 @@
+import type { Locale } from '../i18n';
+import { characterNames, directoryLabel, storyDisplayTitle } from './story-labels';
 import type { Catalog, Story } from '../shared/idoly-types';
 import type { Directory } from './StoryDirectory';
 import { matchesCardFilters, type CardFilters, type CardTraits } from './card-filters';
@@ -13,16 +15,19 @@ type IndexedStory = {
 };
 export type StorySearchIndex = Map<string, IndexedStory[]>;
 
-// Catalog metadata stays fixed for the pinned release; prepare it once.
-export function buildStorySearchIndex(catalog: Catalog | null, directory: Directory | null): StorySearchIndex {
+// Build search text once per release and UI language.
+export function buildStorySearchIndex(catalog: Catalog | null, directory: Directory | null, locale: Locale = 'zh-CN'): StorySearchIndex {
   const index: StorySearchIndex = new Map();
   if (!catalog || !directory) return index;
   const groups = new Map(catalog.characters.map(character => [character.id, character.group]));
+  const names = new Map(catalog.characters.map(c => [c.id, [c.originalName, c.name, c.translatedName, c.enName].filter(Boolean).join(' ')]));
+  const originals = characterNames(catalog.characters);
   const labels = new Map<string, string>();
   function groupLabel(id: string): string {
     if (!labels.has(id)) {
       const node = directory!.nodes[id];
-      labels.set(id, node ? [node.label, node.parent ? groupLabel(node.parent) : ''].filter(Boolean).join(' ') : '');
+      const names = node ? [directoryLabel(node, originals, locale), node.label, node.translatedLabel] : [];
+      labels.set(id, [...new Set(names.filter(Boolean)), node?.parent ? groupLabel(node.parent) : ''].join(' ').trim());
     }
     return labels.get(id)!;
   }
@@ -36,7 +41,7 @@ export function buildStorySearchIndex(catalog: Catalog | null, directory: Direct
     bucket.push({
       story, characters,
       groups: new Set(characters.map(id => groups.get(id)).filter((id): id is string => id !== undefined)),
-      search: `${story.title} ${story.originalTitle} ${story.id} ${groupLabel(entry.group)} ${story.references.map(ref => ref.label).join(' ')}`.toLowerCase(),
+      search: `${storyDisplayTitle(story)} ${story.title} ${story.originalTitle} ${story.translatedTitle || ''} ${story.id} ${groupLabel(entry.group)} ${story.references.map(ref => ref.label).join(' ')} ${characters.map(id => names.get(id) || id).join(' ')}`.toLowerCase(),
       status: storyTranslationStatus(story),
       traits: directory.nodes[entry.group]?.cardTraits,
     });

@@ -87,7 +87,7 @@ def message_index(messages, groups, telephones, characters, assets, translations
     catalog = catalog or {}
     images, voices, image_sources = set(), {}, {}
     phone_characters = {telephone.get('characterId') for telephone in telephones}
-    names = {'char-' + row['id']: row['name'] for row in catalog.get('characters', [])}
+    names = {'char-' + row['id']: row.get('originalName') or row['name'] for row in catalog.get('characters', [])}
 
     def image(name):
         if name and name in assets and assets[name].get('state') != 4:

@@ -36,7 +36,7 @@ def build_speaker_avatars(characters, names, assets):
         identifier = 'gyogyo' if character.get('id') == 'char-gyo' else code
         original = character.get('name', '')
         record = speakers.setdefault(identifier, {
-            'id': identifier, 'name': names.get(original, original),
+            'id': identifier, 'name': original,
             'aliases': [], 'avatar': avatar_url(asset),
         })
         for alias in (original, character.get('firstName', ''), names.get(original, ''),

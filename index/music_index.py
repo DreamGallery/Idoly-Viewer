@@ -14,11 +14,14 @@ def music_index(manifest, rows, translated=None, *, local=False):
             continue
         seen.add(asset)
         text = translated.get(row['id'], {})
-        tracks.append({'id': asset, 'title': text.get('name') or row['name'],
-                       'originalTitle': row['name'], 'artist': text.get('singer') or row['singer'],
+        tracks.append({'id': asset, 'title': row['name'],
+                       'originalTitle': row['name'], 'artist': row['singer'], 'originalArtist': row['singer'],
                        'audio': f'/api/local-music/audio/{asset}.flac' if local else f'/api/media/voice/{audio}.flac',
                        'cover': f'/api/local-music/cover/{asset}.webp' if local else f'/api/media/image/{cover}.webp',
                        'version': '游戏版'})
+        for field, alias in [('name', 'translatedTitle'), ('singer', 'translatedArtist')]:
+            if text.get(field) and text[field] != row[field]:
+                tracks[-1][alias] = text[field]
         selected[audio], selected[cover] = assets[audio], assets[cover]
         voices[audio] = audio
         images.append(cover)

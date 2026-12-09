@@ -164,19 +164,26 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
     used_videos = {}
     tables = {n: load(master/(n+'.json')) for n in ['Story', 'StoryPart', 'EventStory', 'ExtraStory', 'LoveStoryEpisode', 'Card', 'CardEvolution', 'Character', 'Skill', 'PhotoAllInOne']}
     evolving_cards = {row['cardId'] for row in tables['CardEvolution']}
-    localized = {n: load(translations/'master/zh-Hans'/(n+'.json')) if (translations/'master/zh-Hans'/(n+'.json')).exists() else {} for n in tables}
-    def title(n, row, field='name'):
-        return localized[n].get(row['id'], {}).get(field) or row.get(field) or row['id']
+    translated_names = {}
+    for table in ('StoryPart', 'EventStory', 'ExtraStory', 'Card'):
+        path = translations/'master/zh-Hans'/(table+'.json')
+        translated_names[table] = load(path) if path.exists() else {}
     categories = {'main':'主线剧情', 'group':'组合剧情', 'bond':'羁绊剧情', 'card':'卡牌剧情', 'event':'活动剧情', 'hbd':'生日剧情'}
     nodes = {}
-    def node(key, label, parent=None, image=None):
+    def node(key, label, parent=None, image=None, translated=None):
         if key not in nodes:
             nodes[key] = {'id':key, 'label':label, 'parent':parent, 'children':[], 'stories':[], 'images':[], 'videos':[]}
+            if translated and translated != label:
+                nodes[key]['translatedLabel'] = translated
             if parent:
                 nodes[parent]['children'].append(key)
         if image and image in assets and not nodes[key]['images']:
             nodes[key]['images'] = [image_info(image, label)]
         return key
+    def master_node(table, row, parent, cover, field='name'):
+        translated = translated_names[table].get(row['id'], {}).get(field)
+        return node(row['id'], row.get(field) or row['id'], parent, cover, translated)
+
     catalog['speakerAvatars'], used_images = build_speaker_avatars(
         tables['Character'], load(translations/'glossary/names.json'), assets)
     save(output/'catalog.json', catalog)
@@ -190,6 +197,9 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
     node('event:normal', '通常', 'event')
     node('event:love', '若恋', 'event')
     chars = {c['id']:c for c in catalog['characters']}
+    def character_name(code):
+        character = chars.get(code, {})
+        return character.get('originalName') or character.get('name') or code
     portrait_path=output/'character-portraits.json'
     portraits=load(portrait_path) if portrait_path.exists() else {}
     master_story = {}
@@ -205,7 +215,7 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
         category = 'group' if part['type'] == 2 else 'main'
         # Main story entry cards use full parttop art; partthumb belongs to the photo picker.
         cover_prefix = 'img_story_parttop_' if category == 'main' else 'img_story_partthumb_'
-        key = node(part['id'], title('StoryPart',part), category, cover_prefix+part['assetId'])
+        key = master_node('StoryPart', part, category, cover_prefix+part['assetId'])
         for chapter in part['chapters']:
             ck = node(key+':'+str(chapter['chapter'])+':'+str(chapter.get('route',0)), '第 '+str(chapter['chapter'])+' 章 · '+chapter['name'], key)
             for episode in chapter['episodes']:
@@ -214,9 +224,8 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
                     asset_membership[(category,'adv_'+asset)] = (ck,episode['episode'])
     for table in ['EventStory', 'ExtraStory']:
         for event in tables[table]:
-            label = title(table,event,'description' if table=='EventStory' else 'name')
             candidate = event['assetId'] if event['assetId'].startswith('img_') else next((name for name in ['img_story_event_banner_'+event['assetId'], 'img_banner_l_'+event['assetId'], 'img_story_top_'+event['assetId']] if name in assets), None)
-            key = node(event['id'], label, 'event:normal', candidate)
+            key = master_node(table, event, 'event:normal', candidate, 'description' if table=='EventStory' else 'name')
             for ep in event['episodes']:
                 membership[('event',ep['storyId'])] = (key, ep['episode'])
                 for asset in [ep['assetId']] + story_records.get(ep['storyId'],{}).get('advAssetIds',[]):
@@ -235,7 +244,7 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
     photos_by_character = birthday_photos(tables['PhotoAllInOne'], assets)
     for category in ['bond', 'card', 'hbd']:
         for c in catalog['characters']:
-            k=node(category+':'+c['id'], c['name'], category)
+            k=node(category+':'+c['id'], character_name(c['id']), category)
             photo = photos_by_character.get('char-'+c['id'])
             if category == 'hbd' and photo:
                 image = image_info('img_photo_full_'+photo['assetId'], '生日纪念图')
@@ -244,10 +253,10 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
                 nodes[k]['images'] = [image]
                 nodes[k]['coverSource'] = {'kind':'birthday-photo', 'photoId':photo['id']}
             elif category == 'bond' and c['id'] in portraits:
-                nodes[k]['images']=[{'url':image['url'],'label':c['name']+'·'+image['label']} for image in portraits[c['id']]['images']]
+                nodes[k]['images']=[{'url':image['url'],'label':character_name(c['id'])+'·'+image['label']} for image in portraits[c['id']]['images']]
                 nodes[k]['portraitCover']=True
             elif c['image']:
-                nodes[k]['images']=[{'url':c['image'], 'label':c['name']}]
+                nodes[k]['images']=[{'url':c['image'], 'label':character_name(c['id'])}]
     prefix_members = {}
     for s in catalog['stories']:
         if s['category']=='main' and ('main',s['id']) in asset_membership:
@@ -275,16 +284,16 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
             code=owner_by_story.get(mid,code)
             ckey=category+':'+code
             if ckey not in nodes:
-                node(ckey, chars.get(code,{}).get('name',code),category)
+                node(ckey, character_name(code),category)
             key=ckey
             if category=='card':
                 card=card_by_story.get(mid)
                 if card:
-                    key=node(card['id'],title('Card',card),ckey,'img_card_full_1_'+card['assetId'])
+                    key=master_node('Card', card, ckey, 'img_card_full_1_'+card['assetId'])
                     nodes[key]['sortTime']=int(card.get('releaseDate') or 0) or None
                     nodes[key]['cardTraits']={**card_traits(card, skills), 'hasEvolution':card['id'] in evolving_cards}
                     evolves=card['id'] in evolving_cards
-                    card_title=title('Card',card)
+                    card_title=nodes[key]['label']
                     movie_stages=[('full',1,'觉醒前' if evolves else '')]
                     if evolves:
                         movie_stages.append(('evolution',2,'觉醒后'))
@@ -323,7 +332,7 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
         elif category=='event':
             if pieces[2] in ['cmn','excursion']:
                 parent=node('event:'+pieces[2], '惊喜通用' if pieces[2]=='cmn' else '外出剧情', 'event:normal')
-                key=node(parent+':'+pieces[3],chars.get(pieces[3],{}).get('name',pieces[3]),parent)
+                key=node(parent+':'+pieces[3],character_name(pieces[3]),parent)
             else:
                 candidates = event_month_groups.get(pieces[2], set())
                 if len(candidates) == 1:

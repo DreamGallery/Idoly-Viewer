@@ -1,3 +1,4 @@
+import { t, feedback } from '../i18n';
 import { useState } from 'react';
 import { WorkbenchDialog } from './WorkbenchDialog';
 
@@ -11,11 +12,11 @@ export function ConfirmationDialog({ title, description, confirmLabel, onResolve
   onResolve: (confirmed: boolean) => void;
 }) {
   const [result, setResult] = useState<boolean | null>(null);
-  return <WorkbenchDialog open={result === null} title={title} description={description} onClose={() => setResult(false)}
+  return <WorkbenchDialog open={result === null} title={t(title)} description={feedback(description)} onClose={() => setResult(false)}
     onAfterClose={() => { if (result !== null) onResolve(result); }}>
       <div className="work-confirm-actions">
-        <button type="button" autoFocus onClick={() => setResult(false)}>取消</button>
-        <button type="button" className="work-primary" onClick={() => setResult(true)}>{confirmLabel}</button>
+        <button type="button" autoFocus onClick={() => setResult(false)}>{t("取消")}</button>
+        <button type="button" className="work-primary" onClick={() => setResult(true)}>{t(confirmLabel)}</button>
       </div>
   </WorkbenchDialog>;
 }

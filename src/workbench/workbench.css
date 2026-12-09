@@ -41,7 +41,7 @@
 .work-page .category-directory .completion-stats{background:color-mix(in srgb,var(--card,#fff) 65%,transparent)}
 .work-task-pagination{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:16px;margin:28px 0 0;font-size:14px;color:var(--muted-foreground,#748298);text-align:center}
 .work-task-pagination>label{display:flex;align-items:center;gap:8px}
-.work-task-pagination>span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.work-task-pagination>span{font-variant-numeric:tabular-nums;text-wrap:balance}
 .work-task-date{margin-top:4px;font-variant-numeric:tabular-nums}
 .work-page .work-toolbar .work-task-search{width:min(100%,18em);min-width:0;flex:0 0 auto;background:var(--card,#fff);border:1px solid var(--border,#dfe4ef);color:var(--foreground,#34445e);border-radius:6px;transition:border-color .15s,box-shadow .15s}
 .work-page .work-task-search::placeholder{color:var(--muted-foreground,#8290a1);opacity:1}
@@ -64,7 +64,7 @@
 .work-editor .work-confirm-actions .work-primary{color:var(--primary);font-weight:500}
 .work-confirm-actions button:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
 .work-task-dialog{height:264px}
-.work-task-dialog .work-confirm-content{height:100%;padding:20px;display:grid;grid-template-rows:auto 1.5em minmax(0,1fr);font-size:14px}
+.work-task-dialog .work-confirm-content{height:100%;padding:20px;display:grid;grid-template-rows:auto minmax(1.5em,max-content) minmax(0,1fr);font-size:14px}
 .work-task-dialog .work-confirm-content h2{margin-bottom:8px}
 .work-task-dialog .work-confirm-content p{line-height:1.5}
 .work-task-create{display:grid;grid-template-rows:minmax(0,1fr) 3em 22px 44px;gap:8px;min-height:0;margin-top:8px}
@@ -73,7 +73,7 @@
 .work-task-status .work-error{padding:0;background:none}
 .work-task-run{color:var(--primary);font-size:14px;line-height:22px;text-underline-offset:3px}
 .work-task-actions{display:grid;grid-template-columns:88px minmax(0,166px);justify-content:end;margin:0}
-.work-editor .work-task-actions button{min-width:0;padding:10px 12px;white-space:nowrap}
+.work-editor .work-task-actions button{min-width:0;padding:4px 10px;line-height:1.25;text-wrap:balance}
 .work-confirm-dialog{opacity:1;transform:translateY(0);transition:opacity .24s ease,transform .24s cubic-bezier(.2,.8,.2,1)}
 .work-confirm-dialog::backdrop{transition:background-color .24s ease,backdrop-filter .24s ease}
 .work-confirm-dialog[data-state=closing]{opacity:0;transform:translateY(4px);transition-duration:.18s;pointer-events:none}
@@ -83,7 +83,7 @@
   .work-confirm-dialog[open]::backdrop{background-color:#141b3500;backdrop-filter:blur(0)}
 }
 @media(max-width:480px){.work-confirm-content{padding:22px}.work-confirm-actions button{flex:1}}
-@media(max-width:480px){.work-task-dialog{height:288px}.work-task-dialog .work-confirm-content{grid-template-rows:auto 3em minmax(0,1fr)}}
+@media(max-width:480px){.work-task-dialog{height:288px}.work-task-dialog .work-confirm-content{grid-template-rows:auto minmax(3em,max-content) minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.work-confirm-dialog,.work-confirm-dialog::backdrop,.work-action-status>span{transition:none}}
 
 .work-rows-empty{margin:24px 0;font-size:.9rem;text-align:center}

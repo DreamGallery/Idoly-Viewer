@@ -1,3 +1,4 @@
+import { t, feedback } from '../i18n';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { GameIcon, GameSurface } from './GameUi';
 import { GameUiImages, useGameImage, messageBackground } from './game-ui';
@@ -65,7 +66,7 @@ export function PhonePreview({ phone, cues, speaker, language, onClose }: { lang
     const ringing = ringtone.current;
     return () => {
       operation.disposed = true; clearTimeout(closeTimer.current); player?.pause(); ringing?.pause();
-      const target = previous?.isConnected && previous !== document.body ? previous : preview?.querySelector<HTMLButtonElement>('.message-history-actions button[aria-label="通话记录"]');
+      const target = previous?.isConnected && previous !== document.body ? previous : preview?.querySelector<HTMLButtonElement>('.message-history-actions [data-history="phone"]');
       if (target?.isConnected && !target.closest('[inert]')) target.focus({ preventScroll: true });
     };
   }, []);
@@ -119,7 +120,7 @@ export function PhonePreview({ phone, cues, speaker, language, onClose }: { lang
     }
   }
   useEffect(() => { if (controlsReady) close.current?.focus({ preventScroll: true }); }, [controlsReady]);
-  return <div className={`message-phone-overlay${closing ? ' is-closing' : ''}${ended ? ' is-ended' : ''}`} role="dialog" aria-label={`${name}的电话预览`} onKeyDown={event => {
+  return <div className={`message-phone-overlay${closing ? ' is-closing' : ''}${ended ? ' is-ended' : ''}`} role="dialog" aria-label={t('{name}的电话预览', { name })} onKeyDown={event => {
     if (event.key === 'Escape') finishCall();
   }}>
     <GamePhoneBackground images={images} backgroundPortraitUrl={speaker.backgroundPortraitUrl} paused={closing || ended}/>
@@ -129,16 +130,16 @@ export function PhonePreview({ phone, cues, speaker, language, onClose }: { lang
         {(portraitUrl || avatar) && <img src={portraitUrl || avatar!} alt={name} style={portraitUrl ? { position: 'absolute', width: `${3000 / 620 * 100}%`, height: `${3000 / 620 * 100}%`, maxWidth: 'none', left: `${50 + (speaker.facePositionX || 0) / 620 * 100}%`, top: `${50 - (speaker.facePositionY || 0) / 620 * 100}%`, transform: 'translateX(-50%)' } : undefined} />}
       </span>
       <PhoneSubtitle text={started && !ended && cue ? language === 'original' ? cue.text : cue.translation?.trim() || cue.text : undefined} />
-      <div className="message-call-waiting" role="status" aria-hidden={connected}><span>来电中</span><span className="message-call-waiting-dots" aria-hidden="true">{[0, 1, 2].map(index => <GameIcon key={index} name="waiting_dot" />)}</span></div>
+      <div className="message-call-waiting" role="status" aria-hidden={connected}><span>{t('来电中')}</span><span className="message-call-waiting-dots" aria-hidden="true">{[0, 1, 2].map(index => <GameIcon key={index} name="waiting_dot" />)}</span></div>
       {started && <time aria-hidden={ended}>{phoneTime(time * 1000)}</time>}
-      {ended && <><span className="message-call-finish-mask" aria-hidden="true" style={{ maskImage: `url("${rectangle}")`, WebkitMaskImage: `url("${rectangle}")` }}/><span className="message-call-ended" role="status">通话结束</span></>}
-      {error && <p role="alert">{error}</p>}
-      {!phone.audioUrl && <p>暂无可播放的电话音频</p>}
+      {ended && <><span className="message-call-finish-mask" aria-hidden="true" style={{ maskImage: `url("${rectangle}")`, WebkitMaskImage: `url("${rectangle}")` }}/><span className="message-call-ended" role="status">{t('通话结束')}</span></>}
+      {error && <p role="alert">{feedback(error)}</p>}
+      {!phone.audioUrl && <p>{t('暂无可播放的电话音频')}</p>}
       <div className="message-call-controls">
-        <button ref={decline} className="message-call-decline" disabled={connected || closing} aria-hidden={connected} tabIndex={connected ? -1 : 0} onClick={finishCall} aria-label="拒接电话"><span className="message-call-button-face"><GameSurface name="venus_circle" color={callButtonColors.decline} /><GameIcon name="icon_cross" /></span></button>
-        <button className="message-call-answer" disabled={!phone.audioUrl || connected || closing} aria-hidden={connected} tabIndex={connected ? -1 : 0} onClick={() => void answer()} aria-label="接听电话"><span className="message-call-button-face"><GameSurface name="venus_circle" color={callButtonColors.answer} /><GameIcon name="icon_tell" /></span></button>
-        <button ref={close} className="message-call-hangup" disabled={!controlsReady || closing} aria-hidden={!connected} tabIndex={connected ? 0 : -1} onClick={finishCall} aria-label="结束电话预览"><span className="message-call-button-face"><GameSurface name="venus_circle" color={callButtonColors.decline} /><GameIcon name="icon_cross" /></span></button>
-        {started && !ended && !playing && !answering && !closing && <button className="message-call-resume" onClick={() => void answer()} aria-label="继续电话"><span className="message-call-button-face"><GameSurface name="venus_circle" color={callButtonColors.answer} /><GameIcon name="icon_tell" /></span></button>}
+        <button ref={decline} className="message-call-decline" disabled={connected || closing} aria-hidden={connected} tabIndex={connected ? -1 : 0} onClick={finishCall} aria-label={t('拒接电话')}><span className="message-call-button-face"><GameSurface name="venus_circle" color={callButtonColors.decline} /><GameIcon name="icon_cross" /></span></button>
+        <button className="message-call-answer" disabled={!phone.audioUrl || connected || closing} aria-hidden={connected} tabIndex={connected ? -1 : 0} onClick={() => void answer()} aria-label={t('接听电话')}><span className="message-call-button-face"><GameSurface name="venus_circle" color={callButtonColors.answer} /><GameIcon name="icon_tell" /></span></button>
+        <button ref={close} className="message-call-hangup" disabled={!controlsReady || closing} aria-hidden={!connected} tabIndex={connected ? 0 : -1} onClick={finishCall} aria-label={t('结束电话预览')}><span className="message-call-button-face"><GameSurface name="venus_circle" color={callButtonColors.decline} /><GameIcon name="icon_cross" /></span></button>
+        {started && !ended && !playing && !answering && !closing && <button className="message-call-resume" onClick={() => void answer()} aria-label={t('继续电话')}><span className="message-call-button-face"><GameSurface name="venus_circle" color={callButtonColors.answer} /><GameIcon name="icon_tell" /></span></button>}
       </div>
     </div></div>
     <audio ref={ringtone} src={incomingCall} loop preload="auto" />
@@ -175,7 +176,7 @@ export default function GamePreview({ catalog, contact, thread, draft, selectedP
   const followTail = useRef(true);
   const route = useMemo(() => {
     try { return { ...resolveMessageRoute(thread?.messages || [], thread?.rootId || null, selections), error: '' }; }
-    catch (error) { return { lines: [], choices: [], choiceAt: null, error: String(error) }; }
+    catch (error) { return { lines: [], choices: [], choiceAt: null, error: error instanceof Error ? error.message : String(error) }; }
   }, [thread, selections]);
   const lines = useMemo(() => route.lines.filter(line => line.text || line.choiceText || line.stampUrl || line.imageUrl || line.phoneId), [route.lines]);
   const playback = useMessagePlayback(lines, replay);
@@ -190,19 +191,19 @@ export default function GamePreview({ catalog, contact, thread, draft, selectedP
     const element = body.current;
     if (element && followTail.current) element.scrollTo({ top: element.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }, [playback.visible.length, playback.waiting?.id]);
-  const speaker = (id: string) => catalog.speakers[id || 'user'] || { id, name: id ? contact?.name || id : '经纪人', avatar: null };
+  const speaker = (id: string) => catalog.speakers[id || 'user'] || { id, name: id ? contact?.name || id : t('经纪人'), avatar: null };
   const translated = (id: string, source: string, field: 'text' | 'choiceText' = 'text') => language === 'translation' ? draft?.messages[id]?.[field]?.trim() || source : source;
   const phoneSpeaker = selectedPhone ? speaker(selectedPhone.characterId) : null;
-  return <GameUiImages.Provider value={catalog.uiImages || {}}><section ref={panel} className="message-game-panel" aria-label="游戏消息预览">
+  return <GameUiImages.Provider value={catalog.uiImages || {}}><section ref={panel} className="message-game-panel" aria-label={t('游戏消息预览')}>
     <MessageBackground/>
-    <header className="message-game-heading"><GameSurface name="rect_bottom_shadow" color="#333333" /><span className="message-header-watermark-clip" aria-hidden="true"><GameIcon name="icon_Message" className="message-header-watermark" /></span><GameIcon name="icon_Message" /><h2>{contact?.name || '消息'}</h2><button onClick={onLanguage} aria-label={`预览语言：${language === 'original' ? '原文' : '译文'}`}>{language === 'original' ? '原文' : '译文'}</button></header>
+    <header className="message-game-heading"><GameSurface name="rect_bottom_shadow" color="#333333" /><span className="message-header-watermark-clip" aria-hidden="true"><GameIcon name="icon_Message" className="message-header-watermark" /></span><GameIcon name="icon_Message" /><h2>{contact?.name || t('消息')}</h2><button onClick={onLanguage} aria-label={t(language === 'original' ? '预览语言：原文' : '预览语言：译文')}>{language === 'original' ? t('原文') : t('译文')}</button></header>
     <div ref={body} className="message-game-body" onScroll={event => {
       const element = event.currentTarget;
       followTail.current = element.scrollHeight - element.clientHeight - element.scrollTop < 24;
     }}>
-      {!thread && <div className="message-game-empty"><GameIcon name="icon_Message" /><span>选择过去的交流或通话记录</span></div>}
-      {thread && <><div className="message-game-thread"><span>{thread.title}</span><button onClick={() => { followTail.current = true; setSelections({}); setReplay(value => value + 1); }} aria-label="重新选择消息分支"><GameIcon name="icon_replay" /></button></div>
-        {route.error && <p role="alert">{route.error}</p>}
+      {!thread && <div className="message-game-empty"><GameIcon name="icon_Message" /><span>{t('选择过去的交流或通话记录')}</span></div>}
+      {thread && <><div className="message-game-thread"><span>{thread.title}</span><button onClick={() => { followTail.current = true; setSelections({}); setReplay(value => value + 1); }} aria-label={t('重新选择消息分支')}><GameIcon name="icon_replay" /></button></div>
+        {route.error && <p role="alert">{feedback(route.error)}</p>}
         {(playback.waiting ? [...playback.visible, playback.waiting] : playback.visible).map(line => {
           const person = speaker(line.characterId), own = !line.characterId || line.characterId === 'user';
           const waiting = line.id === playback.waiting?.id;
@@ -212,13 +213,13 @@ export default function GamePreview({ catalog, contact, thread, draft, selectedP
           return <div key={`${line.id}:${waiting ? 'typing' : 'message'}`} className={`message-game-line ${own ? 'is-own' : ''}`}>
             <MessageAvatar src={person.chatAvatar || person.avatar} name={person.name} />
             <div className="message-bubble-wrap">{contact?.kind === 'group' && !own && <small>{person.name}</small>}
-              {waiting ? <span className="message-typing-dots" role="status" aria-label={`${person.name}正在输入`}>{[0, 1, 2].map(index => <GameIcon key={index} name="waiting_dot" />)}</span> : <>
+              {waiting ? <span className="message-typing-dots" role="status" aria-label={t('{name}正在输入', { name: person.name })}>{[0, 1, 2].map(index => <GameIcon key={index} name="waiting_dot" />)}</span> : <>
                 {text && <div className="message-bubble"><GameSurface name="balloon_round_44px" color={own ? '#29fd6e' : '#fff'} flip={own} /><span>{text.replace(/\\n/g, '\n')}</span></div>}
-                {line.stampUrl && <img className="message-stamp" src={line.stampUrl} alt={`${person.name}的表情`} loading="lazy" />}
-                {line.imageUrl && <img className="message-attachment" src={line.imageUrl} alt="消息图片" loading="lazy" />}
+                {line.stampUrl && <img className="message-stamp" src={line.stampUrl} alt={t('{name}的表情', { name: person.name })} loading="lazy" />}
+                {line.imageUrl && <img className="message-attachment" src={line.imageUrl} alt={t('消息图片')} loading="lazy" />}
                 {phone && <PhoneMessage phone={phone} onPlay={() => onPhone(phone)} />}
               </>}
-              {own && <small className="message-read">已读</small>}
+              {own && <small className="message-read">{t('已读')}</small>}
             </div>
           </div>;
         })}

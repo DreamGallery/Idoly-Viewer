@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { GameIcon, GameSurface } from './GameUi';
 import type { MessageLine } from './types';
@@ -23,8 +24,8 @@ export default function MessageReplyControls({ choices, choiceAt, onSelect, onHi
   }}>
     <div className="message-game-footer">
       <div className="message-history-actions" aria-hidden={open}>
-        <button disabled={open} aria-label="通话记录" onClick={() => onHistory('phone')}><GameIcon name="icon_tell" /></button>
-        <button disabled={open} aria-label="过去的交流" onClick={() => onHistory('message')}><GameIcon name="icon_Message" /></button>
+        <button disabled={open} data-history="phone" aria-label={t('通话记录')} onClick={() => onHistory('phone')}><GameIcon name="icon_tell" /></button>
+        <button disabled={open} data-history="message" aria-label={t('过去的交流')} onClick={() => onHistory('message')}><GameIcon name="icon_Message" /></button>
       </div>
       <button ref={trigger} className="message-select-button" disabled={!open && choices.length === 0} aria-expanded={open} aria-controls="message-reply-choices" onClick={() => {
         if (open) { setOpen(false); return; }
@@ -32,13 +33,13 @@ export default function MessageReplyControls({ choices, choiceAt, onSelect, onHi
       }}>
         <GameSurface name="selectable_message_mask" scale="height" color="rgba(0,0,0,.384)" />
         <span className="message-select-highlight"><GameSurface name="selectable_message_mask" scale="height" color="#fff" /></span>
-        <span className="message-select-label">选择消息</span>
+        <span className="message-select-label">{t('选择消息')}</span>
       </button>
-      <button className="message-choice-close" aria-label="关闭回复选项" aria-hidden={!open} tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}><GameIcon name="x_mark" /></button>
+      <button className="message-choice-close" aria-label={t('关闭回复选项')} aria-hidden={!open} tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}><GameIcon name="x_mark" /></button>
     </div>
     <div className="message-choices-reveal" aria-hidden={!open}>
       <div className="message-choices-clip">
-        <div ref={replies} id="message-reply-choices" className="message-game-choices" aria-label="选择回复">
+        <div ref={replies} id="message-reply-choices" className="message-game-choices" aria-label={t('选择回复')}>
           {menu?.choices.map(line => <button key={line.id} disabled={!open} onClick={() => {
             setOpen(false);
             onSelect(menu.at, line.id);

@@ -1,3 +1,4 @@
+import { t, feedback, useLocale } from '../i18n';
 import { buildSpeakerAvatarMap, resolveSpeaker, type ChapterSpeakerAvatar } from '../shared/speaker-avatars';
 import type { IdolyVoices } from '../story/StoryChapter';
 import { taskDatePages } from './date-pages';
@@ -22,20 +23,22 @@ import { draftStorageKey, prepareLoginDraft, restoreBrowserDraft, type BrowserDr
 import { ConfirmationDialog, type ConfirmationOptions } from './ConfirmationDialog';
 import { editorText } from './text-format';
 import { CreateStoryTask } from './CreateStoryTask';
+import { InlineText } from './InlineText';
+import { storyDisplayTitle } from '../story/story-labels';
 
 const message = (e: unknown) => e instanceof Error ? e.message : String(e);
 const taskTimestamp = (value?: string) => Date.parse(value || '') || 0;
 type EditorRowFilter = { query: string; onlyEmpty: boolean; indices: ReadonlySet<number> | null };
 const allEditorRows: EditorRowFilter = { query: '', onlyEmpty: false, indices: null };
-const publishedDate = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const publishedDateOptions: Intl.DateTimeFormatOptions = { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
 function download(text: string, name: string) {
   const url = URL.createObjectURL(new Blob(['\uFEFF', text], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function ActionStatus({ processing, notice = '' }: { processing: boolean; notice?: string }) {
   return <p className="work-action-status" role="status">
-    <span className="work-notice" aria-hidden={processing}>{notice || '\u00a0'}</span>
-    <span aria-hidden={!processing}>正在处理…</span>
+    <span className="work-notice" aria-hidden={processing}>{feedback(notice) || '\u00a0'}</span>
+    <span aria-hidden={!processing}>{t("正在处理…")}</span>
   </p>;
 }
 export function Login({ auth, refresh, beforeLogin }: { auth: Auth | null; refresh: (animate?: boolean) => void; beforeLogin?: () => void }) {
@@ -44,9 +47,12 @@ export function Login({ auth, refresh, beforeLogin }: { auth: Auth | null; refre
     try { beforeLogin?.(); setError(''); return true; }
     catch { setError('登录前草稿保存失败，请先导出 CSV 备份后再登录'); return false; }
   };
-  return <div className="work-login">{auth?.user ? <><span>{auth.user.name || auth.user.login}</span><button onClick={() => { api('auth/logout', {}, auth.csrf).then(() => refresh(false)).catch(e => setError(message(e))); }}>退出登录</button></> : auth?.local ? <><input aria-label="本地协作者名称" placeholder="本地协作者名称" value={localName} onChange={e=>setLocalName(e.target.value)}/><button onClick={()=>{if(prepare()) api('auth/local',{login:localName}).then(() => refresh()).catch(e=>setError(message(e)));}}>进入本地协作</button></> : auth?.configured ? <a className="work-button" onClick={event => { if (!event.defaultPrevented && !prepare()) event.preventDefault(); }} href={'/api/auth/login?returnTo=' + encodeURIComponent(location.pathname + location.search)}>GitHub 登录</a> : <span>{auth ? "GitHub 登录尚未配置" : "正在检查登录状态…"}</span>}{error && <span role="alert">{error}</span>}</div>;
+  return <div className="work-login">{auth?.user ? <><span>{auth.user.name || auth.user.login}</span><button onClick={() => { api('auth/logout', {}, auth.csrf).then(() => refresh(false)).catch(e => setError(message(e))); }}>{t("退出登录")}</button></> : auth?.local ? <><input aria-label={t("本地协作者名称")} placeholder={t("本地协作者名称")} value={localName} onChange={e=>setLocalName(e.target.value)}/><button onClick={()=>{if(prepare()) api('auth/local',{login:localName}).then(() => refresh()).catch(e=>setError(message(e)));}}>{t("进入本地协作")}</button></> : auth?.configured ? <a className="work-button" onClick={event => { if (!event.defaultPrevented && !prepare()) event.preventDefault(); }} href={'/api/auth/login?returnTo=' + encodeURIComponent(location.pathname + location.search)}>{t("GitHub 登录")}</a> : <span>{t(auth ? 'GitHub 登录尚未配置' : '正在检查登录状态…')}</span>}{error && <span role="alert">{feedback(error)}</span>}</div>;
 }
 export function WorkbenchPage() {
+  const locale = useLocale();
+  const publishedDate = useMemo(() => new Intl.DateTimeFormat(locale, publishedDateOptions), [locale]);
+  const publishedDay = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'Asia/Shanghai' }), [locale]);
   const catalog=useCatalog();
   const [auth, setAuth] = useState<Auth | null>(null);
   const [docs, setDocs] = useState<DocTask[]>([]), [error, setError] = useState('');
@@ -109,56 +115,58 @@ export function WorkbenchPage() {
       setClaimNotice(`已认领 ${completed} 项${failures.length ? '\n' + failures.join('\n') : ''}`);
     }
   }
+  const taskTitle = useCallback((id: string) => storyDisplayTitle({id, title: catalog.story_titles?.[id] || id}), [catalog.story_titles]);
   const shown = useMemo(() => {
     const query = search.trim().toLowerCase();
-    const result = docs.filter(d => (d.title+' '+(catalog.story_titles?.[d.title]||'')).toLowerCase().includes(query)
+    const result = docs.filter(d => (d.title+' '+taskTitle(d.title)).toLowerCase().includes(query)
       && (!mine || !!auth?.user && [d.tr.user, d.pr.user].some(u => sameWorkUser(u, auth.user!.login)))
       && (category === 'all' || storyKind(d.title) === category)
       && (status === 'all' || docStatus(d) === status));
     if (sort === 'updated') result.sort((a,b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || a.number - b.number);
-    if (sort === 'name') result.sort((a,b) => a.title.localeCompare(b.title, 'ja', { numeric: true }) || a.number - b.number);
+    if (sort === 'name') result.sort((a,b) => taskTitle(a.title).localeCompare(taskTitle(b.title), locale, { numeric: true }) || a.number - b.number);
     return result;
-  }, [docs,catalog.story_titles,search,mine,auth?.user,category,status,sort]);
+  }, [docs,taskTitle,locale,search,mine,auth?.user,category,status,sort]);
   const datePages = useMemo(() => taskDatePages(shown), [shown]);
   const pages = Math.max(1, datePages.length);
   const currentPage = Math.min(page, pages);
   const currentDate = datePages[currentPage - 1];
   const pageTasks = currentDate?.tasks || [];
+  const accessMessage = auth?.user ? '当前账号没有{repo}的写权限，协作任务已隐藏。' : '登录并拥有{repo}写权限后，可查看协作任务。';
   return <section className="work-page">
-    <header className="page-heading work-heading"><div><p className="eyebrow">TRANSLATION WORKSPACE</p><h1>翻译协作</h1></div><Login auth={auth} refresh={refresh} /></header>
-    <section className="category-directory">{auth?.local&&<p className="local-notice">本地协作测试 · 任务与稿件仅保存到本机，不会提交 GitHub。</p>}
-    {error && <p className="work-error" role="alert">{error}<button onClick={() => refresh()}>重试</button></p>}
+    <header className="page-heading work-heading"><div><p className="eyebrow">{t('TRANSLATION WORKSPACE')}</p><h1>{t("翻译协作")}</h1></div><Login auth={auth} refresh={refresh} /></header>
+    <section className="category-directory">{auth?.local&&<p className="local-notice">{t("本地协作测试 · 任务与稿件仅保存到本机，不会提交 GitHub。")}</p>}
+    {error && <p className="work-error" role="alert">{feedback(error)}<button onClick={() => refresh()}>{t("重试")}</button></p>}
     {loading && animateLoading && <PageLoading/>}
-    {!loading && !error && !auth?.canCollaborate && <p className="work-access">{auth?.user ? '当前账号没有' : '登录并拥有'}<a href={`https://github.com/${encodeURIComponent(WORK_OWNER)}/${encodeURIComponent(WORK_REPO)}`} target="_blank" rel="noopener noreferrer">工作仓库</a>{auth?.user ? '的写权限，协作任务已隐藏。' : '写权限后，可查看协作任务。'}</p>}
+    {!loading && !error && !auth?.canCollaborate && <p className="work-access"><InlineText source={accessMessage} slot="repo"><a href={`https://github.com/${encodeURIComponent(WORK_OWNER)}/${encodeURIComponent(WORK_REPO)}`} target="_blank" rel="noopener noreferrer">{t('工作仓库')}</a></InlineText></p>}
     {auth?.canCollaborate && !loading && !error && <>
       <CompletionStats tasks={docs} login={auth.user?.login || ''} />
-      {mine && <button className="back-link" onClick={() => { setMine(false); setPage(1); }}><ArrowLeft size={16} />返回全部任务</button>}
+      {mine && <button className="back-link" onClick={() => { setMine(false); setPage(1); }}><ArrowLeft size={16} />{t("返回全部任务")}</button>}
       <div className="work-toolbar">
-        <input className="work-task-search" type="search" aria-label="搜索协作任务" placeholder="搜索剧情标题或文件名" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
-        {!mine && <button onClick={() => { setMine(true); setPage(1); }}>我的任务</button>}
-        <label>剧情分类 <select aria-label="剧情分类筛选" value={category} onChange={e => { setCategory(e.target.value); setPage(1); }}><option value="all">全部分类</option>{Object.entries(STORY_LABELS).map(([id,name]) => <option key={id} value={id}>{name}</option>)}</select></label>
-        <label>任务状态 <select aria-label="任务状态" value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}><option value="all">全部状态</option>{['待翻译','翻译中','待校对','校对中','已完成'].map(s => <option key={s}>{s}</option>)}</select></label>
-        <label>排序 <select aria-label="任务排序" value={sort} onChange={e => { setSort(e.target.value); setPage(1); }}><option value="default">默认顺序</option><option value="updated">最近更新</option><option value="name">剧情名称</option></select></label>
-        {(['export', 'tr', 'pr'] as const).map(mode => <button key={mode} disabled={claiming} aria-pressed={selectionMode === mode} onClick={() => changeMode(mode)}>{selectionMode === mode ? '退出选择' : { export: '选择导出', tr: '认领翻译', pr: '认领校对' }[mode]}</button>)}
-        <span>{mine ? '我的任务' : '全部任务'} · {shown.length} 项</span>
+        <input className="work-task-search" type="search" aria-label={t("搜索协作任务")} placeholder={t("搜索剧情标题或文件名")} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
+        {!mine && <button onClick={() => { setMine(true); setPage(1); }}>{t("我的任务")}</button>}
+        <label>{t("剧情分类")} <select aria-label={t("剧情分类筛选")} value={category} onChange={e => { setCategory(e.target.value); setPage(1); }}><option value="all">{t("全部分类")}</option>{Object.entries(STORY_LABELS).map(([id,name]) => <option key={id} value={id}>{t(name)}</option>)}</select></label>
+        <label>{t("任务状态")} <select aria-label={t("任务状态")} value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}><option value="all">{t("全部状态")}</option>{['待翻译','翻译中','待校对','校对中','已完成'].map(s => <option key={s} value={s}>{t(s)}</option>)}</select></label>
+        <label>{t("排序")} <select aria-label={t("任务排序")} value={sort} onChange={e => { setSort(e.target.value); setPage(1); }}><option value="default">{t("默认顺序")}</option><option value="updated">{t("最近更新")}</option><option value="name">{t("剧情名称")}</option></select></label>
+        {(['export', 'tr', 'pr'] as const).map(mode => <button key={mode} disabled={claiming} aria-pressed={selectionMode === mode} onClick={() => changeMode(mode)}>{t(selectionMode === mode ? '退出选择' : { export: '选择导出', tr: '认领翻译', pr: '认领校对' }[mode])}</button>)}
+        <span>{t(mine ? '我的任务 · {count} 项' : '全部任务 · {count} 项', {count: shown.length})}</span>
       </div>
-      {!shown.length && <p>没有符合条件的任务</p>}
-      {selectionMode && <><div className="work-toolbar"><button disabled={claiming} onClick={() => setSelected(new Set(shown.filter(eligible).map(d => d.number)))}>选择筛选结果</button><button disabled={claiming} onClick={() => setSelected(prev => new Set([...prev, ...pageTasks.filter(eligible).map(d => d.number)]))}>选择本页</button><button disabled={claiming || !selected.size} onClick={() => setSelected(new Set())}>清空选择</button></div>
-      {exportMode ? <TaskExport tasks={docs.filter(d => selected.has(d.number))} auth={auth} /> : <div className="work-toolbar"><span>已选 {selected.size} 项 · 仅可选择待认领任务</span><button className="work-primary" disabled={claiming || !selected.size} onClick={claimSelected}>确认认领{selectionMode === 'tr' ? '翻译' : '校对'}</button></div>}</>}
-      {claimNotice && <p className="work-export-notice" role="status">{claimNotice}</p>}
+      {!shown.length && <p>{t("没有符合条件的任务")}</p>}
+      {selectionMode && <><div className="work-toolbar"><button disabled={claiming} onClick={() => setSelected(new Set(shown.filter(eligible).map(d => d.number)))}>{t("选择筛选结果")}</button><button disabled={claiming} onClick={() => setSelected(prev => new Set([...prev, ...pageTasks.filter(eligible).map(d => d.number)]))}>{t("选择本页")}</button><button disabled={claiming || !selected.size} onClick={() => setSelected(new Set())}>{t("清空选择")}</button></div>
+      {exportMode ? <TaskExport tasks={docs.filter(d => selected.has(d.number))} auth={auth} /> : <div className="work-toolbar"><span>{t('已选 {count} 项 · 仅可选择待认领任务', {count: selected.size})}</span><button className="work-primary" disabled={claiming || !selected.size} onClick={claimSelected}>{t(selectionMode === 'tr' ? '确认认领翻译' : '确认认领校对')}</button></div>}</>}
+      {claimNotice && <p className="work-export-notice" role="status">{feedback(claimNotice)}</p>}
       <div className="work-tasks">{pageTasks.map(d => {
-        const content = <><small>{STORY_LABELS[storyKind(d.title)]} · {docStatus(d)}</small><strong>{catalog.story_titles?.[d.title]||d.title}</strong><small>{d.title}</small><span>翻译：{d.tr.state} {d.tr.user.trim()}</span><span>校对：{d.pr.state} {d.pr.user.trim()}</span><small className="work-task-date">{taskTimestamp(d.createdAt) ? <>发布于 <time dateTime={d.createdAt} title="北京时间">{publishedDate.format(new Date(d.createdAt!))}</time></> : '发布时间未提供'}</small></>;
+        const content = <><small>{t('{category} · {status}', {category: t(STORY_LABELS[storyKind(d.title)]), status: t(docStatus(d))})}</small><strong>{taskTitle(d.title)}</strong><small>{d.title}</small><span>{t('翻译：{state} {user}', {state: t(d.tr.state), user: d.tr.user.trim()})}</span><span>{t('校对：{state} {user}', {state: t(d.pr.state), user: d.pr.user.trim()})}</span><small className="work-task-date">{taskTimestamp(d.createdAt) ? <time dateTime={d.createdAt} title={t('北京时间')}>{t('发布于 {date}', {date: publishedDate.format(new Date(d.createdAt!))})}</time> : t('发布时间未提供')}</small></>;
         return selectionMode
-          ? <button key={d.number} type="button" disabled={claiming || !eligible(d)} className="work-task-option" aria-label={'选择 ' + d.title} aria-pressed={selected.has(d.number)} onClick={() => setSelected(prev => { const next = new Set(prev); if (next.has(d.number)) next.delete(d.number); else next.add(d.number); return next; })}>{content}</button>
+          ? <button key={d.number} type="button" disabled={claiming || !eligible(d)} className="work-task-option" aria-label={t('选择 {title}', {title: d.title})} aria-pressed={selected.has(d.number)} onClick={() => setSelected(prev => { const next = new Set(prev); if (next.has(d.number)) next.delete(d.number); else next.add(d.number); return next; })}>{content}</button>
           : <PageLink key={d.number} to={'/chapter/' + encodeURIComponent(d.title) + '?issue=' + d.number}>{content}</PageLink>;
       })}</div>
-      {currentDate && <nav className="work-task-pagination" aria-label="协作任务日期分页">
-        <button disabled={currentPage===1} onClick={() => setPage(currentPage-1)}>较新日期</button>
-        <label>发布日期 <select aria-label="任务发布日期" value={currentDate.date} onChange={e => setPage(datePages.findIndex(group => group.date === e.target.value) + 1)}>
-          {datePages.map(group => <option key={group.date} value={group.date}>{group.date}（{group.tasks.length} 项）</option>)}
+      {currentDate && <nav className="work-task-pagination" aria-label={t("协作任务日期分页")}>
+        <button disabled={currentPage===1} onClick={() => setPage(currentPage-1)}>{t("较新日期")}</button>
+        <label>{t("发布日期")} <select aria-label={t("任务发布日期")} value={currentDate.date} onChange={e => setPage(datePages.findIndex(group => group.date === e.target.value) + 1)}>
+          {datePages.map(group => <option key={group.date} value={group.date}>{t('{date}（{count} 项）', {date: group.date === '日期未知' ? t('日期未知') : publishedDay.format(taskTimestamp(group.tasks[0].createdAt)), count: group.tasks.length})}</option>)}
         </select></label>
-        <span aria-live="polite">{currentPage} / {pages} · 当日 {pageTasks.length} 项 · 北京时间</span>
-        <button disabled={currentPage===pages} onClick={() => setPage(currentPage+1)}>较早日期</button>
+        <span aria-live="polite">{t('{page} / {pages} · 当日 {count} 项 · 北京时间', {page: currentPage, pages, count: pageTasks.length})}</span>
+        <button disabled={currentPage===pages} onClick={() => setPage(currentPage+1)}>{t("较早日期")}</button>
       </nav>}
     </>}
     </section>
@@ -168,14 +176,15 @@ function Speaker({ name, index, choice, title, sourceAvatar }: { name: string; i
   const catalog = useCatalog();
   const speaker = resolveSpeaker(catalog, name);
   const avatar = sourceAvatar || speaker?.avatar;
-  const label = name.includes('{user}') ? '经纪人' : speaker?.name || name || (title ? '标题' : choice ? '选项' : '旁白');
+  const label = name.includes('{user}') ? t('经纪人') : name || speaker?.name || t(title ? '标题' : choice ? '选项' : '旁白');
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  return <div className="work-speaker"><span className="work-speaker-avatar">{avatar && failedUrl !== avatar ? <img src={avatar} alt="" loading="lazy" onError={() => setFailedUrl(avatar)} /> : <UserRound size={24} aria-hidden="true" />}</span><small>{String(index + 1).padStart(3, '0')} · {label}</small></div>;
+  return <div className="work-speaker"><span className="work-speaker-avatar">{avatar && failedUrl !== avatar ? <img src={avatar} alt="" loading="lazy" onError={() => setFailedUrl(avatar)} /> : <UserRound size={24} aria-hidden="true" />}</span><small>{t('{row} · {speaker}', {row: String(index + 1).padStart(3, '0'), speaker: label})}</small></div>;
 }
 const TranslationRow = memo(function TranslationRow({ row, index, clips, avatar, disabled, onChange, onPlay }: {
   row: CsvDataLine; index: number; clips?: ChapterVoices['lines'][number]['clips']; avatar?: string; disabled: boolean;
   onChange: (index: number, value: string) => void; onPlay: (audio: HTMLAudioElement) => void;
 }) {
+  useLocale();
   const validation = validateTranslation(row.text, row.trans);
   return <article className="work-row"><div className="work-original">
     <Speaker sourceAvatar={avatar} name={row.name} index={index} choice={row.id.includes(':choice:')} title={row.id.includes(':title:')} />
@@ -187,6 +196,7 @@ const TranslationRow = memo(function TranslationRow({ row, index, clips, avatar,
 });
 
 export function ChapterWorkbench({ scriptId, voices, idolyVoices, speakerAvatars }: { scriptId: string; voices?: ChapterVoices; idolyVoices?: IdolyVoices; speakerAvatars?: ChapterSpeakerAvatar[] }) {
+  useLocale();
   const importFile = useRef<HTMLInputElement>(null);
   const playingAudio = useRef<HTMLAudioElement | null>(null);
   useEffect(() => () => { playingAudio.current?.pause(); }, []);
@@ -455,17 +465,17 @@ export function ChapterWorkbench({ scriptId, voices, idolyVoices, speakerAvatars
     setRowFilter({ query, onlyEmpty, indices });
   }
   const rows = visibleDoc?.data.flatMap((row, i) => rowFilter.indices === null || rowFilter.indices.has(i) ? [{ row, i }] : []);
-  return <section className="work-editor" aria-label="剧情翻译编辑器">{authLoading && animateLoading && <PageLoading/>}<header><h2>剧情文本</h2><Login auth={auth} refresh={refreshAuth} beforeLogin={beforeLogin} /></header>
-    <div className="work-toolbar">{auth?.local&&<p className="local-notice">本地协作测试 · 所有提交保存在本机</p>}<span>{remoteLabel} · {visibleDoc?.data.filter(r => r.trans.trim()).length || 0} / {visibleDoc?.data.length || 0}</span><button disabled={!visibleDoc} onClick={() => run(async()=>{if(visibleDoc){const errors=validateRowsHtmlTags(visibleDoc.data);if(errors.length)throw new Error(errors.join('；'));download(toCsvText(visibleDoc, { stripTrailingBreaks: true }),scriptId+'.csv')}})}>导出 CSV</button><button type="button" disabled={!visibleDoc || busy} onClick={() => importFile.current?.click()}>导入 CSV</button><input ref={importFile} type="file" accept=".csv,text/csv" hidden disabled={!visibleDoc || busy} onChange={e => { const file = e.target.files?.[0]; if (file) run(() => importCsv(file)); e.target.value = ''; }} /><button disabled={!visibleDoc || busy} onClick={() => run(async () => { if (visibleDoc) { downloadFile(await exportTxt(scriptId, toCsvText(visibleDoc), remoteReady), scriptId + '.txt'); setNotice('TXT 已导出；未翻译的台词保留原文'); } })}>导出 TXT</button>{visibleDoc && draftAvailable && <button onClick={() => download(draftAvailable, scriptId + '-旧草稿.csv')}>下载旧草稿</button>}</div>
-    {canCollaborate && draftBackups.length > 0 && <div className="work-toolbar">{draftBackups.map((draft, i) => <button key={i} onClick={() => download(draft.csv, `${scriptId}-保留草稿-${i + 1}.csv`)}>下载保留草稿{draftBackups.length > 1 ? ` ${i + 1}` : ''}</button>)}</div>}
-    {auth?.canCollaborate && <div className="work-collaboration"><div className="work-toolbar"><select aria-label="协作工序" value={role} disabled={busy} onChange={e => { setRole(e.target.value as TrackKey); setRevising(false); setRemoteReady(false); setDraftLoaded(false); }}><option value="tr">翻译</option><option value="pr">校对</option></select>{remoteReady && task && <><button disabled={busy || !auth?.user || task[role].state !== '待认领'} onClick={() => run(claim)}>认领{role === 'tr' ? '翻译' : '校对'}</button>{task[role].state === '完成' && !revising && <button disabled={busy || !auth?.user} onClick={() => setRevising(true)}>修订{role === 'tr' ? '翻译' : '校对'}</button>}</>}<button disabled={busy || remoteReady} onClick={() => run(connect)}>{remoteReady ? '已连接任务' : '连接协作任务'}</button>{task && !auth?.local && <a href={`https://github.com/${WORK_OWNER}/${WORK_REPO}/issues/${task.number}`} target="_blank" rel="noreferrer">任务 #{task.number}</a>}</div>
-    {remoteReady && task && <><p>翻译：{task.tr.state} {task.tr.user.trim() || '—'} / 校对：{task.pr.state} {task.pr.user.trim() || '—'}</p><div className="work-toolbar">{(['ai', 'translated', 'proofread', 'draft'] as const).map((s, i) => <button disabled={busy} key={s} onClick={() => run(() => loadStage(s))}>{['载入机器译文', '载入翻译稿', '载入校对稿', '恢复远端草稿'][i]}</button>)}</div>{active?.blocked && <p>{active.blockMsg}</p>}</>}
-    </div>}{error && <p className="work-error" role="alert">{error}</p>}<ActionStatus processing={processing} notice={notice} />
-    {voices?.source_sha256 && sourceHash && voices.source_sha256 !== sourceHash && <p className="work-notice">原文版本与语音索引不一致，请更新索引后播放。</p>}
-    {canCollaborate && sourceReview && <div className="work-notice"><p>原文已更新，请核对保留的译文。{sourceReview.archives.map((path,i) => <a key={path} href={`https://github.com/${WORK_OWNER}/${WORK_REPO}/blob/${WORK_BRANCH}/${path}`} target="_blank" rel="noreferrer"> 旧稿 {i+1}</a>)}</p><label><input type="checkbox" checked={sourceConfirmed} onChange={e => setSourceConfirmed(e.target.checked)} /> 已核对当前原文及迁移译文</label></div>}
+  return <section className="work-editor" aria-label={t("剧情翻译编辑器")}>{authLoading && animateLoading && <PageLoading/>}<header><h2>{t("剧情文本")}</h2><Login auth={auth} refresh={refreshAuth} beforeLogin={beforeLogin} /></header>
+    <div className="work-toolbar">{auth?.local&&<p className="local-notice">{t("本地协作测试 · 所有提交保存在本机")}</p>}<span>{t('{sourceLabel} · {translated} / {total}', {sourceLabel: t(remoteLabel), translated: visibleDoc?.data.filter(r => r.trans.trim()).length || 0, total: visibleDoc?.data.length || 0})}</span><button disabled={!visibleDoc} onClick={() => run(async()=>{if(visibleDoc){const errors=validateRowsHtmlTags(visibleDoc.data);if(errors.length)throw new Error(errors.join('；'));download(toCsvText(visibleDoc, { stripTrailingBreaks: true }),scriptId+'.csv')}})}>{t("导出 CSV")}</button><button type="button" disabled={!visibleDoc || busy} onClick={() => importFile.current?.click()}>{t("导入 CSV")}</button><input ref={importFile} type="file" accept=".csv,text/csv" hidden disabled={!visibleDoc || busy} onChange={e => { const file = e.target.files?.[0]; if (file) run(() => importCsv(file)); e.target.value = ''; }} /><button disabled={!visibleDoc || busy} onClick={() => run(async () => { if (visibleDoc) { downloadFile(await exportTxt(scriptId, toCsvText(visibleDoc), remoteReady), scriptId + '.txt'); setNotice('TXT 已导出；未翻译的台词保留原文'); } })}>{t("导出 TXT")}</button>{visibleDoc && draftAvailable && <button onClick={() => download(draftAvailable, scriptId + '-旧草稿.csv')}>{t("下载旧草稿")}</button>}</div>
+    {canCollaborate && draftBackups.length > 0 && <div className="work-toolbar">{draftBackups.map((draft, i) => <button key={i} onClick={() => download(draft.csv, `${scriptId}-保留草稿-${i + 1}.csv`)}>{draftBackups.length > 1 ? t('下载保留草稿 {index}', {index: i + 1}) : t('下载保留草稿')}</button>)}</div>}
+    {auth?.canCollaborate && <div className="work-collaboration"><div className="work-toolbar"><select aria-label={t("协作工序")} value={role} disabled={busy} onChange={e => { setRole(e.target.value as TrackKey); setRevising(false); setRemoteReady(false); setDraftLoaded(false); }}><option value="tr">{t("翻译")}</option><option value="pr">{t("校对")}</option></select>{remoteReady && task && <><button disabled={busy || !auth?.user || task[role].state !== '待认领'} onClick={() => run(claim)}>{t(role === 'tr' ? '认领翻译' : '认领校对')}</button>{task[role].state === '完成' && !revising && <button disabled={busy || !auth?.user} onClick={() => setRevising(true)}>{t(role === 'tr' ? '修订翻译' : '修订校对')}</button>}</>}<button disabled={busy || remoteReady} onClick={() => run(connect)}>{t(remoteReady ? '已连接任务' : '连接协作任务')}</button>{task && !auth?.local && <a href={`https://github.com/${WORK_OWNER}/${WORK_REPO}/issues/${task.number}`} target="_blank" rel="noreferrer">{t('任务 #{issueNumber}', {issueNumber: task.number})}</a>}</div>
+    {remoteReady && task && <><p>{t('翻译：{translationState} {translator} / 校对：{proofreadState} {proofreader}', {translationState: t(task.tr.state), translator: task.tr.user.trim() || '—', proofreadState: t(task.pr.state), proofreader: task.pr.user.trim() || '—'})}</p><div className="work-toolbar">{(['ai', 'translated', 'proofread', 'draft'] as const).map((s, i) => <button disabled={busy} key={s} onClick={() => run(() => loadStage(s))}>{t(['载入机器译文', '载入翻译稿', '载入校对稿', '恢复远端草稿'][i])}</button>)}</div>{active?.blocked && <p>{feedback(active.blockMsg)}</p>}</>}
+    </div>}{error && <p className="work-error" role="alert">{feedback(error)}</p>}<ActionStatus processing={processing} notice={notice} />
+    {voices?.source_sha256 && sourceHash && voices.source_sha256 !== sourceHash && <p className="work-notice">{t("原文版本与语音索引不一致，请更新索引后播放。")}</p>}
+    {canCollaborate && sourceReview && <div className="work-notice"><p>{t("原文已更新，请核对保留的译文。")}{sourceReview.archives.map((path,i) => <a key={path} href={`https://github.com/${WORK_OWNER}/${WORK_REPO}/blob/${WORK_BRANCH}/${path}`} target="_blank" rel="noreferrer"> {t('旧稿 {index}', {index: i + 1})}</a>)}</p><label><input type="checkbox" checked={sourceConfirmed} onChange={e => setSourceConfirmed(e.target.checked)} /> {t("已核对当前原文及迁移译文")}</label></div>}
     {visibleDoc ? <><div className="work-toolbar">
       <form className="work-editor-search" role="search" onSubmit={event => { event.preventDefault(); if (!searchComposing.current) applySearch(); }}>
-        <input type="search" enterKeyHint="search" aria-label="搜索台词" placeholder="搜索角色、原文或译文" value={search}
+        <input type="search" enterKeyHint="search" aria-label={t("搜索台词")} placeholder={t("搜索角色、原文或译文")} value={search}
           onChange={event => setSearch(event.target.value)}
           onCompositionStart={() => { searchComposing.current = true; }}
           onCompositionEnd={() => { searchComposing.current = false; }}
@@ -474,11 +484,11 @@ export function ChapterWorkbench({ scriptId, voices, idolyVoices, speakerAvatars
             if (event.key === 'Enter' && (searchComposing.current || event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault();
           }} />
       </form>
-      <button aria-pressed={rowFilter.onlyEmpty} onClick={() => applySearch(rowFilter.query, !rowFilter.onlyEmpty)}>只看未翻译</button>
-      <span>编辑自动保存到此浏览器；上传需点击「保存 GitHub 草稿」</span>
-    </div><div className="work-rows">{rows?.length === 0 && <p className="work-rows-empty" role="status">没有匹配的台词</p>}{rows?.map(({ row, i }) => <TranslationRow key={i} row={row} index={i} clips={voiceMap.get(i)?.clips} avatar={speakerAvatarMap.get(row.id)} disabled={busy} onChange={editRow} onPlay={playVoice} />)}</div></> : !error && animateLoading && <PageLoading/>}
-    {visibleDoc && canCollaborate && <footer className="work-editor-actions">{remoteReady && task && <div className="work-toolbar"><button disabled={busy || active?.activeRole !== role} onClick={() => run(() => submit(false))}>{auth?.local?'保存本地协作草稿':'保存 GitHub 草稿'}</button><button className="work-primary" disabled={busy || active?.activeRole !== role} onClick={() => run(() => submit(true))}>完成{role === 'tr' ? '翻译' : '校对'}</button></div>}
-{error && <p className="work-error" role="alert">{error}</p>}<ActionStatus processing={processing} /></footer>}
+      <button aria-pressed={rowFilter.onlyEmpty} onClick={() => applySearch(rowFilter.query, !rowFilter.onlyEmpty)}>{t("只看未翻译")}</button>
+      <span>{t("编辑自动保存到此浏览器；上传需点击「保存 GitHub 草稿」")}</span>
+    </div><div className="work-rows">{rows?.length === 0 && <p className="work-rows-empty" role="status">{t("没有匹配的台词")}</p>}{rows?.map(({ row, i }) => <TranslationRow key={i} row={row} index={i} clips={voiceMap.get(i)?.clips} avatar={speakerAvatarMap.get(row.id)} disabled={busy} onChange={editRow} onPlay={playVoice} />)}</div></> : !error && animateLoading && <PageLoading/>}
+    {visibleDoc && canCollaborate && <footer className="work-editor-actions">{remoteReady && task && <div className="work-toolbar"><button disabled={busy || active?.activeRole !== role} onClick={() => run(() => submit(false))}>{t(auth?.local ? '保存本地协作草稿' : '保存 GitHub 草稿')}</button><button className="work-primary" disabled={busy || active?.activeRole !== role} onClick={() => run(() => submit(true))}>{t(role === 'tr' ? '完成翻译' : '完成校对')}</button></div>}
+{error && <p className="work-error" role="alert">{feedback(error)}</p>}<ActionStatus processing={processing} /></footer>}
     {auth?.canCollaborate && !auth.local && taskCreation !== null && <CreateStoryTask key={scriptId + readerIdentity}
       scriptId={scriptId} auth={auth} disabled={busy} open={taskCreation === 'open'} onClose={() => setTaskCreation('closed')}
       onReady={() => { setTaskCreation('closed'); return run(connect); }} />}
