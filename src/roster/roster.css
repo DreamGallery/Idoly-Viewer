@@ -113,12 +113,16 @@
   .roster-mast {margin-bottom:13px;gap:8px}
   .roster-mast h1 {gap:7px;font-size:21px}.roster-mast h1::before {width:20px}
   .roster-stage {min-height:clamp(342px,82vw,415px);padding:25px 18px 77px 34px;border-radius:14px}
-  .roster-stage::after {
-    content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
-    background:linear-gradient(to right,transparent 18%,color-mix(in srgb,var(--roster-surface) 72%,transparent) 43% 58%,transparent 70%);
+  .roster-scenery::after {
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(to right,transparent 18%,color-mix(in srgb,var(--roster-surface) 24%,transparent) 43% 58%,transparent 70%);
     mask-image:linear-gradient(to bottom,transparent,#000 17% 66%,transparent 83%);
   }
   .roster-identity-stack {width:56%}
+  .roster-profile-text {
+    -webkit-text-stroke:2px var(--roster-surface);
+    paint-order:stroke fill;
+  }
   .roster-unit {--wordmark-width:86px;--wordmark-height:24px;font-size:10px;gap:5px;letter-spacing:.02em}.roster-unit::before {width:9px;height:2px}
   .roster-profile-text h2 {font-size:clamp(29px,7.5vw,48px);margin:12px 0 5px;line-height:1.22}
   .roster-roman {font-size:clamp(9px,2.3vw,12px);letter-spacing:.12em}

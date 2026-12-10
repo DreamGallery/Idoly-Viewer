@@ -46,6 +46,9 @@ body:has(.music-player[data-dock=open]):not(:has(.message-page-shell)) {padding-
 .music-orb {
   display: grid;
   place-items: center;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
   width: 48px;
   height: 48px;
   padding: 4px;
@@ -64,6 +67,7 @@ body:has(.music-player[data-dock=open]):not(:has(.message-page-shell)) {padding-
   background: color-mix(in srgb,var(--music-accent) 13%,var(--card));
 }
 .music-orb:is(:hover,:focus-visible) .music-orb-face {background:color-mix(in srgb,var(--music-accent) 23%,var(--card))}
+.music-orb[data-held-hidden] {opacity:0;transition:none}
 .music-player button:focus-visible {outline:2px solid var(--music-accent);outline-offset:3px}
 .music-player[data-dock=collapsed] .music-dock, .music-player[data-dock=open] .music-orb {
   opacity: 0;

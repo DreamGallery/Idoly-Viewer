@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { ChevronDown, ChevronRight, Disc3, Headphones, ListMusic, Loader2, Maximize2, Music2, Pause, Play, Repeat, Repeat1, Search, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
 import './music-player.css';
 import { resourceJson } from '../shared/resource-snapshot';
+import MusicOrb from './MusicOrb';
 
 type Track = { id: string; title: string; originalTitle?: string; artist: string; originalArtist?: string; translatedTitle?: string; translatedArtist?: string; audio: string; cover: string; version: string };
 type Mode = 'repeat' | 'single' | 'shuffle';
@@ -173,11 +174,10 @@ export default function MusicPlayer() {
       onDurationChange={event => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
       onEnded={() => { if (mode === 'single') choose(index); else next(); }}
       onError={() => { wantsPlay.current = false; setPlaying(false); setLoading(false); setError('音乐载入失败，点击播放重试'); }}/>
-    <button ref={orbButton} className={`music-orb ${playing ? 'is-playing' : ''}`} aria-controls="music-mini-dock" aria-expanded={!dockCollapsed}
-      aria-hidden={!dockCollapsed || expanded} tabIndex={!dockCollapsed || expanded ? -1 : undefined}
-      aria-label={loading ? t('展开音乐播放器，音乐正在加载') : playing && track ? t('展开音乐播放器，正在播放 {title}', { title: titleOf(track) }) : t('展开音乐播放器')} onClick={() => toggleDock(false)}>
-      <span className="music-orb-face" aria-hidden="true">{loading ? <Loader2 className="music-spinner" size={20}/> : playing ? <span className="music-equalizer"><i/><i/><i/><i/></span> : <Music2 size={20}/>}</span>
-    </button>
+    <MusicOrb buttonRef={orbButton} collapsed={dockCollapsed} expanded={expanded} playing={playing}
+      label={loading ? t('展开音乐播放器，音乐正在加载') : playing && track ? t('展开音乐播放器，正在播放 {title}', { title: titleOf(track) }) : t('展开音乐播放器')} onOpen={() => toggleDock(false)}>
+      {loading ? <Loader2 className="music-spinner" size={20}/> : playing ? <span className="music-equalizer"><i/><i/><i/><i/></span> : <Music2 size={20}/>}
+    </MusicOrb>
     <aside id="music-mini-dock" className={`music-dock ${playing ? 'is-playing' : ''}`} aria-label={t('迷你音乐播放器')} aria-hidden={dockHidden}
       onKeyDown={event => { if (event.key === 'Escape' && !expanded) { event.preventDefault(); event.stopPropagation(); toggleDock(true); } }}>
       <button ref={expandButton} className="music-dock-track" tabIndex={dockTabIndex} aria-label={t('展开音乐播放器')} aria-expanded={expanded} aria-haspopup="dialog" onClick={() => setPanel('open')}>

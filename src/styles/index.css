@@ -38,13 +38,18 @@ body{font-size:16px}button,input,select{font-family:inherit}.filterbar select{bo
 .menu-backdrop{position:fixed;inset:86px 0 0;z-index:30;border:0;padding:0;background:#15245120;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .28s ease,visibility 0s linear .32s}
 .menu-backdrop.is-open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .36s ease,visibility 0s}
 @media(max-width:900px){
- .topbar{height:112px;padding:0 20px;grid-template-columns:1fr;grid-template-rows:60px 52px;align-items:center}
+ :root{
+   --mobile-brand-row:52px;
+   --mobile-nav-row:44px;
+   --mobile-topbar-height:calc(var(--mobile-brand-row) + var(--mobile-nav-row) + 1px);
+ }
+ .topbar{height:var(--mobile-topbar-height);padding:0 20px;grid-template-columns:1fr;grid-template-rows:var(--mobile-brand-row) var(--mobile-nav-row);align-items:center}
  .header-left{gap:24px;grid-row:1}.brand svg{width:132px;height:auto}
- .topbar nav{grid-column:1;grid-row:2;justify-self:center;gap:40px;height:52px;margin:0}
+ .topbar nav{grid-column:1;grid-row:2;justify-self:center;gap:40px;height:100%;margin:0}
  .topbar nav button{font-size:13px}.topbar nav svg{display:block;width:15px;height:15px}
- .story-menu{top:112px;width:290px}.story-menu-list{padding:24px 24px 36px;gap:6px}
- .story-menu-list button>span{font-size:18px}.menu-backdrop{top:112px}
- .workspace{min-height:calc(100vh - 112px)}
+ .story-menu{top:var(--mobile-topbar-height);width:290px}.story-menu-list{padding:24px 24px 36px;gap:6px}
+ .story-menu-list button>span{font-size:18px}.menu-backdrop{top:var(--mobile-topbar-height)}
+ .workspace{min-height:calc(100vh - var(--mobile-topbar-height))}
 }
 .content>footer{justify-content:center;text-align:center}
 .content>footer>span:last-child{margin-left:0}
