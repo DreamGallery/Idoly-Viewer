@@ -10,7 +10,7 @@ from .build import ROOT, WORK, load
 from .downloads import download_file
 from .audio import encode_flac, encode_audio
 from .voice_encoding import VoiceEncoding, encoding_for_bank
-from .textures import PHONE_BACKGROUND_SUFFIX, pack_phone_background, select_texture
+from .textures import PHONE_BACKGROUND_SUFFIX, pack_phone_background, roster_image_name, select_texture, trim_wordmark
 from .unity import load_bundle
 
 
@@ -41,7 +41,9 @@ def materialize(kind, name, root=ROOT, *, plan=None, cache_root=None, voice_name
         raise ValueError('Invalid asset name')
     if kind=='image' and name in plan['images']:
         bank=plan.get('imageSources',{}).get(name,name)
-        if bank!=name and (name!=bank+PHONE_BACKGROUND_SUFFIX or not bank.startswith('img_chr_full_')):
+        roster_variant = bank != name and name == roster_image_name(bank)
+        phone_background = bank.startswith('img_chr_full_') and name == bank + PHONE_BACKGROUND_SUFFIX
+        if bank != name and not (roster_variant or phone_background):
             raise ValueError('Unsupported derived image')
     elif kind=='voice' and name in plan['voices']:
         bank=plan['voices'][name]
@@ -82,8 +84,12 @@ def materialize(kind, name, root=ROOT, *, plan=None, cache_root=None, voice_name
         picture=select_texture(env,bank).image
         from io import BytesIO
         output=BytesIO()
-        if name!=bank:
+        if phone_background:
             pack_phone_background(picture).save(output,format='WEBP',lossless=True,exact=True)
+        elif roster_variant:
+            if bank.startswith('img_group_name_'):
+                picture = trim_wordmark(picture)
+            picture.save(output,format='WEBP',lossless=True,exact=True)
         else:
             picture.thumbnail((1600,1600))
             picture.save(output,format='WEBP',quality=88)

@@ -1,0 +1,193 @@
+import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { ChevronLeft, ChevronRight, Layers3 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { t, useLocale } from '../i18n';
+import { hasPageTransition, subscribePageMotion } from '../motion/page-motion';
+import PageLoading from '../motion/PageLoading';
+import { mediaDisplayLabel } from '../story/story-labels';
+import type { Character, CharacterRoster as RosterData, RosterGroup } from '../shared/idoly-types';
+import type { Directory } from '../story/StoryDirectory';
+import RosterGroupPicker from './RosterGroupPicker';
+import GroupWordmark from './GroupWordmark';
+import RosterScenery from './RosterScenery';
+import RosterVoices from './RosterVoices';
+import StagePortrait, { type RosterArt } from './StagePortrait';
+import './roster.css';
+
+type Props = { catalog: Pick<RosterData, 'characters' | 'groups'>; directory: Directory | null; menuOpen: boolean };
+const ROTATION_INTERVAL_MS = 10_000;
+const FIRST_ARTWORK_TIMEOUT_MS = 8_000;
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+function subscribeMotionPreference(listener: () => void) {
+  motionPreference.addEventListener('change', listener);
+  return () => motionPreference.removeEventListener('change', listener);
+}
+const prefersReducedMotion = () => motionPreference.matches;
+const originalName = (character: Character) => character.originalName || character.name;
+const readable = (value?: string) => {
+  const text = value?.trim().replace(/\\n|\r?\n/g, '');
+  return text && !/^[-―—ー]+$/.test(text) ? text : '';
+};
+
+function portraitArt(character: Character, directory: Directory | null): RosterArt[] {
+  const portraits = character.portraits?.length ? character.portraits : directory?.nodes['bond:' + character.id]?.images;
+  if (portraits?.length) return portraits.map(image => ({
+    url: image.url, label: image.label.split('·').pop()?.trim() || '角色立绘', kind: image.label === '立绘' ? 'sprite' : 'portrait',
+  }));
+  const cards = directory?.nodes['card:' + character.id]?.children;
+  const card = cards?.map(id => directory?.nodes[id]?.images[0]).find(Boolean);
+  if (card) return [{ url: card.url, label: card.label, kind: 'card' }];
+  return character.image ? [{ url: character.image, label: originalName(character), kind: 'avatar' }] : [];
+}
+
+function RosterIdentity({ catalog, character, group }: { catalog: Props['catalog']; character: Character; group?: RosterGroup }) {
+  // The cards share text rows so wrapping and optional fields reserve the same space for everyone.
+  const groupName = readable(character.profile?.groupName) || group?.name;
+  return <div className="roster-identity-stack">
+    {groupName && <span className="roster-unit" lang="ja"><GroupWordmark group={group} name={groupName}/></span>}
+    {catalog.characters.map(member => {
+      const active = member.id === character.id;
+      const cv = readable(member.profile?.cv);
+      const quote = readable(member.profile?.catchphrase);
+      return <div key={member.id} className={active ? 'roster-profile-text roster-identity' : 'roster-profile-text'} aria-hidden={!active}>
+        <h2 lang="ja">{originalName(member)}</h2>
+        {member.enName && <p className="roster-roman" lang="en">{member.enName}</p>}
+        {cv && <p className="roster-cast"><abbr title={t('配音演员')}>CV</abbr><span lang="ja">{cv}</span></p>}
+        {quote && <blockquote lang="ja">{quote}</blockquote>}
+      </div>;
+    })}
+  </div>;
+}
+
+const factKeys = [
+  ['birthday', '生日'], ['age', '年龄'], ['height', '身高'], ['weight', '体重'],
+  ['zodiacSign', '星座'], ['threeSize', '三围'], ['hometown', '出身校'],
+  ['favorite', '喜欢的事物'], ['unfavorite', '不喜欢的事物'],
+] as const;
+
+export default function CharacterRoster({ catalog, directory, menuOpen }: Props) {
+  useLocale();
+  const [params, setParams] = useSearchParams();
+  const [preferredOutfit, setPreferredOutfit] = useState('演出服');
+  const reducedMotion = useSyncExternalStore(subscribeMotionPreference, prefersReducedMotion);
+  const [openedGroup, setOpenedGroup] = useState<string | null>(null);
+  const [stageFocused, setStageFocused] = useState(false);
+  const [voiceActive, setVoiceActive] = useState(false);
+  const transitioning = useSyncExternalStore(subscribePageMotion, hasPageTransition);
+  const requestedId = params.get('idol');
+  const roster = catalog.characters;
+  const index = Math.max(0, roster.findIndex(c => c.id === requestedId));
+  const requestedCharacter = roster[index];
+  const memberId = requestedCharacter?.id;
+  const [displayedId, setDisplayedId] = useState<string>();
+  const [showProfileWithoutArt, setShowProfileWithoutArt] = useState(false);
+  const waitingForArtwork = Boolean(memberId) && !displayedId && !showProfileWithoutArt;
+  const requestedGroup = catalog.groups.find(group => group.id === requestedCharacter?.group);
+  const [readyGroup, setReadyGroup] = useState<RosterGroup | undefined | null>(null);
+  const character = roster.find(member => member.id === displayedId) ?? requestedCharacter;
+  const nextId = (roster[index + 1] ?? roster[0])?.id;
+  const rotating = !reducedMotion && !menuOpen && openedGroup === null && !transitioning && !stageFocused && !voiceActive;
+  const select = useCallback((id: string, replace = false) => {
+    if (id === memberId) return;
+    const next = new URLSearchParams(params);
+    next.set('idol', id);
+    setParams(next, { replace, preventScrollReset: true });
+  }, [memberId, params, setParams]);
+
+  // A stalled image host must not lock navigation or the available profile text.
+  useEffect(() => {
+    if (!waitingForArtwork) return;
+    const timer = window.setTimeout(() => setShowProfileWithoutArt(true), FIRST_ARTWORK_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [waitingForArtwork]);
+
+  useEffect(() => {
+    if (!rotating || displayedId !== memberId || !nextId || nextId === memberId) return;
+    let timer: number;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (!document.hidden) timer = window.setTimeout(() => select(nextId, true), ROTATION_INTERVAL_MS);
+    };
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
+    };
+  }, [rotating, displayedId, memberId, nextId, select, preferredOutfit]);
+
+  useEffect(() => {
+    if (!requestedId || requestedId === memberId) return;
+    const next = new URLSearchParams(params);
+    next.delete('idol');
+    setParams(next, { replace: true, preventScrollReset: true });
+  }, [requestedId, memberId, params, setParams]);
+
+  if (!requestedCharacter || !character) return <section className="roster-empty"><h1>{t('角色名簿')}</h1><p>{t('暂无角色资料')}</p></section>;
+  const group = catalog.groups.find(g => g.id === character.group);
+  const groups = catalog.groups.filter(g => roster.some(c => c.group === g.id)).sort((a, b) => a.order - b.order);
+  const members = roster.filter(c => c.group === character.group);
+  const profile = character.profile;
+  const name = originalName(character);
+  const arts = portraitArt(requestedCharacter, directory);
+  const art = arts.find(item => item.label === preferredOutfit) || arts[0];
+  const facts = factKeys.filter(([key]) => readable(profile?.[key]));
+  const description = readable(profile?.description) || readable(profile?.shortProfile);
+  const activeColor = /^#[a-f\d]{6}$/i.test(character.color) ? character.color : '#5c88da';
+  const groupInk = group && /^[0-9a-f]{6}$/i.test(group.color) ? '#' + group.color : activeColor;
+
+  function step(direction: number) {
+    select(roster[(index + roster.length + direction) % roster.length].id);
+  }
+  return <div className="character-roster" style={{ '--idol-color': activeColor, '--group-ink': groupInk } as CSSProperties}>
+    {waitingForArtwork && <PageLoading/>}
+    <span className="roster-announcement" role="status" aria-live={rotating ? 'off' : 'polite'} lang="ja">{name}</span>
+    <div className="roster-mast">
+      <h1>{t('角色名簿')}</h1>
+      {groups.length > 0 && <RosterGroupPicker groups={groups} members={roster} current={character.group}
+        openedGroup={openedGroup} onOpenGroup={setOpenedGroup}
+        onSelect={groupId => { const first = roster.find(c => c.group === groupId); if (first) select(first.id); }}/>}
+    </div>
+
+    <section className="roster-stage-frame" aria-label={name}
+      onFocus={event => setStageFocused(event.target.matches('.roster-visual, :focus-visible'))}
+      onBlur={() => setStageFocused(false)}>
+      <div className="roster-stage">
+        <RosterScenery group={group} requestedGroup={requestedGroup} reducedMotion={reducedMotion} onReady={setReadyGroup}/>
+        <StagePortrait art={art} character={requestedCharacter} sceneryReady={readyGroup === requestedGroup || (!displayedId && showProfileWithoutArt)} reducedMotion={reducedMotion} onDisplay={setDisplayedId}/>
+        {group?.emblem && <span aria-hidden="true" className="roster-emblem" style={{ '--emblem-image': `url("${group.emblem}")` } as CSSProperties}/>}
+        <RosterIdentity catalog={catalog} character={character} group={group}/>
+        <RosterVoices key={character.id} idol={character.id} disabled={character.id !== memberId} onActivity={setVoiceActive}/>
+        <div className="roster-stage-foot">
+          {character.signature && <img key={character.id} className="roster-signature" src={character.signature} alt={t('{name}的签名', {name})}
+            decoding="async" onLoad={event => { event.currentTarget.dataset.loaded = ''; }}
+            onError={event => { event.currentTarget.hidden = true; }}/>}
+          {arts.length > 1 && <div className="roster-outfits" role="group" aria-label={t('切换角色服装')}>
+            <Layers3 size={15} aria-hidden="true"/>
+            {arts.map(item => <button key={item.url} aria-pressed={art?.url === item.url}
+              onClick={() => setPreferredOutfit(item.label)}>{mediaDisplayLabel(item.label, originalName(requestedCharacter))}</button>)}
+          </div>}
+        </div>
+      </div>
+      {roster.length > 1 && <div className="roster-stage-navigation" role="group" aria-label={t('切换角色')} onKeyDown={event => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key === 'ArrowLeft') step(-1);
+        else if (event.key === 'ArrowRight') step(1);
+        else if (event.key === 'Home') select(members[0].id);
+        else if (event.key === 'End') select(members[members.length - 1].id);
+        else return;
+        event.preventDefault();
+      }}>
+        <button className="roster-stage-step" type="button" aria-label={t('上一位角色')} onClick={() => step(-1)}><ChevronLeft size={20} aria-hidden="true"/></button>
+        <button className="roster-stage-step" type="button" aria-label={t('下一位角色')} onClick={() => step(1)}><ChevronRight size={20} aria-hidden="true"/></button>
+      </div>}
+    </section>
+
+    {(description || facts.length > 0) && <section className="roster-details" aria-label={t('个人档案')}>
+      <div className="roster-biography"><h2>{t('个人档案')}</h2>{description && <p lang="ja">{description}</p>}</div>
+      {facts.length > 0 && <dl className="roster-facts">
+        {facts.map(([key,label]) => <div key={key}><dt>{t(label)}</dt><dd lang="ja">{readable(profile?.[key])}</dd></div>)}
+      </dl>}
+    </section>}
+  </div>;
+}

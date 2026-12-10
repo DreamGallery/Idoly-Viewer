@@ -173,6 +173,9 @@ class StoryOwnershipPipelineTest(unittest.TestCase):
             thread = json.loads((output/'messages/message-one.json').read_text())
             self.assertEqual(messages['contacts'][0]['threads'][0]['url'], '/data/messages/message-one.json')
             self.assertEqual(thread['messages'][0]['text'], 'Message original text')
+            roster = json.loads((output/'roster.json').read_text())
+            self.assertEqual(roster['revision'], 1083)
+            self.assertEqual(roster['storyCounts'], {'event': 6})
             ids = ['adv_'+asset for asset in assets]
             self.assertNotIn('main:unmapped', directory['nodes'])
             node = directory['nodes'][event_id]

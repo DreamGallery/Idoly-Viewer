@@ -11,7 +11,7 @@ import ListPagination from '../shared/ListPagination';
 
 export type SortOrder = 'default' | 'newest' | 'oldest';
 export type MediaImage = { url: string; label: string; asset?: string; aspect_ratio?: number; frame_url?: string };
-type DirectoryNode = { id: string; label: string; translatedLabel?: string; parent: string | null; children: string[]; stories: string[]; count: number; sortTime?: number | null; cardTraits?: CardTraits; images: MediaImage[]; videos?: CardVideo[]; portraitCover?: boolean };
+type DirectoryNode = { id: string; label: string; translatedLabel?: string; parent: string | null; children: string[]; stories: string[]; count: number; sortTime?: number | null; cardTraits?: CardTraits; images: MediaImage[]; videos?: CardVideo[]; portraitCover?: boolean; communicationCover?: MediaImage };
 export type Directory = { roots: string[]; nodes: Record<string, DirectoryNode>; stories: Record<string, {group:string;images:MediaImage[];voiceLines:number;indexVisible:boolean}> };
 const cardPageSize = 24;
 
@@ -53,13 +53,14 @@ export default function StoryDirectory({ data, directory, filtered, category, op
   const label=directoryLabel(n,names,locale);
   const heading=directory.nodes[category==='card'&&n.parent?n.parent:category];
   const showCover=depth===0&&!isTextOnlyStoryGroup(id);
-  return <section key={id} className={`directory-group depth-${Math.min(depth,2)} ${isOpen?'is-expanded':''}`}>
-   {showCover&&n.images.length>0&&<CardPreview images={n.images} videos={n.videos} title={label} sourceTitle={n.label} compact portrait={n.portraitCover} zoomable={!['main','group','event'].includes(category)}/>}
+  const contact=showCover && category==='bond' ? n.communicationCover : undefined;
+  return <section key={id} className={`directory-group depth-${Math.min(depth,2)} ${isOpen?'is-expanded':''}`} data-contact={contact ? '' : undefined}>
+   {showCover&&!contact&&n.images.length>0&&<CardPreview images={n.images} videos={n.videos} title={label} sourceTitle={n.label} compact portrait={n.portraitCover} zoomable={!['main','group','event','bond'].includes(category)}/>}
    {showCover&&category==='event'&&n.images.length===0&&<div className="event-cover-placeholder" aria-hidden="true"><BookOpen size={36} strokeWidth={1.25}/></div>}
    <div className="directory-group-heading">
     <button className="directory-toggle" aria-expanded={isOpen} aria-controls={'group-'+id} onClick={()=>toggle(id)}>
+     {contact&&<img className="directory-contact-avatar" src={contact.url} alt="" width={256} height={256} loading="lazy"/>}
      <span className="directory-chevron">{isOpen?<ChevronDown size={18}/>:<ChevronRight size={18}/>}</span>
-
      <span className="directory-group-label">{depth===0&&<span className="directory-kicker">{heading&&directoryLabel(heading,names,locale)}</span>}<strong>{label}</strong></span>
     </button>
    </div>

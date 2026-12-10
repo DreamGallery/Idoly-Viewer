@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 import unittest
-from index.build import voice_links, timing, event_sort_time, birthday_group_label, birthday_photos, card_cover_reference
+from index.build import voice_links, timing, event_sort_time, birthday_group_label, birthday_photos, card_cover_reference, story_part_cover
 from index.card_traits import card_traits, is_birthday_card
 from index.translation_status import translation_status
 from index.exclusions import confirmed_exclusions
@@ -44,6 +44,19 @@ class BirthdayPhotosTest(unittest.TestCase):
         assets['img_photo_full_'+removed['assetId']]={'state':4}
         result=birthday_photos([missing,current,old,removed,other,ordinary,ownerless],assets)
         self.assertEqual(result,{'char-szk':current,'char-mna':other})
+
+class StoryPartCoverTest(unittest.TestCase):
+    def test_episode_membership_selects_one_available_group_cover(self):
+        part = {'type': 2, 'assetId': 'group-05', 'chapters': [
+            {'episodes': [{'assetId': 'group_moon_01_01'}]},
+            {'episodes': [{'assetId': 'group_moon_02_01'}]},
+        ]}
+        covers = {'moon': 'img_group_kv_moon__native', 'sun': 'img_group_kv_sun__native'}
+        self.assertEqual(story_part_cover(part, covers), covers['moon'])
+        self.assertEqual(story_part_cover(part, {}), 'img_story_partthumb_group-05')
+        part['chapters'][1]['episodes'][0]['assetId'] = 'group_sun_01_01'
+        self.assertEqual(story_part_cover(part, covers), 'img_story_partthumb_group-05')
+
 
 class CardCoverReferenceTest(unittest.TestCase):
     def test_later_chapter_can_identify_unmapped_card_cover(self):
@@ -261,12 +274,40 @@ class DirectorySnapshotTest(unittest.TestCase):
                 self.assertFalse(any('·觉醒' in image['label'] for image in node['images']))
 
     def test_story_part_covers_use_category_specific_game_frame(self):
-        for category in ['main','group']:
-            for key in self.nodes[category]['children']:
-                image=self.nodes[key]['images'][0]
-                prefix='img_story_parttop_' if category=='main' else 'img_story_partthumb_'
-                self.assertTrue(image['asset'].startswith(prefix))
-                self.assertEqual(image['aspect_ratio'],4/3 if category=='main' else 1)
+        for key in self.nodes['main']['children']:
+            image = self.nodes[key]['images'][0]
+            self.assertTrue(image['asset'].startswith('img_story_parttop_'))
+            self.assertEqual(image['aspect_ratio'], 4 / 3)
+
+        roster = json.loads((ROOT/'public/data/roster.json').read_text())
+        plan = json.loads((ROOT/'public/data/media-plan.json').read_text())
+        covers = {group['name']: group['cover'] for group in roster['groups'] if group.get('cover')}
+        for key in self.nodes['group']['children']:
+            node = self.nodes[key]
+            image, = node['images']
+            self.assertEqual(image['aspect_ratio'], 1)
+            if node['label'] in covers:
+                self.assertEqual(image['url'], covers[node['label']])
+                self.assertIn(image['asset'], plan['images'])
+                self.assertIn(plan['imageSources'][image['asset']], plan['assets'])
+            else:
+                self.assertTrue(image['asset'].startswith('img_story_partthumb_'))
+            for chapter in node['children']:
+                self.assertNotIn(image, self.nodes[chapter]['images'])
+
+    def test_bond_groups_use_game_communication_covers_and_keep_update_artwork(self):
+        plan = json.loads((ROOT/'public/data/media-plan.json').read_text())
+        group_ids = set(self.nodes['bond']['children'])
+        self.assertEqual(group_ids, {key for key, node in self.nodes.items() if node.get('communicationCover')})
+        for key in group_ids:
+            node = self.nodes[key]
+            name = 'img_chr_thumb_dress_' + key.removeprefix('bond:')
+            self.assertEqual(node['communicationCover'], {
+                'asset': name, 'url': '/api/media/image/' + name + '.webp', 'label': node['label'], 'aspect_ratio': 1,
+            })
+            self.assertIn(name, plan['images'])
+            self.assertIn(name, plan['assets'])
+            self.assertNotIn(node['communicationCover'], node['images'])
 
     def test_birthday_groups_have_one_memorial_photo_without_date_label(self):
         plan=json.loads((ROOT/'public/data/media-plan.json').read_text())

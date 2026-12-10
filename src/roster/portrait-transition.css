@@ -1,0 +1,20 @@
+.roster-portrait-link[data-empty] {visibility:hidden;pointer-events:none}
+.roster-portrait-layer {
+  position:absolute;
+  inset:0;
+  opacity:0;
+  pointer-events:none;
+}
+.roster-portrait-layer[data-current] {opacity:1;z-index:1}
+@media (prefers-reduced-motion:no-preference) {
+  .roster-portrait-layer {
+    transform:translateX(18px) scale(1.018);
+    transition:opacity var(--portrait-exit) ease-in,transform 820ms cubic-bezier(.18,.65,.25,1);
+  }
+  .roster-portrait-layer[data-decoded] {transform:none}
+  .roster-portrait-layer[data-current] {transition-duration:300ms,820ms;transition-timing-function:ease-out,cubic-bezier(.18,.65,.25,1)}
+}
+.roster-portrait-layer.roster-visual-card {width:100%}
+@media (max-width:600px) {
+  .roster-visual.roster-portrait-link {overflow:visible}
+}

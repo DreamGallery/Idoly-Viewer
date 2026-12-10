@@ -1,15 +1,16 @@
 import { t, useLocale } from './i18n';
 import LanguageSelect from './layout/LanguageSelect';
 import { storyDisplayTitle } from './story/story-labels';
-import { resourceJson, resourceCatalogBase } from './shared/resource-snapshot';
+import { storyDirectoryPath } from './story/story-presentation';
+import { resourceCatalogBase } from './shared/resource-snapshot';
 
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Search, Users, Library, History, ChevronLeft, ChevronDown, SlidersHorizontal, ArrowDownUp, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CatalogContext } from './shared/catalog';
 
-import type { Catalog } from './shared/idoly-types';
-import StoryDirectory, { type Directory, type SortOrder } from './story/StoryDirectory';
+import { useViewerData } from './shared/use-viewer-data';
+import StoryDirectory, { type SortOrder } from './story/StoryDirectory';
 import { buildStorySearchIndex, filterStories } from './story/story-search';
 import { defaultCardFilters, type CardFilters } from './story/card-filters';
 import CharacterFilter from './story/CharacterFilter';
@@ -17,8 +18,9 @@ import ResourceVersions from './layout/ResourceVersions';
 import ThemeSwitch from './layout/ThemeSwitch';
 import SiteInfo from './layout/SiteInfo';
 import PageLoading from './motion/PageLoading';
-import PageTransition from './motion/PageTransition';
+import PageTransition, { PageLink } from './motion/PageTransition';
 import { hasPageTransition, transitionPage } from './motion/page-motion';
+const CharacterRoster = lazy(() => import('./roster/CharacterRoster'));
 const WorkbenchPage = lazy(() => import('./workbench/Workbench').then(module => ({ default: module.WorkbenchPage })));
 const StoryChapter = lazy(() => import('./story/StoryChapter'));
 const TextUpdates = lazy(() => import('./updates/TextUpdates'));
@@ -28,6 +30,7 @@ const sortOptions = [['default','默认排序'],['newest','从新到旧'],['olde
 const statusOptions = [['all','全部翻译状态'],['empty','待翻译'],['human','待校对'],['completed','已完成']] as const;
 const categories: Record<string,string> = {main:'主线剧情',group:'组合剧情',card:'卡牌剧情',event:'活动剧情',bond:'羁绊剧情',hbd:'生日剧情'};
 const additionalCategories: Record<string,string> = {message:'MESSAGE',hometalk:'HOMETALK'};
+const directoryCategories = new Set([...Object.keys(categories), 'hometalk']);
 export default function App(){
  const locale=useLocale();
  const navigate=useNavigate(),route=useLocation();
@@ -44,62 +47,71 @@ export default function App(){
  useEffect(()=>setMenuOpen(false),[route.pathname]);
  const [cardFilters,setCardFilters]=useState<CardFilters>(defaultCardFilters);
  const [sortOrder,setSortOrder]=useState<SortOrder>('default');
- const [data,setData]=useState<Catalog|null>(null),[error,setError]=useState('');
- const [catalogCategory,setCategory]=useState('main'),[group,setGroup]=useState('all'),[character,setCharacter]=useState(''),[query,setQuery]=useState(''),[status,setStatus]=useState('all'),[directory,setDirectory]=useState<Directory|null>(null);
+ const home=route.pathname==='/';
+ const {data,directory,roster,homeData,error}=useViewerData(home);
+ const [query,setQuery]=useState(''),[status,setStatus]=useState('all');
+ const [lastStorySearch,setLastStorySearch]=useState('');
+ const inDirectory=route.pathname==='/stories';
+ const storyParams=new URLSearchParams(inDirectory?route.search:lastStorySearch);
+ const requestedCategory=storyParams.get('category') || 'main';
+ const catalogCategory=directoryCategories.has(requestedCategory)?requestedCategory:'main';
  const category=route.pathname==='/message'?'message':catalogCategory;
+ const requestedGroup=storyParams.get('group'), requestedCharacter=storyParams.get('character');
+ const group=category==='card'&&requestedGroup&&data?.groups.some(g=>g.id===requestedGroup)?requestedGroup:'all';
+ const owner=category==='card'?data?.characters.find(c=>c.id===requestedCharacter&&(group==='all'||c.group===group)):undefined;
+ const character=owner?.id || '';
+ const previousPath=useRef(route.pathname);
+ useLayoutEffect(()=>{
+  if(inDirectory){
+   setLastStorySearch(route.search);
+   if(previousPath.current==='/'&&route.state?.fromCharacterRoster){
+    setQuery('');setStatus('all');setCardFilters(defaultCardFilters);
+   }
+  }
+  previousPath.current=route.pathname;
+ },[inDirectory,route.pathname,route.search,route.state]);
  useLayoutEffect(()=>{window.scrollTo({top:0,left:0,behavior:'instant'})},[route.pathname,category]);
- useEffect(()=>{
-  let active=true;let retry:ReturnType<typeof setTimeout>|undefined;
-  const load=()=>resourceJson<Catalog>('/data/catalog.json?schema=translation-status-v1',{cache:'no-cache'}).then(async catalog=>{
-   const directory=await resourceJson<Directory>('/data/directory.json?schema=event-supplements-v2',{cache:'no-cache'});
-   if(active){setData(catalog);setDirectory(directory);setError('')}
-  }).catch((cause)=>{
-   if(!active)return;
-   const preparing=cause instanceof Error&&cause.message==='HTTP 503';
-   setError(preparing?'剧情资源正在准备，完成后将自动载入。':'无法载入剧情目录与分组索引');
-   if(preparing)retry=setTimeout(load,30000);
-  });
-  void load();return()=>{active=false;clearTimeout(retry)};
- },[]);
  const sortIndex=sortOptions.findIndex(([value])=>value===sortOrder);
  const statusIndex=statusOptions.findIndex(([value])=>value===status);
  const selected=route.pathname.startsWith('/chapter/')?decodeURIComponent(route.pathname.slice(9)):'';
- const view=route.pathname==='/workbench'?'tasks':route.pathname==='/updates'?'updates':'catalog';
+ const view=home?'roster':route.pathname==='/workbench'?'tasks':route.pathname==='/updates'?'updates':'catalog';
  const setView=(v:string)=>{
-  const path=v==='tasks'?'/workbench':v==='updates'?'/updates':'/';
-  if(path!==route.pathname||hasPageTransition())transitionPage(()=>navigate(path),path);
+  const path=v==='roster'?'/':v==='tasks'?'/workbench':v==='updates'?'/updates':'/stories';
+  if(path!==route.pathname||hasPageTransition())transitionPage(()=>navigate(path+(path==='/stories'?lastStorySearch:'')),path);
  };
  const chooseCategory=(key:string)=>{
   closeMenu();
-  const path=key==='message'?'/message':'/';
-  if(key!==category||route.pathname!==path||hasPageTransition())transitionPage(()=>{if(key!=='message')setCategory(key);navigate(path)},path);
+  const path=key==='message'?'/message':'/stories';
+  if(key!==category||route.pathname!==path||hasPageTransition())transitionPage(()=>navigate(key==='message'?path:storyDirectoryPath(key)),path);
  };
  const searchIndex=useMemo(()=>buildStorySearchIndex(data,directory,locale),[data,directory,locale]);
  const filtered=useMemo(()=>filterStories(searchIndex,{category,character,group,status,query,cardFilters}),[searchIndex,category,character,group,status,query,cardFilters]);
- useEffect(()=>{setCharacter('');setGroup('all');setCardFilters(defaultCardFilters)},[category]);
+ useEffect(()=>setCardFilters(defaultCardFilters),[category]);
  const filteredCardCount=useMemo(()=>directory?new Set(filtered.map(story=>directory.stories[story.id]?.group).filter(Boolean)).size:0,[directory,filtered]);
  const open=(id:string)=>{const path='/chapter/'+encodeURIComponent(id);transitionPage(()=>navigate(path),path)};
- const chooseGroup=(v:string)=>{setGroup(v);setCharacter('')};
+ const chooseGroup=(id:string)=>navigate(storyDirectoryPath('card','',id),{replace:true,preventScrollReset:true});
+ const chooseCharacter=(id:string)=>navigate(storyDirectoryPath('card',id,group),{replace:true,preventScrollReset:true});
  const editorCatalog=useMemo(()=>data?{build_id:data.provenance.sourceCommit,story_titles:Object.fromEntries(data.stories.map(s=>[s.id,s.originalTitle||s.title])),base_path:resourceCatalogBase(),characters:data.characters.map(c=>({...c,name:c.originalName||c.name,first_name:c.originalName,english_name:c.enName,details:{},portrait:c.image,avatar:c.image,signature:null})),speaker_avatars:data.speakerAvatars||data.characters.map(c=>({id:c.id,name:c.name,aliases:[c.name,c.originalName],avatar:c.image})),categories:[],entry_count:data.stories.length,script_count:data.stories.length,lists:{}}:null,[data]);
  const selectedStory=selected ? data?.stories.find(story=>story.id===selected) : undefined;
- const ready=Boolean(data||error);
+ const ready=Boolean((home?homeData:data)||error);
  return <CatalogContext.Provider value={editorCatalog}><PageTransition pathname={route.pathname} pageKey={`${route.pathname}:${view==='catalog'?category:''}`}>{ready?<><header className={`topbar ${route.pathname==='/message'?'message-topbar':''}`}>
- <div className="header-left"><button ref={menuButton} className="menu-toggle" aria-label={t(menuOpen?'收起剧情分类菜单':'展开剧情分类菜单')} aria-expanded={menuOpen} aria-controls="story-menu" onClick={()=>setMenuOpen(value=>!value)}><span className="menu-bars" aria-hidden="true"><span/><span/><span/></span><span lang="en">{menuOpen?'CLOSE':'MENU'}</span></button><div className="brand-block"><a className="brand" href="/" aria-label={t('IDOLY PRIDE 剧情档案')} onClick={event=>{event.preventDefault();setView('catalog');setMenuOpen(false)}}><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="110" height="14" viewBox="0 0 110 14">
+ <div className="header-left"><button ref={menuButton} className="menu-toggle" aria-label={t(menuOpen?'收起主菜单':'展开主菜单')} aria-expanded={menuOpen} aria-controls="story-menu" onClick={()=>setMenuOpen(value=>!value)}><span className="menu-bars" aria-hidden="true"><span/><span/><span/></span><span lang="en">{menuOpen?'CLOSE':'MENU'}</span></button><div className="brand-block"><PageLink className="brand" to="/" aria-label={t('IDOLY PRIDE 首页')} onClick={()=>setMenuOpen(false)}><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="110" height="14" viewBox="0 0 110 14">
                 <path fillRule="evenodd" fill="currentColor" d="M92.4,0.2h-1.2v2.5h1.2c2.4,0,4.2,1.8,4.2,4.2c0,2.4-1.8,4.3-4.2,4.3h-1.2v2.5h1.2c3.7,0,6.6-3,6.6-6.8C99,3.2,96.1,0.2,92.4,0.2z M23.4,0c-3.8,0-6.8,3.1-6.8,7c0,3.9,3,7,6.8,7s6.8-3.1,6.8-7C30.2,3.1,27.1,0,23.4,0z M23.4,11.5C21,11.5,19,9.5,19,7c0-2.5,1.9-4.5,4.3-4.5c2.4,0,4.3,2,4.3,4.5C27.7,9.5,25.8,11.5,23.4,11.5z M84.9,13.8h2.5V0.2h-2.5V13.8zM0,13.8h2.5V0.2H0V13.8z M102.5,13.8h7.5v-2.5h-7.5V13.8z M102.5,8.3h7.5V5.7h-7.5V8.3z M102.5,0.2v2.5h7.5V0.2H102.5z M81.3,4c0-2.1-1.7-3.8-3.7-3.8h-6.8v2.5h6.8c0.7,0,1.2,0.6,1.2,1.3c0,0.7-0.6,1.3-1.2,1.3H73l5.5,8.5h3l-3.9-5.9C79.7,7.8,81.3,6.1,81.3,4zM64,0.2h-4.7v2.5H64c0.7,0,1.3,0.6,1.3,1.3c0,0.7-0.6,1.3-1.3,1.3h-4.7v8.5h2.5V7.8H64c2.1,0,3.8-1.7,3.8-3.8C67.8,1.9,66.1,0.2,64,0.2z M7.5,0.2H6.3v2.5h1.2c2.4,0,4.2,1.8,4.2,4.2c0,2.4-1.8,4.3-4.2,4.3H6.3v2.5h1.2c3.7,0,6.6-3,6.6-6.8C14.2,3.2,11.3,0.2,7.5,0.2z M70.8,13.8h2.5V7.8h-2.5V13.8z M46.5,5l-3.1-4.8h-3l4.9,7.5v6.1h2.5V7.7l4.9-7.5h-3L46.5,5z M36.1,0.2h-2.5v13.6h7.2v-2.5h-4.7V0.2z"></path>
-              </svg></a><ResourceVersions revision={data?.provenance.revision}/></div></div>
+              </svg></PageLink><ResourceVersions revision={roster?.revision??data?.provenance.revision}/></div></div>
  <nav aria-label={t('主导航')}><button aria-current={view==='catalog'?'page':undefined} className={view==='catalog'?'active':''} onClick={()=>setView('catalog')}><Library size={17}/><span>{t('剧情档案')}</span></button><button aria-current={view==='updates'?'page':undefined} className={view==='updates'?'active':''} onClick={()=>setView('updates')}><History size={17}/><span>{t('文本更新')}</span></button><button aria-current={view==='tasks'?'page':undefined} className={view==='tasks'?'active':''} onClick={()=>setView('tasks')}><Users size={17}/><span>{t('翻译协作')}</span></button></nav><ThemeSwitch compactMobile={route.pathname==='/message'}/></header>
- <aside id="story-menu" className={`story-menu ${menuOpen?'is-open':''}`} aria-label={t('剧情分类菜单')} aria-hidden={!menuOpen}><nav className="story-menu-list" aria-label={t('剧情分类')}>
+ <aside id="story-menu" className={`story-menu ${menuOpen?'is-open':''}`} aria-label={t('主菜单')} aria-hidden={!menuOpen}><nav className="story-menu-list" aria-label={t('网站栏目')}>
+  <button type="button" tabIndex={menuOpen?0:-1} aria-current={home?'true':undefined} onClick={()=>{closeMenu();setView('roster')}}><span lang="en">CHARACTER</span></button>
   <button className="story-menu-parent" tabIndex={menuOpen?0:-1} aria-expanded={storiesMenuOpen} aria-controls="story-menu-categories" onClick={()=>setStoriesMenuOpen(value=>!value)}><span lang="en">STORY</span><ChevronDown size={19} aria-hidden="true"/></button>
-  <div id="story-menu-categories" className="story-menu-children" hidden={!storiesMenuOpen}>{Object.entries(categories).map(([key,label])=><button key={key} tabIndex={menuOpen&&storiesMenuOpen?0:-1} aria-current={category===key&&view==='catalog'?'true':undefined} onClick={()=>chooseCategory(key)}><span>{t(label)}</span><small>{data?(searchIndex.get(key)?.length||0).toLocaleString(locale):'—'}</small></button>)}</div>
+  <div id="story-menu-categories" className="story-menu-children" hidden={!storiesMenuOpen}>{Object.entries(categories).map(([key,label])=><button key={key} tabIndex={menuOpen&&storiesMenuOpen?0:-1} aria-current={category===key&&view==='catalog'?'true':undefined} onClick={()=>chooseCategory(key)}><span>{t(label)}</span><small>{data?(searchIndex.get(key)?.length||0).toLocaleString(locale):roster?.storyCounts?.[key]?.toLocaleString(locale)??'—'}</small></button>)}</div>
   {Object.entries(additionalCategories).map(([key,label])=><button key={key} tabIndex={menuOpen?0:-1} aria-current={category===key&&view==='catalog'&&!selected?'true':undefined} onClick={()=>chooseCategory(key)}><span lang="en">{label}</span></button>)}
  </nav><LanguageSelect open={menuOpen}/></aside>
- <button type="button" className={`menu-backdrop ${menuOpen?'is-open':''}`} aria-label={t('关闭剧情分类菜单')} aria-hidden={!menuOpen} tabIndex={menuOpen?0:-1} onClick={closeMenu}/>
+ <button type="button" className={`menu-backdrop ${menuOpen?'is-open':''}`} aria-label={t('关闭主菜单')} aria-hidden={!menuOpen} tabIndex={menuOpen?0:-1} onClick={closeMenu}/>
 
- <Suspense fallback={<PageLoading/>}>{selected&&data?<main className="editor-shell"><button className="back-link" onClick={()=>setView('catalog')}><ChevronLeft size={16}/><span>{t('剧情档案')}</span></button><h1>{selectedStory?storyDisplayTitle(selectedStory):selected}</h1><p className="story-id">{selected}</p><StoryChapter key={selected} scriptId={selected}/></main>:<main className={`workspace ${view==='catalog'&&category==='message'?'message-page-shell':''}`}><section className="content">
- {(view!=='tasks'||!data||Boolean(error))&&<div className="page-heading"><div><p className="eyebrow">{t(view==='tasks'?'TRANSLATION WORKSPACE':view==='updates'?'TEXT UPDATES':'STORY CONTENTS')}</p><h1>{t(view==='tasks'?'翻译协作':view==='updates'?'文本更新':additionalCategories[category]||'剧情目录')}</h1></div></div>}
- {error?<div role="alert" className="empty">{t(error)}<button onClick={()=>location.reload()}>{t('重试')}</button></div>:!data?<PageLoading/>:view==='tasks'?<WorkbenchPage/>:view==='updates'?<TextUpdates catalog={data} directory={directory} categories={categories}/>:category==='message'?<MessagePage/>:additionalCategories[category]?<div className="empty">{t('内容暂未开放')}</div>:<>
- {category==='card'&&<CharacterFilter data={data} directory={directory} group={group} character={character} onGroupChange={chooseGroup} onCharacterChange={setCharacter} cardFilters={cardFilters} onCardFiltersChange={setCardFilters}/>}
+ <Suspense fallback={<PageLoading/>}>{selected&&data?<main className="editor-shell"><button className="back-link" onClick={()=>setView('catalog')}><ChevronLeft size={16}/><span>{t('剧情档案')}</span></button><h1>{selectedStory?storyDisplayTitle(selectedStory):selected}</h1><p className="story-id">{selected}</p><StoryChapter key={selected} scriptId={selected}/></main>:<main className={`workspace ${home?'roster-shell':view==='catalog'&&category==='message'?'message-page-shell':''}`}><section className="content">
+ {!home&&(view!=='tasks'||!data||Boolean(error))&&<div className="page-heading"><div><p className="eyebrow">{t(view==='tasks'?'TRANSLATION WORKSPACE':view==='updates'?'TEXT UPDATES':'STORY CONTENTS')}</p><h1>{t(view==='tasks'?'翻译协作':view==='updates'?'文本更新':additionalCategories[category]||'剧情目录')}</h1></div></div>}
+ {error?<div role="alert" className="empty">{t(error)}<button onClick={()=>location.reload()}>{t('重试')}</button></div>:home&&homeData?<CharacterRoster catalog={homeData} directory={directory} menuOpen={menuOpen}/>:!data?<PageLoading/>:view==='tasks'?<WorkbenchPage/>:view==='updates'?<TextUpdates catalog={data} directory={directory} categories={categories}/>:category==='message'?<MessagePage/>:additionalCategories[category]?<div className="empty">{t('内容暂未开放')}</div>:<>
+ {category==='card'&&<CharacterFilter data={data} directory={directory} group={group} character={character} onGroupChange={chooseGroup} onCharacterChange={chooseCharacter} cardFilters={cardFilters} onCardFiltersChange={setCardFilters}/>}
  <div className="filterbar"><label className="search"><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('搜索剧情标题、章节或文件名')} aria-label={t('搜索剧情')}/>{query&&<button onClick={()=>setQuery('')} aria-label={t('清空搜索')}><X size={16}/></button>}</label><div className="filter-options"><button type="button" className="filter-cycle" aria-label={t('翻译状态：{status}',{status:t(statusOptions[statusIndex][1])})} title={t('点击切换为{nextOption}',{nextOption:t(statusOptions[(statusIndex+1)%statusOptions.length][1])})} onClick={()=>setStatus(statusOptions[(statusIndex+1)%statusOptions.length][0])}><SlidersHorizontal size={16}/><span>{t(statusOptions[statusIndex][1])}</span></button>{['card','event'].includes(category)&&<button type="button" className="filter-cycle" aria-label={t('排序：{order}',{order:t(sortOptions[sortIndex][1])})} title={t('点击切换为{nextOption}',{nextOption:t(sortOptions[(sortIndex+1)%3][1])})} onClick={()=>setSortOrder(sortOptions[(sortIndex+1)%3][0])}><ArrowDownUp size={16}/><span>{t(sortOptions[sortIndex][1])}</span></button>}</div></div>
- <div className="list-heading"><h3>{character?data.characters.find(c=>c.id===character)?.originalName||data.characters.find(c=>c.id===character)?.name:t(categories[category])} <small>{category==='card'?t('{count} 张卡牌',{count:filteredCardCount}):t('{count} 篇',{count:filtered.length})}</small></h3></div>{directory?<StoryDirectory data={data} directory={directory} filtered={filtered} category={category} openStory={open} owner={character} sortOrder={sortOrder} searchKey={query.trim()}/>:<PageLoading/>}</>}
- <footer><span>{t('非官方剧情索引 · 游戏素材')} <a href="https://idolypride.jp/" target="_blank" rel="noreferrer"><strong>© 2019 Project IDOLY PRIDE</strong></a></span><SiteInfo/></footer></section></main>}</Suspense></>:<PageLoading/>}</PageTransition>{data&&<Suspense fallback={null}><MusicPlayer/></Suspense>}</CatalogContext.Provider>;
+ <div className="list-heading"><h3>{owner?owner.originalName||owner.name:t(categories[category])} <small>{category==='card'?t('{count} 张卡牌',{count:filteredCardCount}):t('{count} 篇',{count:filtered.length})}</small></h3></div>{directory?<StoryDirectory data={data} directory={directory} filtered={filtered} category={category} openStory={open} owner={character} sortOrder={sortOrder} searchKey={query.trim()}/>:<PageLoading/>}</>}
+ <footer><span>{t('非官方剧情索引 · 游戏素材')} <a href="https://idolypride.jp/" target="_blank" rel="noreferrer"><strong>© 2019 Project IDOLY PRIDE</strong></a></span><SiteInfo/></footer></section></main>}</Suspense></>:<PageLoading/>}</PageTransition>{(roster||data)&&<Suspense fallback={null}><MusicPlayer/></Suspense>}</CatalogContext.Provider>;
 }

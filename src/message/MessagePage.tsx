@@ -3,6 +3,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import { ArrowLeft, Check, ChevronRight, Download, FileDown, MessageCircle, MessagesSquare, Phone, Search, Upload, Users } from 'lucide-react';
 import { CatalogContext } from '../shared/catalog';
 import { resourceJson } from '../shared/resource-snapshot';
+import PageLoading from '../motion/PageLoading';
 import type { MessageCatalog, MessageContact, MessagePhone, MessageThread, MessageThreadSummary } from './types';
 import { downloadMessageFile, emptyMessageDraft, exportMessageTranslations, messageDraftKey, parseMessageDraft, type MessageDraft, type MessageTranslation } from './drafts';
 import GamePreview, { MessageAvatar } from './GamePreview';
@@ -189,7 +190,7 @@ export default function MessagePage() {
     } catch (cause) { if (!controller.signal.aborted) setLoadError(cause instanceof Error ? cause.message : '无法读取消息'); }
     finally { if (!controller.signal.aborted) setLoading(false); }
   }
-  if (!catalog) return <div className="message-bootstrap">{error ? <><p>{t('消息资料暂时无法读取：{error}', { error: feedback(error) })}</p><button onClick={() => setRetry(value => value + 1)}>{t('重试')}</button></> : <><MessagesSquare size={36} /><span>{t('正在读取消息索引…')}</span></>}</div>;
+  if (!catalog) return error ? <div className="message-bootstrap" role="alert"><p>{t('消息资料暂时无法读取：{error}', { error: feedback(error) })}</p><button onClick={() => setRetry(value => value + 1)}>{t('重试')}</button></div> : <PageLoading/>;
   return <div ref={workspace} className="message-workspace" data-panel={panel}>
     <nav className="message-mobile-navigation" aria-label={t('Message 界面')}><button aria-current={panel === 'contacts' ? 'page' : undefined} onClick={() => switchPanel('contacts')}><Users size={17} />{t('联系人')}</button><button aria-current={panel === 'preview' ? 'page' : undefined} onClick={() => switchPanel('preview')}><MessagesSquare size={17} />{t('消息')}</button><button aria-current={panel === 'editor' ? 'page' : undefined} onClick={() => switchPanel('editor')}><FileDown size={17} />{t('编辑')}</button></nav>
     <aside className="message-contacts-panel" aria-label={t('联系人与过去的交流')}>

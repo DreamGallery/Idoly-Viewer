@@ -2,6 +2,26 @@
 PHONE_BACKGROUND_SUFFIX = '__phone_rgba_v1'
 
 
+def roster_image_name(bank):
+    """Identify roster variants independently of the original texture cache."""
+    if bank.startswith('img_group_kv_'):
+        return bank + '__native'
+    if bank.startswith('img_group_name_'):
+        return bank + '__trim'
+    return bank
+
+
+def trim_wordmark(image):
+    # The original compressed textures have near-invisible alpha noise at their edges.
+    alpha = image.convert('RGBA').getchannel('A')
+    bounds = alpha.point(lambda value: 255 if value >= 8 else 0).getbbox()
+    if not bounds:
+        return image
+    left, top, right, bottom = bounds
+    return image.crop((max(0, left - 1), max(0, top - 1),
+                       min(image.width, right + 1), min(image.height, bottom + 1)))
+
+
 def pack_phone_background(picture):
     """Preserve hidden RGB through browser image decoding using two opaque halves."""
     from PIL import Image

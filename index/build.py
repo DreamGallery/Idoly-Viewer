@@ -14,6 +14,7 @@ import re
 import sys
 
 from .card_traits import card_traits
+from .character_roster import character_roster, original_idol_catalog, roster_artwork
 from .exclusions import confirmed_exclusions
 from .text_updates import build_updates
 from .index_visibility import is_indexed_story
@@ -48,6 +49,19 @@ def birthday_photos(photos, assets):
                 and photo.get('focusCharacterId') and asset in assets and assets[asset].get('state') != 4):
             result[photo['focusCharacterId']] = photo
     return result
+
+
+def story_part_cover(part, group_covers):
+    if part['type'] != 2:
+        return 'img_story_parttop_' + part['assetId']
+    # StoryPart has no group foreign key. Its episode assets carry CharacterGroup.assetId.
+    codes = {match[1] for chapter in part['chapters'] for episode in chapter['episodes']
+             if (match := re.fullmatch(r'group_([^_]+)_.+', episode['assetId']))}
+    if len(codes) == 1:
+        cover = group_covers.get(codes.pop())
+        if cover:
+            return cover
+    return 'img_story_partthumb_' + part['assetId']
 
 
 def card_cover_reference(group, story_media):
@@ -162,13 +176,18 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
     assets = {x['name']: x for x in octo['assetBundleList']}
     resources = {x['name']:x for x in octo['resourceList']}
     used_videos = {}
-    tables = {n: load(master/(n+'.json')) for n in ['Story', 'StoryPart', 'EventStory', 'ExtraStory', 'LoveStoryEpisode', 'Card', 'CardEvolution', 'Character', 'Skill', 'PhotoAllInOne']}
+    tables = {n: load(master/(n+'.json')) for n in ['Story', 'StoryPart', 'EventStory', 'ExtraStory', 'LoveStoryEpisode', 'Card', 'CardEvolution', 'Character', 'CharacterGroup', 'Skill', 'PhotoAllInOne']}
     evolving_cards = {row['cardId'] for row in tables['CardEvolution']}
     translated_names = {}
     for table in ('StoryPart', 'EventStory', 'ExtraStory', 'Card'):
         path = translations/'master/zh-Hans'/(table+'.json')
         translated_names[table] = load(path) if path.exists() else {}
     categories = {'main':'主线剧情', 'group':'组合剧情', 'bond':'羁绊剧情', 'card':'卡牌剧情', 'event':'活动剧情', 'hbd':'生日剧情'}
+    roster_catalog = original_idol_catalog(catalog, tables['CharacterGroup'])
+    roster_groups, signatures, roster_images = roster_artwork(roster_catalog, tables['CharacterGroup'], assets,
+                                                             load(ROOT/'deploy/docker/image-assets.json'))
+    group_covers = {bank.removeprefix('img_group_kv_'): name for name, bank in roster_images.items()
+                    if bank.startswith('img_group_kv_')}
     nodes = {}
     def node(key, label, parent=None, image=None, translated=None):
         if key not in nodes:
@@ -177,7 +196,7 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
                 nodes[key]['translatedLabel'] = translated
             if parent:
                 nodes[parent]['children'].append(key)
-        if image and image in assets and not nodes[key]['images']:
+        if image and (image in assets or image in roster_images) and not nodes[key]['images']:
             nodes[key]['images'] = [image_info(image, label)]
         return key
     def master_node(table, row, parent, cover, field='name'):
@@ -189,7 +208,7 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
     save(output/'catalog.json', catalog)
     def image_info(asset, label):
         used_images.add(asset)
-        ratio = 16/9 if asset.startswith(('img_card_full_', 'img_photo_full_phot-birthday-')) else 4/3 if asset.startswith('img_story_parttop_') else 1 if asset.startswith('img_story_partthumb_') else 3 if asset.startswith(('img_story_event_banner_', 'img_banner_l_')) else None
+        ratio = 16/9 if asset.startswith(('img_card_full_', 'img_photo_full_phot-birthday-')) else 4/3 if asset.startswith('img_story_parttop_') else 1 if asset.startswith(('img_story_partthumb_', 'img_group_kv_', 'img_chr_thumb_dress_')) else 3 if asset.startswith(('img_story_event_banner_', 'img_banner_l_')) else None
         return {'asset':asset, 'url':'/api/media/image/'+asset+'.webp', 'label':label, 'aspect_ratio':ratio}
     for key, label in categories.items():
         cover={'main':'img_story_top_main','group':'img_story_top_group','bond':'img_story_top_ex','card':'img_story_top_card','event':'img_story_top_sp','hbd':'img_story_parttop_birthday-01'}[key]
@@ -213,9 +232,7 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
     parts = sorted(tables['StoryPart'], key=lambda p: (0 if 'original' in p['id'] else 1, p.get('order',0), p['id']))
     for part in parts:
         category = 'group' if part['type'] == 2 else 'main'
-        # Main story entry cards use full parttop art; partthumb belongs to the photo picker.
-        cover_prefix = 'img_story_parttop_' if category == 'main' else 'img_story_partthumb_'
-        key = master_node('StoryPart', part, category, cover_prefix+part['assetId'])
+        key = master_node('StoryPart', part, category, story_part_cover(part, group_covers))
         for chapter in part['chapters']:
             ck = node(key+':'+str(chapter['chapter'])+':'+str(chapter.get('route',0)), '第 '+str(chapter['chapter'])+' 章 · '+chapter['name'], key)
             for episode in chapter['episodes']:
@@ -384,6 +401,10 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
                     n['images']=story_media[sid]['images'][:1];break
         return n['count']>0
     for key in categories:prune(key)
+    for key in nodes['bond']['children']:
+        asset = 'img_chr_thumb_dress_' + key.removeprefix('bond:')
+        if asset in assets and assets[asset].get('state') != 4:
+            nodes[key]['communicationCover'] = image_info(asset, nodes[key]['label'])
     # Keep player birthdays before all yearly idol birthday chapters.
     for key in nodes['hbd']['children']:
         nodes[key]['children'].sort(key=lambda child: ':userhbd:' not in child)
@@ -397,12 +418,16 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
     provenance={'masterTables':{n:hashlib.sha256((master/(n+'.json')).read_bytes()).hexdigest() for n in tables},'catalogSha256':hashlib.sha256((output/'catalog.json').read_bytes()).hexdigest(),'manifestSha256':hashlib.sha256((toolkit/'cache/OctoManifest.json').read_bytes()).hexdigest()}
     save(output/'directory.json',{'provenance':provenance,'roots':list(categories),'nodes':active,'stories':story_media,'stats':dict(counts),'revision':octo['revision']})
     save(output/'updates.json',build_updates(source,catalog,active,story_media,history_cache))
-    selected=used_images|set(voice_plan.values())
+    used_images.update(roster_images)
+    image_sources = {name: bank for name, bank in roster_images.items() if name != bank}
+    selected={image_sources.get(name, name) for name in used_images}|set(voice_plan.values())
     selected_assets={k:assets[k] for k in sorted(selected)}
     selected_assets.update({k:resources[k] for k in used_videos.values()})
-    save(output/'media-plan.json',{'revision':octo['revision'],'urlFormat':octo['urlFormat'],'assets':selected_assets,'images':sorted(used_images),'voices':voice_plan,'videos':used_videos})
+    save(output/'media-plan.json',{'revision':octo['revision'],'urlFormat':octo['urlFormat'],'assets':selected_assets,'images':sorted(used_images),'imageSources':image_sources,'voices':voice_plan,'videos':used_videos})
     from .message_index import write_message_snapshot
-    write_message_snapshot(master, translations, output, octo, voice_extension=voice_extension)
+    speakers = write_message_snapshot(master, translations, output, octo, voice_extension=voice_extension)[0]['speakers']
+    save(output/'roster.json', character_roster(roster_catalog, tables['Character'], portraits,
+                                               speakers, story_media, octo['revision'], roster_groups, signatures))
     save(report,{'stories':len(catalog['stories']),'groups':len(active),'images':len(used_images),'voiceAssets':len(voice_plan),'videoAssets':len(used_videos),'stats':dict(counts)})
     print(json.dumps({'stories':len(catalog['stories']),'groups':len(active),'images':len(used_images),**counts}))
 

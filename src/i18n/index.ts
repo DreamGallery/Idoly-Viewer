@@ -4,11 +4,12 @@ import core from './core';
 import errors from './errors';
 import media from './media';
 import story from './story';
+import roster from './roster';
 import workbench from './workbench';
 import { localeNames, type Locale, type Messages } from './types';
 
 export { localeNames, type Locale };
-const texts: Messages = { ...media, ...workbench, ...story, ...errors, ...core };
+const texts: Messages = { ...roster, ...media, ...workbench, ...story, ...errors, ...core };
 const columns = { ja: 0, 'zh-TW': 1, en: 2, ko: 3 } as const;
 const storageKey = 'idoly.ui.language';
 const engine = createInstance();
@@ -51,7 +52,7 @@ function syncDocument() {
   if (typeof document === 'undefined') return;
   document.documentElement.lang = engine.language;
   document.title = t('星见事务所');
-  document.querySelector('meta[name="description"]')?.setAttribute('content', t('偶像荣耀剧情目录、双语校对与翻译协作'));
+  document.querySelector('meta[name="description"]')?.setAttribute('content', t('偶像荣耀角色名簿、剧情目录与翻译协作'));
   document.querySelector('#root > .page-curtain .loading-indicator')?.setAttribute('aria-label', t('正在加载星见事务所'));
 }
 engine.on('languageChanged', syncDocument);

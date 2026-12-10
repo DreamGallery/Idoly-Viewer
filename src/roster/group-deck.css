@@ -1,0 +1,57 @@
+.roster-group-deck {
+  --deck-guard: calc(var(--step) * .25);
+  width: min(100%, calc(var(--deck-capacity) * var(--step) - 2 * var(--deck-guard) - 1px));
+  min-width: 0;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent);
+}
+.roster-group-deck[data-compact] {
+  --step: var(--card-size);
+  --deck-guard: 0px;
+  mask-image: none;
+}
+.roster-group-track {
+  display: flex;
+  width: calc(100% + 2 * var(--deck-guard));
+  margin-inline: calc(-1 * var(--deck-guard));
+  padding-block: 14px 18px;
+}
+.roster-group-slot {
+  position: relative;
+  flex: 0 0 var(--step);
+  min-width: 0;
+  height: var(--card-size);
+}
+.roster-group-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* Embla applies each drag frame directly. A second transform transition trails the pointer. */
+  transition: none;
+  transform: translate(calc(-50% + var(--deck-spread, 0%)), -50%) perspective(880px) rotateY(var(--deck-turn, 0deg)) scale(calc(1 - .19 * var(--deck-depth, 0)));
+  filter: saturate(calc(1 - .18 * var(--deck-depth, 0))) brightness(calc(1 - .11 * var(--deck-depth, 0)));
+  --focus-strength: max(0, calc(1 - 2.8 * var(--deck-depth, 0)));
+}
+.roster-group-deck[data-compact] .roster-group-card {--deck-spread: 0%}
+.roster-group-deck:focus-visible .roster-group-slot .roster-group-card {
+  outline: 3px solid color-mix(in srgb, var(--roster-accent) calc(100% * var(--focus-strength)), transparent);
+  outline-offset: 3px;
+}
+.roster-group-key {
+  opacity: var(--focus-strength);
+  display: none;
+  position: absolute;
+  inset: auto 8px 8px auto;
+  padding: 1px 5px 2px;
+  border: 1px solid #fff8;
+  border-radius: 4px;
+  color: white;
+  background: #212336db;
+  font: 600 14px/1 system-ui, sans-serif;
+}
+@media (hover: hover) {
+  .roster-group-deck:focus-visible .roster-group-key {display: block}
+}

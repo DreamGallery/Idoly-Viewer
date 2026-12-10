@@ -1,6 +1,5 @@
 /* Allocate one visible viewport; only the panel contents scroll. */
 html:has(.message-page-shell){overflow:hidden;overscroll-behavior:none;scrollbar-gutter:auto}
-body:has(.message-page-shell){padding-bottom:0}
 .page-transition:has(.message-page-shell){height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 .message-topbar{flex:none;position:relative}
 .workspace.message-page-shell{width:100%;max-width:1600px;min-height:0;flex:1;overflow:hidden}
@@ -11,7 +10,7 @@ body:has(.message-page-shell){padding-bottom:0}
 .message-preview-slot{min-width:0;min-height:0;container-type:size;display:grid;place-items:center}
 .message-preview-column{width:min(100cqw,200cqh);height:min(100cqh,200cqw)}
 .message-editor-panel{overflow:clip}
-.message-page-shell .content>footer{flex:none;margin-top:16px;padding:8px 0 calc(32px + env(safe-area-inset-bottom));gap:2px;font-size:10px;line-height:1.6}
+.message-page-shell .content>footer{flex:none;margin-top:16px;padding:8px 0 max(8px,env(safe-area-inset-bottom),var(--music-dock-clearance,0px));gap:2px;font-size:10px;line-height:1.6}
 .message-workspace :is(.message-contact-list,.message-history-list,.message-editor-scroll,.message-game-body){overscroll-behavior:contain}
 
 @media(max-width:1200px) and (min-width:961px){
@@ -36,7 +35,7 @@ body:has(.message-page-shell){padding-bottom:0}
  .message-topbar nav{display:none}
  .message-topbar~.story-menu{top:calc(48px + env(safe-area-inset-top))}
  .message-topbar~.menu-backdrop{top:calc(48px + env(safe-area-inset-top))}
- .message-page-shell>.content{padding:0 max(8px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+ .message-page-shell>.content{padding:0 max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom),var(--music-dock-clearance,0px)) max(8px,env(safe-area-inset-left))}
  .message-page-shell .content>footer{display:none}
  .message-workspace{display:flex;flex-direction:column;gap:8px;max-width:680px;max-height:none;margin:0 auto}
  .message-mobile-navigation{position:sticky;top:var(--message-top-gap);z-index:10;min-height:44px}

@@ -5,12 +5,13 @@ import core from './core';
 import errors from './errors';
 import media from './media';
 import story from './story';
+import roster from './roster';
 import workbench from './workbench';
 
 test('each UI term has one owner and the same interpolation fields in every language', () => {
   const keys = new Set<string>();
   const fields = (value: string) => [...new Set(value.match(/\{\w+\}/g))].sort();
-  for (const terms of [core, errors, media, story, workbench]) {
+  for (const terms of [core, errors, media, roster, story, workbench]) {
     for (const [key, translations] of Object.entries(terms)) {
       assert.ok(!keys.has(key), key);
       keys.add(key);

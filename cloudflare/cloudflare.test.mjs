@@ -190,7 +190,7 @@ test('Idoly snapshot routes preserve MIME, ranges, HEAD, pointer switches and mi
   const req=(path,opts)=>new Request('https://site.test'+path,opts);
   const media='media/'+'d'.repeat(64)+'/voice.wav';
   const files={};
-  for(const path of ['web/data/catalog.json','web/data/directory.json','web/data/updates.json','web/data/media/400001.json','web/data/messages.json','web/data/messages/message-card-ai-05-idol-00.json','web/catalog/manifest.json']){
+  for(const path of ['web/data/roster.json','web/data/catalog.json','web/data/directory.json','web/data/updates.json','web/data/media/400001.json','web/data/messages.json','web/data/messages/message-card-ai-05-idol-00.json','web/catalog/manifest.json']){
     files[path]='releases/first/'+path;await bucket.put('idoly/'+files[path],'{"ok":true}');
   }
   files['media/voice/voice.wav']=media;files['media/video/card.mp4']='media/'+'e'.repeat(64)+'/card.mp4';
@@ -198,7 +198,7 @@ test('Idoly snapshot routes preserve MIME, ranges, HEAD, pointer switches and mi
   for(const target of [media,files['media/video/card.mp4'],files['media/image/card.webp'],files['web/images/characters/test.png']])await bucket.put('idoly/'+target,'0123456789');
   await bucket.put('idoly/releases/first/file-map.json',JSON.stringify({schema_version:1,files}));
   await bucket.put('idoly/current.json',JSON.stringify({schema_version:1,release:'first'}));
-  for(const path of ['/data/catalog.json','/data/directory.json','/data/updates.json','/data/media/400001.json','/data/messages.json','/data/messages/message-card-ai-05-idol-00.json','/catalog/releases/first/manifest.json'])assert.equal((await data.route(req(path))).status,200);
+  for(const path of ['/data/roster.json','/data/catalog.json','/data/directory.json','/data/updates.json','/data/media/400001.json','/data/messages.json','/data/messages/message-card-ai-05-idol-00.json','/catalog/releases/first/manifest.json'])assert.equal((await data.route(req(path))).status,200);
   for(const [path,type] of [['/api/media/voice/voice.wav','audio/wav'],['/api/media/video/card.mp4','video/mp4'],['/api/media/image/card.webp','image/webp'],['/images/characters/test.png','image/png']]){
     const full=await data.route(req(path));assert.equal(full.headers.get('Content-Type'),type);assert.equal(full.headers.get('Cache-Control'),'no-store');
     const etag=full.headers.get('ETag');assert.equal(await full.text(),'0123456789');
