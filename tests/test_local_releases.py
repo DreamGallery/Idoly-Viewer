@@ -113,6 +113,7 @@ class RuntimeCleanupTests(unittest.TestCase):
                 'fetch_master':{'return_value':(root/'master',{})},
                 'update_manifest':{'return_value':{'revision':4}},
                 'digest':{'return_value':'manifest'},
+                'replay_kit.verify':{'return_value':'kit'},
                 'fingerprint':{'return_value':identity},
                 'build_snapshot':{},
                 'prepare_archives':{'side_effect':archives},
@@ -147,6 +148,40 @@ class RuntimeCleanupTests(unittest.TestCase):
                 run_once(root,env={})
                 mocks['build_snapshot'].assert_not_called();mocks['publish'].assert_not_called()
             self.assertEqual({p.name for p in (root/'releases').iterdir()},{PREVIOUS,CURRENT})
+
+    def test_offline_preparation_checks_public_files_and_defers_the_remote_delta(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.fixture(root)
+            stage = root / 'releases' / NEXT
+            with self.dependencies(root) as mocks:
+                run_once(root, env={}, prepare_only=True)
+                self.assertTrue((stage / 'file-map.json').is_file())
+                self.assertTrue(json.loads((stage / 'complete.json').read_text())['offline'])
+                mocks['connect'].assert_not_called()
+                mocks['prepare_archives'].assert_not_called()
+                mocks['publish'].assert_not_called()
+                run_once(root, env={})
+                self.assertEqual(mocks['build_snapshot'].call_count, 1)
+                self.assertEqual(mocks['prepare_archives'].call_args.args[3], root / 'releases' / CURRENT)
+                mocks['publish'].assert_called_once()
+                metadata = json.loads((stage / 'complete.json').read_text())
+                self.assertEqual(metadata['base_release'], CURRENT)
+                self.assertNotIn('offline', metadata)
+
+    def test_upload_retry_never_rebinds_a_published_baseline(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.fixture(root)
+            with self.dependencies(root) as mocks:
+                mocks['publish'].side_effect = RuntimeError('upload failed')
+                with self.assertRaisesRegex(RuntimeError, 'upload failed'):
+                    run_once(root, env={})
+                mocks['read_current'].return_value = ({'release': PREVIOUS}, 'changed')
+                with self.assertRaisesRegex(ValueError, 'baseline'):
+                    run_once(root, env={})
+                self.assertEqual(mocks['publish'].call_count, 1)
+                self.assertEqual(mocks['prepare_archives'].call_count, 1)
 
     def test_preparation_and_failed_build_do_not_clean(self):
         for prepare_only in (True,False):

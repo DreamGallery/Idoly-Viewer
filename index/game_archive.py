@@ -30,7 +30,7 @@ def snapshot(manifest):
             for kind in ('assetBundleList','resourceList') for row in manifest[kind] if row.get('state')!=4}
 
 
-def download_raw(manifest,kind,item,cache,on_download=None):
+def download_raw(manifest,kind,item,cache,on_download=None,*,session=None):
     name=safe_name(item['name']); md5=item['md5']
     if not re.fullmatch('[a-f0-9]{32}',md5): raise ValueError('Invalid game checksum')
     path=cache/md5/'source.bundle';path.parent.mkdir(parents=True,exist_ok=True)
@@ -41,7 +41,8 @@ def download_raw(manifest,kind,item,cache,on_download=None):
     for key,value in {'v':item['uploadVersionId'],'type':'assetbundle' if kind=='assetBundleList' else 'resources','o':item['objectName'],'g':item['generation']}.items():
         url=url.replace('{'+key+'}',str(value))
     if not url.startswith('https://') or '{' in url: raise ValueError('Invalid game resource URL')
-    return download_file(url,path,name,size=item['size'],md5=md5,on_download=on_download)
+    options = {'session': session} if session is not None else {}
+    return download_file(url,path,name,size=item['size'],md5=md5,on_download=on_download,**options)
 
 
 def stretch_size(name):

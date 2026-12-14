@@ -1,4 +1,7 @@
 import { t, feedback } from '../i18n';
+import { useVoiceClip } from '../replay/useVoiceClip';
+import { attachVoice, bankVoice } from '../replay/voice-source';
+import { messageText } from './data';
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { AlertCircle, Download, Pause, Play, Plus, Repeat2, Scissors, SkipBack, Trash2 } from 'lucide-react';
 import { cueIssues, exportPhoneJson, exportPhoneSrt, phoneTime, splitPhoneCue, type PhoneEditorCue } from './phone-editor';
@@ -16,6 +19,7 @@ export interface PhoneEditorProps {
 
 export default function PhoneEditor({ phoneId, assetId, active = true, audioUrl, cues, onChange, onPreview }: PhoneEditorProps) {
   const audio = useRef<HTMLAudioElement>(null);
+  const playable = useVoiceClip(audio, audioUrl, true);
   const timeline = useRef<HTMLDivElement>(null);
   const timelineScroll = useRef<HTMLDivElement>(null);
   const cueList = useRef<HTMLDivElement>(null);
@@ -113,7 +117,10 @@ export default function PhoneEditor({ phoneId, assetId, active = true, audioUrl,
     rangeStart.current = from ?? 0;
     rangeEnd.current = to ?? null;
     try {
+      if (bankVoice(audioUrl)) await attachVoice(player, audioUrl);
+      if (generation !== loadGeneration.current || player !== audio.current) return;
       if (player.error) player.load();
+      player.playbackRate = speed;
       if (from !== undefined) player.currentTime = from / 1000;
       await player.play();
     } catch (error) {
@@ -218,7 +225,7 @@ export default function PhoneEditor({ phoneId, assetId, active = true, audioUrl,
   }
 
   return <div className="phone-editor">
-    <audio ref={audio} key={audioUrl} src={audioUrl || undefined} preload="metadata"
+    <audio ref={audio} key={audioUrl} src={playable} preload="metadata"
       onLoadedMetadata={event => { const value = event.currentTarget.duration; if (Number.isFinite(value)) setDuration(Math.round(value * 1000)); }}
       onTimeUpdate={event => setTime(event.currentTarget.currentTime * 1000)}
       onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
@@ -257,7 +264,7 @@ export default function PhoneEditor({ phoneId, assetId, active = true, audioUrl,
         </div>
       </div>
       <div className="phone-timeline-tools"><span>{t('{count} 句', { count: cues.length })}</span><label>{t('缩放')}<input aria-label={t('字幕时间轴缩放')} type="range" min={1} max={4} step={0.5} value={zoom} onChange={event => setZoom(Number(event.target.value))}/></label></div>
-      {audioError ? <p className="phone-error" role="status">{feedback(audioError)}<button type="button" onClick={() => void play()}>{t('重试')}</button></p> : !audioUrl ? <p className="phone-audio-state">{t('音频暂未收录')}</p> : loading ? <p className="phone-audio-state" role="status">{t('正在读取音频…')}</p> : null}
+      {audioError ? <p className="phone-error" role="status">{feedback(audioError)}<button type="button" onClick={() => void play()}>{t('重试')}</button></p> : !audioUrl ? <p className="phone-audio-state">{t('音频暂未收录')}</p> : loading ? <span className="phone-sr-only" role="status">{t('正在读取音频…')}</span> : null}
     </section>
     <div className="phone-edit-tools">
       <button type="button" aria-label={t('添加字幕')} onClick={addCue}><Plus size={14}/>{t('添加')}</button>
@@ -274,7 +281,7 @@ export default function PhoneEditor({ phoneId, assetId, active = true, audioUrl,
           <label><span className="phone-sr-only">{t('第 {index} 句结束时间（秒）', { index: index + 1 })}</span><input type="number" min={0} step={0.01} value={Number((cue.endMs / 1000).toFixed(3))} onChange={event => { if (event.target.value !== '') updateCue(index, { endMs: Math.round(Number(event.target.value) * 1000) }); }}/></label><span className="phone-unit">s</span>
           <button type="button" className="phone-icon-button" aria-label={t('试听第 {index} 句', { index: index + 1 })} disabled={!audioUrl || issues.has(index)} onClick={() => { setSelected(index); void play(cue.startMs, cue.endMs); }}><Play size={14}/></button>
         </div>
-        {cue.text && <p className="phone-source" lang="ja">{cue.text}</p>}
+        {cue.text && <p className="phone-source" lang="ja">{messageText(cue.text)}</p>}
         <textarea ref={element => { if (element) rows.current.set(index, element); else rows.current.delete(index); }} aria-label={t('第 {index} 句电话译文', { index: index + 1 })} rows={2} value={cue.translation || ''} placeholder={t('填写电话译文')} onChange={event => updateCue(index, { translation: event.target.value })}/>
         <div className="phone-cue-actions"><button type="button" onClick={() => split(index)}><Scissors size={13}/>{t('在播放位置分句')}</button><button type="button" className="phone-delete" aria-label={t('删除第 {index} 句字幕', { index: index + 1 })} onClick={() => remove(index)}><Trash2 size={13}/></button></div>
         {issues.has(index) && <p className="phone-error" role="status">{feedback(issues.get(index) || '')}</p>}

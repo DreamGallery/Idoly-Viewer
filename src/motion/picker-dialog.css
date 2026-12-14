@@ -1,0 +1,42 @@
+html:has(dialog[data-picker-dialog][open]) {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[data-picker-dialog][open],
+  dialog[data-picker-dialog][open]::backdrop,
+  .roster-group-dialog[open] .roster-group-browser {
+    transition: opacity 240ms ease-out, transform 280ms cubic-bezier(.2, .8, .2, 1);
+  }
+
+  @starting-style {
+    dialog[data-picker-dialog][open],
+    dialog[data-picker-dialog][open]::backdrop {
+      opacity: 0;
+    }
+
+    /* Fitting menus are positioned against the viewport. Transforming their
+       dialog would move the origin twice until its transition ends. */
+    dialog[data-picker-dialog][open]:not(.roster-group-dialog, :has(.fitting-field)),
+    .roster-group-dialog[open] .roster-group-browser {
+      transform: translateY(10px) scale(.98);
+    }
+  }
+
+  dialog[data-picker-dialog][inert],
+  dialog[data-picker-dialog][inert]::backdrop,
+  .roster-group-dialog[inert] .roster-group-browser {
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(.4, 0, .6, 1);
+  }
+
+  dialog[data-picker-dialog][inert],
+  dialog[data-picker-dialog][inert]::backdrop {
+    opacity: 0;
+  }
+
+  dialog[data-picker-dialog][inert]:not(.roster-group-dialog, :has(.fitting-field)),
+  .roster-group-dialog[inert] .roster-group-browser {
+    transform: translateY(6px) scale(.985);
+  }
+}

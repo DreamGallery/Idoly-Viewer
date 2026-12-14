@@ -1,0 +1,349 @@
+.model-preview {
+  --model-width: clamp(326px, calc((100dvh - 190px) * 0.5625), 440px);
+  --model-gap: clamp(14px, 2vh, 24px);
+  --model-backdrop: #e6ebf2;
+  max-width: calc(var(--model-width) + 450px);
+  margin: auto;
+}
+.model-bar,
+.model-bar a,
+.model-panel button,
+.model-camera-title,
+.model-idol,
+.model-empty {
+  display: flex;
+  align-items: center;
+}
+.model-bar {
+  margin: 0 0 16px;
+  gap: 16px;
+}
+.model-bar h1 {
+  margin: 0;
+  border-inline-start: 1px solid var(--roster-rule);
+  padding-inline-start: 16px;
+  font-size: clamp(20px, 2vw, 25px);
+  line-height: 1.25;
+  font-weight: 700;
+}
+.model-bar a,
+.model-camera-title button {
+  gap: 6px;
+  color: var(--roster-accent);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 36px;
+}
+.model-bar a:hover,
+.model-camera-title button:hover {
+  text-decoration: underline;
+}
+.model-studio {
+  display: grid;
+  grid-template-columns: var(--model-width) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--roster-rule);
+  border-radius: 19px;
+  background: var(--roster-surface);
+}
+.model-stage {
+  position: relative;
+  align-self: center;
+  width: 100%;
+  background: var(--model-backdrop);
+}
+.model-stage .replay-stage.home {
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--model-backdrop);
+}
+.model-stage .replay-scene::after {
+  display: none;
+}
+.model-gesture {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.model-gesture:active {
+  cursor: grabbing;
+}
+.model-gesture:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: -4px;
+}
+.model-panel {
+  align-self: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--model-gap);
+  padding: 18px clamp(18px, 3vw, 36px);
+  font-size: 14px;
+  min-width: 0;
+}
+.model-panel button,
+.model-empty button {
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  background: var(--roster-surface);
+  border: 1px solid var(--roster-rule);
+  border-radius: 9px;
+  cursor: pointer;
+}
+.model-panel button {
+  flex: none;
+  justify-content: center;
+  padding: 0;
+}
+.model-panel button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.model-panel button:not(:disabled):hover {
+  border-color: var(--roster-accent);
+}
+.model-idol {
+  gap: 8px;
+}
+.model-idol button:not(.model-picker-trigger) {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.model-idol .model-picker-trigger {
+  border: 0;
+  min-height: 52px;
+  min-width: 0;
+  gap: 10px;
+  justify-content: center;
+  flex: 1;
+}
+.model-idol img {
+  width: 52px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 10px;
+  background: var(--roster-wash);
+}
+.model-idol strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: clamp(18px, 2vw, 22px);
+}
+.model-idol .model-picker-trigger:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.model-fields {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+}
+.model-fields label,
+.model-camera label {
+  font-weight: 550;
+  color: var(--roster-muted);
+}
+.model-panel .model-playback {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+}
+.model-panel .model-playback,
+.model-shots button[aria-pressed='true'] {
+  color: var(--roster-surface);
+  border-color: var(--roster-accent);
+  background: var(--roster-accent);
+}
+.model-camera {
+  display: grid;
+  gap: 5px;
+  border-top: 1px solid var(--roster-rule);
+  padding-top: 10px;
+}
+.model-camera-title {
+  justify-content: space-between;
+  gap: 8px;
+}
+.model-camera-title h2 {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 0;
+}
+.model-camera-title button {
+  border: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--roster-accent);
+}
+.model-shots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-radius: 11px;
+  background: var(--roster-wash);
+  padding: 3px;
+}
+.model-shots button {
+  background: transparent;
+  border: 0;
+  min-height: 36px;
+  font-weight: 600;
+}
+.model-shots button[aria-pressed='false']:hover {
+  color: var(--roster-accent);
+  text-decoration: underline;
+}
+.model-camera label {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr) 3.5em;
+  gap: 8px;
+  align-items: center;
+}
+.model-camera label span {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.model-camera input {
+  accent-color: var(--roster-accent);
+  margin: 0;
+  width: 100%;
+  height: 26px;
+  cursor: pointer;
+}
+.model-empty {
+  justify-content: center;
+  gap: 12px;
+  min-height: 300px;
+}
+.model-empty button {
+  padding: 6px 12px;
+}
+@media (max-width: 820px) {
+  .model-preview {
+    --model-width: 326px;
+  }
+  .model-panel {
+    padding: 16px;
+    gap: 14px;
+  }
+  .model-idol img {
+    width: 42px;
+    height: 42px;
+  }
+  .model-fields {
+    gap: 10px;
+  }
+}
+@media (min-width: 681px) and (max-height: 870px), (min-width: 681px) and (max-width: 820px) {
+  .model-panel {
+    padding-block: 12px;
+    gap: 10px;
+  }
+  .model-fields {
+    row-gap: 5px;
+  }
+  .model-panel .fitting-select,
+  .model-panel .model-playback {
+    min-height: 36px;
+    height: 36px;
+    padding-block: 1px;
+  }
+  .model-panel .model-playback {
+    width: 36px;
+  }
+  .model-camera {
+    gap: 3px;
+    padding-top: 4px;
+  }
+}
+/* On short screens the sticky header used to cover the character switch
+   when the camera controls scrolled into view. Keep both ends reachable. */
+@media (max-height: 820px) {
+  .page-transition:has(.model-preview) > .topbar {
+    position: relative;
+  }
+}
+@media (min-width: 681px) and (max-height: 780px) {
+  .roster-shell > .content:has(.model-preview) {
+    padding-top: 12px;
+  }
+  .model-preview {
+    --model-width: clamp(310px, calc((100dvh - 160px) * 0.5625), 348px);
+  }
+  .model-bar {
+    margin-bottom: 10px;
+  }
+}
+@media (max-width: 680px) {
+  .model-preview {
+    max-width: 440px;
+  }
+  .model-bar {
+    gap: 12px;
+    margin: 0 0 8px;
+  }
+  .model-bar h1 {
+    padding-inline-start: 12px;
+    font-size: 18px;
+  }
+  .model-studio {
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 14px;
+  }
+  .model-stage .replay-stage.home {
+    aspect-ratio: 0.9;
+  }
+  .model-fields label {
+    font-size: 13px;
+  }
+  .model-camera {
+    padding-top: 6px;
+    gap: 6px;
+  }
+}
+@media (max-width: 380px) {
+  .model-fields {
+    grid-template-columns: fit-content(5em) minmax(0, 1fr);
+  }
+  .model-fields label {
+    text-wrap: balance;
+  }
+  .model-camera-title {
+    flex-wrap: wrap;
+  }
+  .model-camera-title h2 {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 360px) {
+  .model-bar {
+    gap: 8px;
+  }
+  .model-bar h1 {
+    font-size: 16px;
+    padding-inline-start: 8px;
+  }
+  .model-idol {
+    gap: 3px;
+  }
+  .model-idol .model-picker-trigger {
+    gap: 5px;
+  }
+  .model-idol img {
+    width: 36px;
+    height: 36px;
+  }
+  .model-idol strong {
+    font-size: 16px;
+  }
+  .model-shots button {
+    font-size: 13px;
+  }
+}

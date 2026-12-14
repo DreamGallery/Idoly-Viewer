@@ -208,7 +208,6 @@ class DirectorySnapshotTest(unittest.TestCase):
             '2111':'st-eve-2111-backside',
             '2208':'ex-st-part-limited-23-0528-02',
             '2302':'ex-st-part-limited-23-0611-06',
-            '2305':'st-eve-2305-race',
             '2309':'st-eve-2309-backside',
             '2506':'st-eve-2507-race',
         }
@@ -224,11 +223,23 @@ class DirectorySnapshotTest(unittest.TestCase):
                 self.assertTrue(self.directory['stories'][sid]['indexVisible'])
             supplements.extend(child['stories'])
             self.assertNotIn('adv_event_'+month+'_02',self.nodes)
-        self.assertEqual(len(supplements),53)
+        self.assertEqual(len(supplements),52)
         updates=json.loads((ROOT/'public/data/updates.json').read_text())
         update_by_id={row['script_id']:row for row in updates['items']}
         self.assertTrue(all(not update_by_id[sid]['pending'] for sid in supplements))
-        self.assertEqual(self.nodes['adv_event_2505_01']['parent'],'event:normal')
+
+    def test_editable_love_intros_precede_their_routes(self):
+        dates=[self.nodes[key]['sortTime'] for key in self.nodes['event:love']['children']]
+        self.assertEqual(dates,sorted(dates))
+        for month,part in [('2305','02'),('2505','01')]:
+            intro=f'adv_event_{month}_{part}_01'
+            first=f'adv_love_{month}_01_01'
+            entry=self.directory['stories'][intro]
+            self.assertTrue(entry['indexVisible'])
+            group=self.nodes[entry['group']]
+            self.assertEqual(group['parent'],'event:love')
+            self.assertEqual(group['stories'][:2],[intro,first])
+            self.assertEqual(sum(n['stories'].count(intro) for n in self.nodes.values()),1)
 
     def test_tokyo_prologue_stays_first_in_its_resolved_chapter(self):
         sid='adv_main_02_01_00'
@@ -243,9 +254,10 @@ class DirectorySnapshotTest(unittest.TestCase):
         for n in self.nodes.values():
             self.assertEqual(n['count'],len(n['stories'])+sum(self.nodes[k]['count'] for k in n['children']))
             self.assertTrue(n['count']>0)
-        self.assertEqual(sum(self.nodes[k]['count'] for k in self.directory['roots']),2663)
-        self.assertEqual(self.nodes['event:normal']['count'],576)
-        self.assertEqual(self.nodes['event:love']['count'],68)
+        stories=self.catalog['stories']
+        self.assertEqual(sum(self.nodes[k]['count'] for k in self.directory['roots']),len(stories))
+        self.assertEqual(self.nodes['event:normal']['count'],sum(s['category']=='event' for s in stories)-2)
+        self.assertEqual(self.nodes['event:love']['count'],sum(s['category']=='love' for s in stories)+2)
 
     def test_evolving_cards_keep_both_forms_and_movies_in_one_group(self):
         master=ROOT.parent/'Idoly-localify/.analysis/master-fetch-full'

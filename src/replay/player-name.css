@@ -1,0 +1,59 @@
+.replay-player-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 158px;
+  height: 36px;
+  min-width: 0;
+  padding-inline-start: 10px;
+  color: #dbe1ff;
+  background: #ffffff18;
+  border: 1px solid #ffffff36;
+  border-radius: 18px;
+}
+.replay-player-name:focus-within {
+  border-color: #dbe1ff;
+  box-shadow: 0 0 0 3px #a9baff55;
+}
+.replay-player-name > svg {
+  flex: none;
+}
+.replay-player-name input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  color: white;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.replay-player-name input::placeholder {
+  color: #fff;
+  opacity: 0.85;
+}
+.replay-popover .replay-player-name button {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  min-width: 34px;
+  min-height: 34px;
+}
+.replay-player-name button:enabled:hover {
+  background: #ffffff24;
+}
+.replay-player-name button svg {
+  width: 15px;
+  height: 15px;
+}
+@media (pointer: coarse) {
+  .replay-player-name {
+    width: 100%;
+  }
+  .replay-player-name input[type='text'] {
+    font-size: 16px;
+  }
+}

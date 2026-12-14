@@ -60,7 +60,7 @@ def download_bytes(url, label, *, headers=None):
     return retry_transfer(transfer, label)
 
 
-def download_file(url, destination, label, *, size, md5, on_download=None):
+def download_file(url, destination, label, *, size, md5, on_download=None, session=None):
     """Retry the whole transfer, committing only a size/hash-verified file."""
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -71,7 +71,8 @@ def download_file(url, destination, label, *, size, md5, on_download=None):
             checksum = hashlib.md5()
             length = 0
             with os.fdopen(fd, 'wb') as output:
-                with requests.get(url, stream=True, timeout=(15, 90)) as response:
+                client = requests if session is None else session
+                with client.get(url, stream=True, timeout=(15, 90)) as response:
                     check_status(response, label)
                     for chunk in response.iter_content(1024 * 1024):
                         if on_download is not None:

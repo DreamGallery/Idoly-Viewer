@@ -11,8 +11,12 @@ export async function resourceRequest(env, req, res, url) {
     try { index = JSON.parse(await readFile(resolve(env.CAMPUS_RUNTIME_ROOT, 'current/resource-versions.json'), 'utf8')); }
     catch (e) { if (e.code !== 'ENOENT') throw e; }
   } else if (env.CAMPUS_WEB_DATA) {
-    try { index.revision = JSON.parse(await readFile(resolve(env.CAMPUS_WEB_DATA, 'assets/manifest.json'), 'utf8')).revision; }
-    catch (e) { if (e.code !== 'ENOENT') throw e; }
+    for (const file of ['data/roster.json', 'data/directory.json', 'assets/manifest.json']) {
+      try {
+        const {revision} = JSON.parse(await readFile(resolve(env.CAMPUS_WEB_DATA, file), 'utf8'));
+        if (revision != null) { index.revision = revision; break; }
+      } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    }
   }
   if (!download) { json(index); return true; }
   const name = decodeURIComponent(url.pathname.slice('/api/resources/download/'.length));

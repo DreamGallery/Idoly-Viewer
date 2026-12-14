@@ -1,0 +1,242 @@
+.story-opening {
+  --card-width: min(100cqw, 56.25cqh);
+  --card-height: min(100cqh, 222.62cqw);
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  isolation: isolate;
+}
+.replay-modal .story-opening > button.opening-card[data-theme] {
+  width: var(--card-width);
+  height: var(--card-height);
+  position: relative;
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  text-align: left;
+  overflow: hidden;
+  color: white;
+  background: var(--intro-fill, #31313c);
+  box-shadow: none;
+  transition: none;
+  font:
+    600 3cqw/1.25 'IBM Plex Sans SC',
+    'IBM Plex Sans JP',
+    'PingFang SC',
+    sans-serif;
+  letter-spacing: 0;
+  cursor: pointer;
+  isolation: isolate;
+  container-type: size;
+}
+.opening-card[data-theme='standard'] :lang(ja) {
+  font-family: 'IBM Plex Sans JP', 'IBM Plex Sans SC', 'Hiragino Sans', sans-serif;
+  font-weight: 600;
+}
+.story-opening .opening-card:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.story-opening .opening-card:focus-visible {
+  outline-offset: -3px;
+}
+.op-copy,
+.op-pattern {
+  position: absolute;
+  inset: 0;
+}
+.story-opening[data-leaving='true'] .op-pattern {
+  animation-play-state: paused;
+}
+.op-pattern {
+  background: black;
+  opacity: 0.1;
+  mask-image: url('/images/message-ui/ip_bg.png');
+  mask-size: 22.593cqw 32.778cqw;
+  animation: story-pattern 20s linear infinite;
+}
+@keyframes story-pattern {
+  to {
+    mask-position: -22.593cqw -32.778cqw;
+  }
+}
+.story-opening[data-reveal='true'] .op-progress {
+  opacity: 0;
+  transition: opacity 160ms linear 170ms;
+}
+.story-opening[data-leaving='true'] .op-progress {
+  transition: none;
+  opacity: 0;
+}
+/* Match the top edge of the centered card without nesting progress in a button. */
+.story-opening .op-progress {
+  top: calc((100% - var(--card-height)) / 2);
+  width: var(--card-width);
+  height: calc(var(--card-width) / 45);
+  background: rgb(255 255 255 / 12%);
+}
+.opening-card :is(.op-category, .op-section, .op-episode, .op-title, .op-description) {
+  position: absolute;
+  left: 6.76cqw;
+  width: 86.48cqw;
+  white-space: pre-line;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  animation: story-item 0.3s cubic-bezier(0.333, 1, 0.667, 1) both;
+}
+.opening-card .op-category {
+  top: calc(50% - 72.685cqw);
+  font-size: 9.1cqw;
+  animation-delay: 0.1s;
+}
+.opening-card .op-section {
+  top: calc(50% - 59.722cqw);
+  font-size: 4.444cqw;
+  animation-delay: 0.14s;
+}
+.opening-card .op-episode {
+  top: calc(50% - 44.722cqw);
+  font-size: 9.1cqw;
+  animation-delay: 0.18s;
+}
+.opening-card .op-title {
+  top: calc(50% - 32.5cqw);
+  line-height: 1.315;
+  animation-delay: 0.22s;
+}
+.opening-card .op-description {
+  top: calc(50% + 13.98cqw);
+  width: 78.43cqw;
+  font-size: 2.963cqw;
+  line-height: 1.44;
+  font-weight: 500;
+  color: #ffffff80;
+  animation-duration: 0.5s;
+  animation-delay: 0.26s;
+}
+@keyframes story-item {
+  from {
+    transform: translateX(9.26cqw);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+.op-tap,
+.op-hint {
+  position: absolute;
+  bottom: 18.52cqw;
+  left: 0;
+  right: 0;
+  font-size: 5.56cqw;
+  line-height: 1;
+  text-align: center;
+}
+.op-hint {
+  bottom: 10cqw;
+  font-size: 2.96cqw;
+  color: #ffffff90;
+  font-weight: 500;
+}
+.op-tap {
+  animation:
+    op-start 0.5s ease,
+    op-blink 1.1s linear 0.5s infinite;
+}
+@keyframes op-start {
+  50% {
+    transform: scale(1.2);
+  }
+}
+@keyframes op-blink {
+  0%,
+  77.27%,
+  100% {
+    opacity: 1;
+  }
+  27.27%,
+  50% {
+    opacity: 0.12;
+  }
+}
+.story-opening [data-theme='love'] {
+  --intro-fill: #ff799d;
+}
+.story-opening [data-theme='extra'] {
+  --intro-fill: #d179ff;
+}
+.opening-card:not([data-theme='standard']) + .op-progress {
+  color: white;
+}
+.opening-card:not([data-theme='standard']) .op-pattern {
+  mask-image: var(--replay-love-bg);
+  mask-size: 20.37cqw 20.37cqw;
+  animation-name: love-pattern;
+  background: white;
+}
+.opening-card[data-theme='extra'] .op-pattern {
+  mask-image: var(--replay-extra-background-icon);
+}
+@keyframes love-pattern {
+  to {
+    mask-position: -20.37cqw -20.37cqw;
+  }
+}
+.op-ribbon {
+  --period: 36.11cqw;
+  position: absolute;
+  top: calc(50% - 3.1cqw);
+  left: calc(0cqw - var(--period));
+  right: 0;
+  height: 6.2cqw;
+  display: flex;
+  animation: love-ribbon 4s linear infinite;
+}
+.op-ribbon i {
+  flex: none;
+  width: var(--period);
+  background:
+    var(--replay-love-loading-logo) left center / 15.556cqw 6.2cqw no-repeat,
+    var(--replay-love-loading-heart) 24.26cqw center / 2.87cqw 2.59cqw no-repeat;
+}
+@keyframes love-ribbon {
+  to {
+    transform: translateX(var(--period));
+  }
+}
+.opening-card[data-theme='extra'] .op-ribbon {
+  --period: 38.98cqw;
+  animation-duration: 3.705s;
+}
+.opening-card[data-theme='extra'] .op-ribbon i {
+  background:
+    var(--replay-extra-load-logo) left center / 18.98cqw 6.2cqw no-repeat,
+    var(--replay-extra-load-icon) 26cqw center / 5.19cqw 3.33cqw no-repeat;
+}
+.opening-card .loading-mini {
+  left: 38.5cqw;
+  bottom: calc(50% - 12.5cqw);
+  transform: none;
+}
+.op-tap img {
+  display: block;
+  margin: auto;
+  width: 47.78cqw;
+  height: 7.78cqw;
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-opening[data-reveal='true'] .op-progress,
+  .story-opening .opening-card,
+  .story-opening .opening-card * {
+    animation: none !important;
+    transition: none;
+  }
+}

@@ -69,10 +69,10 @@ class MessageIndexTests(unittest.TestCase):
             ]
             index, threads, media = message_index(messages,
                 [{'id': 'group', 'name': '愛', 'assetId': 'ai', 'characterIds': ['char-ai']}],
-                phones, [{'id': 'char-ai', 'assetId': 'ai', 'name': '愛'}], assets, root, voice_extension='.m4a')
+                phones, [{'id': 'char-ai', 'assetId': 'ai', 'name': '愛'}], assets, root)
             self.assertEqual(len(threads['message-one']['phones']), 1)
             self.assertEqual(threads['message-one']['phones'][0]['cues'][0]['text'], '原文')
-            self.assertTrue(threads['message-one']['phones'][0]['audioUrl'].endswith('.m4a'))
+            self.assertTrue(threads['message-one']['phones'][0]['audioUrl'].endswith('.ogg'))
             self.assertEqual(threads['tel-two']['messages'], [])
             self.assertEqual(index['contacts'][0]['kind'], 'character')
             self.assertIn('koh-00', index['speakers']['']['avatar'])
@@ -94,7 +94,7 @@ class MessageIndexTests(unittest.TestCase):
             assets['sud_vo_phone_tel-one']['md5'] = 'new-audio-version'
             _, updated, _ = message_index(messages,
                 [{'id': 'group', 'name': '愛', 'assetId': 'ai', 'characterIds': ['char-ai']}],
-                phones, [{'id': 'char-ai', 'assetId': 'ai', 'name': '愛'}], assets, root, voice_extension='.m4a')
+                phones, [{'id': 'char-ai', 'assetId': 'ai', 'name': '愛'}], assets, root)
             self.assertNotEqual(updated['message-one']['phones'][0]['sourceSha256'],
                                 threads['message-one']['phones'][0]['sourceSha256'])
             self.assertNotEqual(updated['message-one']['sourceSha256'], threads['message-one']['sourceSha256'])

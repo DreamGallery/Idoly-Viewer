@@ -5,7 +5,7 @@ import birthdayCake from '../assets/birthday-cake.svg';
 import { attributeOptions, roleOptions, defaultCardFilters, type CardFilters } from './card-filters';
 import type { Catalog } from '../shared/idoly-types';
 import type { Directory } from './StoryDirectory';
-import { resourceUrl } from '../shared/resource-snapshot';
+import { chibiAvatarUrl, resourceUrl } from '../shared/resource-snapshot';
 
 const colorGroupIcons = new Set(['character_group_1','character_group_2','character_group_3','character_group_4','character_group_6']);
 
@@ -30,7 +30,7 @@ export default function CharacterFilter({ data, directory, group, character, onG
   <div className="chibi-character-options" role="group" aria-label={t('筛选角色')}>
    <button className="chibi-character" aria-pressed={!character} onClick={()=>onCharacterChange('')}><span className="chibi-avatar chibi-all"><Users size={27}/></span><span>{t('全部角色')}</span></button>
    {characters.map(c=><button key={c.id} className="chibi-character" aria-pressed={character===c.id} onClick={()=>onCharacterChange(c.id)}>
-    <span className="chibi-avatar"><img src={imageUrl('/images/characters/chibi/'+c.id+'.png')} alt="" loading="lazy"/></span>
+    <span className="chibi-avatar"><img src={chibiAvatarUrl(c.id,data.filterImages)} alt="" loading="lazy"/></span>
     <span>{c.originalName || c.name}</span>
    </button>)}
   </div>

@@ -39,7 +39,7 @@ def select_texture(env, name):
         reference = env.container[name]
     except KeyError:
         reference = None
-    if reference is not None and reference.type.name == 'Texture2D':
+    if reference is not None and getattr(reference, 'm_PathID', None) != 0 and reference.type.name == 'Texture2D':
         return reference.read()
     candidates = [obj.read() for obj in env.objects if obj.type.name == 'Texture2D']
     exact = [obj for obj in candidates if obj.m_Name == name]

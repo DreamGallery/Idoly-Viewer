@@ -1,11 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {translatedScript,taskCsv} from './export';
+import { editorSpeakerName } from './text-format';
 import type {CsvDataLine} from './upstream/csv';
 import type {Github} from './github';
 import {docFromIssue,completionPath,draftPath} from './upstream/workflow';
 import {mergeTranslation,extractInfoFromCsvText,toCsvText} from './upstream/csv';
 const row=(id:string,text:string,trans:string,name='A'):CsvDataLine=>({id,name,text,trans});
+test('editor labels retain script names and only expand the player token for display', () => {
+  const love = 'adv_love_2311_01_01';
+  const main = 'adv_main_01_01_01';
+  for (const id of [love, main]) {
+    for (const name of ['伊吹渚', '渚', 'すみれ', '？？？', '牧野', '']) {
+      assert.equal(editorSpeakerName(id, name), name);
+    }
+  }
+  const doc = extractInfoFromCsvText('id,name,text,trans\ninfo,adv.txt,hash,\n1:text:1,{user},{user}くん,\n');
+  const original = toCsvText(doc);
+  assert.equal(editorSpeakerName(love, doc.data[0].name), '牧野航平');
+  assert.equal(editorSpeakerName(main, doc.data[0].name), 'マネージャー');
+  assert.equal(editorSpeakerName('adv_card_suz_15_01', '{user}？'), 'マネージャー？');
+  assert.equal(toCsvText(doc), original);
+  assert.equal(doc.data[0].name, '{user}');
+  assert.equal(doc.data[0].text, '{user}くん');
+});
+
 test('Idoly line IDs distinguish repeated dialogue and preserve nontext and CRLF',()=>{const raw='[message text=はい name=A clip=timing]\r\n[voice voice=x]\r\n[message text=はい name=A]\r\n';assert.equal(translatedScript(raw,[row('1:text:1','はい','好'),row('3:text:1','はい','是的')]),'[message text=好 name=A clip=timing]\r\n[voice voice=x]\r\n[message text=是的 name=A]\r\n')});
 test('nested choices, title and narration use their real field identifiers',()=>{const raw='[title title=原題]\n[choicegroup choices=[choice text=選択 id=1][choice text=取消 id=2]]\n[narration text=一\\n二]';assert.equal(translatedScript(raw,[row('1:title:1','原題','标题',''),row('2:choice:1','選択','选择',''),row('2:choice:2','取消','',''),row('3:narration:1','一\\n二','甲\\n乙','')]),'[title title=标题]\n[choicegroup choices=[choice text=选择 id=1][choice text=取消 id=2]]\n[narration text=甲\\n乙]')});
 test('source, names, placeholders, unsafe brackets and newlines cannot silently change',()=>{assert.throws(()=>translatedScript('[message text=one name=A]',[row('1:text:1','two','中')]),/不匹配/);assert.throws(()=>translatedScript('[message text={user} name=A]',[row('1:text:1','{user}','制作人')]),/占位符/);assert.throws(()=>translatedScript('[message text=one name=A]',[row('1:text:1','one','[voice evil]')]),/脚本字符/);assert.throws(()=>translatedScript('[narration text=一\\n二]',[row('1:narration:1','一\\n二','甲乙','')]),/换行/)});

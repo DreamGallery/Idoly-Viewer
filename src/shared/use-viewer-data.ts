@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Directory } from '../story/StoryDirectory';
 import type { Catalog, CharacterRoster } from './idoly-types';
+import { replayBase } from './replay-assets';
 import { resourceJson } from './resource-snapshot';
 
 // Catalogs published before the roster index lack MasterDB's characterType.
@@ -41,7 +42,17 @@ export function useViewerData(home: boolean) {
       const init = { signal: controller.signal, cache: 'no-cache' as const };
       try {
         const catalog = await resourceJson<Catalog>('/data/catalog.json?schema=translation-status-v1', init);
-        const directory = await resourceJson<Directory>('/data/directory.json?schema=event-supplements-v2', init);
+        let directory = await resourceJson<Directory>('/data/directory.json?schema=event-supplements-v2', init);
+        if (replayBase) {
+          try {
+            const [{ withFilmEpisodes }, { readMovies }] = await Promise.all([
+              import('../replay/episode-directory'), import('../replay/movies'),
+            ]);
+            directory = withFilmEpisodes(directory, await readMovies());
+          } catch {
+            // The editor must also work when supplemental footage is unavailable.
+          }
+        }
         if (!controller.signal.aborted) { setArchive({ catalog, directory }); setArchiveError(''); }
       } catch (error) {
         if (controller.signal.aborted) return;

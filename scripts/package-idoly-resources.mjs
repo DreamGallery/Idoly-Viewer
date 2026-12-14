@@ -41,6 +41,7 @@ async function walk(dir){
  }
 }
 const catalog=JSON.parse(await readFile(resolve(input,'web/data/catalog.json'),'utf8'));
+const directory=JSON.parse(await readFile(resolve(input,'web/data/directory.json'),'utf8'));
 for(const required of ['web/data/directory.json','web/data/updates.json','web/catalog/manifest.json'])await stat(resolve(input,required));
 const manifest=sourceManifest;
 // Pin the source metadata to this release, so readers never mix pointer generations.
@@ -81,6 +82,6 @@ for(const shard of Object.keys(groups).sort()) {
  await put(key,JSON.stringify({files:groups[shard]}));
 }
 await put(`releases/${release}/file-map.json`,JSON.stringify({schema_version:1,text_policy:'original-only',files:{},shards}));
-await put('current.json',JSON.stringify({schema_version:1,text_policy:'original-only',release,published_at:new Date().toISOString(),versions:{revision:catalog.provenance?.revision ?? null,versions:[]}}));
+await put('current.json',JSON.stringify({schema_version:1,text_policy:'original-only',release,published_at:new Date().toISOString(),versions:{revision:directory.revision ?? catalog.provenance?.revision ?? null,versions:[]}}));
 await writeFile(resolve(root,'upload-manifest.json'),JSON.stringify({schema_version:1,release,prefix,objects,publishLast:prefix+'/current.json'},null,2));
 console.log(JSON.stringify({release,objects:objects.length,bytes:objects.reduce((n,o)=>n+o.bytes,0),manifest:resolve(root,'upload-manifest.json')}));

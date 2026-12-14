@@ -26,7 +26,7 @@ function PortraitLayer({ frame, current, requested, onReady, onMissing }: {
   }
   return <span ref={layer} className={'roster-portrait-layer roster-visual-' + (fallback ? 'avatar' : frame.kind)}
     data-current={current || undefined} data-requested={requested || undefined} aria-hidden="true">
-    <img className="roster-portrait" src={src} alt="" decoding="async" fetchPriority={requested ? 'high' : 'auto'} onError={event => failed(event.currentTarget)} onLoad={async event => {
+    <img className="roster-portrait" src={src} alt="" decoding="async" {...{ fetchpriority: requested ? 'high' : 'auto' }} onError={event => failed(event.currentTarget)} onLoad={async event => {
       const image = event.currentTarget;
       try { await image.decode(); }
       catch { failed(image); return; }

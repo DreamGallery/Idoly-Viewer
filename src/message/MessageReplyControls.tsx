@@ -24,8 +24,8 @@ export default function MessageReplyControls({ choices, choiceAt, onSelect, onHi
   }}>
     <div className="message-game-footer">
       <div className="message-history-actions" aria-hidden={open}>
-        <button disabled={open} data-history="phone" aria-label={t('通话记录')} onClick={() => onHistory('phone')}><GameIcon name="icon_tell" /></button>
-        <button disabled={open} data-history="message" aria-label={t('过去的交流')} onClick={() => onHistory('message')}><GameIcon name="icon_Message" /></button>
+        <button disabled={open} aria-haspopup="dialog" data-history="phone" aria-label={t('通话记录')} onClick={() => onHistory('phone')}><GameIcon name="icon_tell" /></button>
+        <button disabled={open} aria-haspopup="dialog" data-history="message" aria-label={t('过去的交流')} onClick={() => onHistory('message')}><GameIcon name="icon_Message" /></button>
       </div>
       <button ref={trigger} className="message-select-button" disabled={!open && choices.length === 0} aria-expanded={open} aria-controls="message-reply-choices" onClick={() => {
         if (open) { setOpen(false); return; }

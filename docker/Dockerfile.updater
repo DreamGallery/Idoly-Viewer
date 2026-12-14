@@ -1,40 +1,20 @@
-FROM python:3.12-slim-bookworm AS python-base
-ARG DEBIAN_MIRROR=https://deb.debian.org
-ARG PIP_INDEX_URL=https://pypi.org/simple
-RUN sed -i "s|http://deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources \
+FROM python:3.12-slim-bookworm
+
+# The distro build includes the Vorbis setup encoder and the video codecs
+# for original movie validation and the illustrated concert.
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
     && apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 update \
-    && apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 install -y --no-install-recommends ca-certificates \
+    && apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 install -y --no-install-recommends \
+       ca-certificates git libstdc++6 flac ffmpeg \
     && rm -rf /var/lib/apt/lists/*
-RUN python -m pip install --no-cache-dir --index-url "$PIP_INDEX_URL" --upgrade pip
-
-# Build only the audio tools used by the updater; compilers stay in this stage.
-FROM python-base AS audio-tools
-RUN apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 update && apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 install -y --no-install-recommends build-essential pkg-config nasm curl xz-utils libmp3lame-dev && rm -rf /var/lib/apt/lists/*
-WORKDIR /build
-# Official upstream archive, pinned and checked before extraction.
-RUN curl --fail --location --retry 3 https://ffmpeg.org/releases/ffmpeg-5.1.9.tar.xz -o ffmpeg.tar.xz && echo "d9b593bb2ba93d4b50f74177e0cdcd41747e708596367deed0c30348a71dd176  ffmpeg.tar.xz" | sha256sum -c - && tar -xf ffmpeg.tar.xz
-WORKDIR /build/ffmpeg-5.1.9
-RUN ./configure --prefix=/opt/audio-tools --disable-everything --disable-autodetect \
-    --disable-network --disable-doc --disable-debug --disable-avdevice --disable-swscale \
-    --enable-small --enable-ffmpeg --enable-ffprobe --enable-libmp3lame \
-    --enable-encoder=libmp3lame,aac,pcm_s16le \
-    --enable-decoder=flac,mp3float,aac,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8 \
-    --enable-parser=flac,aac,mpegaudio --enable-demuxer=flac,wav,mp3,mov \
-    --enable-muxer=mp3,ipod,null --enable-protocol=file,pipe \
-    --enable-filter=aresample,aformat,anull && make -j4 && make install
-RUN mkdir -p /opt/audio-tools/share/doc/ffmpeg && cp COPYING.LGPLv2.1 LICENSE.md /opt/audio-tools/share/doc/ffmpeg/ && cp ffbuild/config.log /opt/audio-tools/share/doc/ffmpeg/build-config.log && cp /build/ffmpeg.tar.xz /opt/audio-tools/share/doc/ffmpeg/ffmpeg-5.1.9.tar.xz
-
-FROM python-base
-RUN apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 update && apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 install -y --no-install-recommends git libstdc++6 flac libmp3lame0 && rm -rf /var/lib/apt/lists/*
-COPY --from=audio-tools /opt/audio-tools/bin/ /usr/local/bin/
-COPY --from=audio-tools /opt/audio-tools/share/ /usr/local/share/
 WORKDIR /app
 COPY requirements.txt requirements-audio.txt requirements-assets.txt requirements-r2.txt ./
-RUN python -m pip install --no-cache-dir --upgrade --index-url "$PIP_INDEX_URL" -r requirements-r2.txt
-COPY index ./index
+RUN python -m pip install --no-cache-dir --only-binary=:all: --no-binary=tpk_ar -r requirements-r2.txt \
+    && python -m pip check
+COPY index/*.py ./index/
 COPY vendor/hoshimi ./vendor/hoshimi
 COPY scripts/build-idoly-data.py ./scripts/build-idoly-data.py
 COPY deploy/docker/image-assets.json deploy/docker/character-portraits.json ./deploy/docker/
 COPY public/images ./public/images
-ENV PYTHONUNBUFFERED=1 IDOLY_RUNTIME_ROOT=/runtime
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 IDOLY_RUNTIME_ROOT=/runtime
 CMD ["python", "-m", "index.runtime"]

@@ -6,6 +6,9 @@ import "./styles/fonts.css";
 import "./styles/index.css";
 import "./styles/idoly-theme.css";
 import "./styles/mobile.css";
+import "./styles/select.css";
+import "./styles/panel-layout.css";
+import "./motion/site-motion.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

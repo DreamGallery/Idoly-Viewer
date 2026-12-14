@@ -1,0 +1,134 @@
+/* The fitting list and native option panels share a palette and row size.
+   Their triggers, icons and selection behaviour stay local to each page. */
+:root {
+  --picker-radius: 14px;
+  --picker-shadow: 0 8px 26px #15295926;
+  --option-height: 42px;
+  --option-active: color-mix(in srgb, var(--primary) 9%, var(--card));
+}
+
+@supports (appearance: base-select) {
+  @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+    select:not([multiple]):not([size]),
+    select:not([multiple]):not([size])::picker(select) {
+      appearance: base-select;
+    }
+    select:not([multiple]):not([size]) {
+      display: inline-block;
+      align-content: center;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    select::picker-icon {
+      display: none;
+    }
+    select::picker(select) {
+      margin-block: 5px;
+      padding: 4px;
+      border: 1px solid var(--border);
+      border-radius: var(--picker-radius);
+      background: var(--card);
+      color: var(--foreground);
+      box-shadow: var(--picker-shadow);
+      min-width: max(116px, anchor-size(width));
+      max-height: min(360px, 50dvh);
+      max-width: min(28rem, 96vw);
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      text-align: start;
+    }
+    select:not([multiple], [size]) option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: var(--option-height);
+      padding: 5px 10px 5px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 1.5;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    option::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+      content: '';
+      flex: none;
+      width: 16px;
+      height: 16px;
+      background: currentColor;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    select:not([multiple], [size]) option:checked {
+      color: var(--primary);
+      font-weight: 600;
+    }
+    select:not([multiple], [size]) option:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: -2px;
+    }
+    /* The keyboard focus ring can stay visible while the pointer explores another row. */
+    select:not([multiple], [size]) option:enabled:hover,
+    select:not([multiple], [size]):not(:has(option:enabled:hover)) option:enabled:focus-visible,
+    select:not([multiple], [size]):not(:has(option:is(:hover, :focus-visible))) option:checked {
+      background: var(--option-active);
+    }
+    select:not([multiple], [size]) option:disabled {
+      cursor: not-allowed;
+      color: var(--muted-foreground);
+    }
+  }
+}
+
+/* Native touch pickers retain their system gestures and animation. */
+@supports (appearance: base-select) and (transition-behavior: allow-discrete) {
+  @media (hover: hover) and (pointer: fine) and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+    html:root select:not([multiple], [size])::picker(select) {
+      opacity: 0;
+      scale: .987;
+      transition: opacity 140ms ease-in, scale 140ms ease-in,
+        display 140ms allow-discrete, overlay 140ms allow-discrete;
+    }
+    html:root select:not([multiple], [size]):open::picker(select) {
+      opacity: 1;
+      scale: 1;
+      transition-duration: 200ms;
+      transition-timing-function: var(--site-ease);
+    }
+    @starting-style {
+      html:root select:not([multiple], [size]):open::picker(select) {
+        opacity: 0;
+        scale: .987;
+      }
+    }
+    html:root select:not([multiple], [size]) option {
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:root .header-resource .header-resource-panel {
+    opacity: 0;
+    translate: 0 -4px;
+    pointer-events: none;
+    transition: opacity 140ms ease, translate 140ms ease;
+  }
+  html:root .header-resource[open] .header-resource-panel {
+    opacity: 1;
+    translate: none;
+    pointer-events: auto;
+    transition: opacity 180ms ease, translate 220ms var(--site-ease);
+  }
+  @starting-style {
+    html:root .header-resource[open] .header-resource-panel {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+  html:root .header-resource::details-content {
+    transition: content-visibility 140ms allow-discrete;
+  }
+}

@@ -1,5 +1,12 @@
 import { translationLineLengths, withoutTrailingLineBreaks } from '../../server/idoly-script.mjs';
+import { defaultLoveName, defaultManagerName, resolveManagerName } from '../shared/manager';
 export { withoutTrailingLineBreaks };
+
+// Preserve the script's speaker field for matching, editing and export.
+export function editorSpeakerName(scriptId: string, name: string) {
+  return resolveManagerName(name, scriptId.startsWith('adv_love_') ? defaultLoveName : defaultManagerName);
+}
+
 // CSV uses literal backslash-n; textarea uses real line breaks.
 export const editorText = (text: string) => text.replace(/\\n/g, '\n').replace(/\r\n?/g, '\n');
 export const csvText = (text: string) => text.replace(/\r\n?|\n/g, '\\n');

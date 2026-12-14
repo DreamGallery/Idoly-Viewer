@@ -1,4 +1,10 @@
+import { resolveManagerName } from '../shared/manager';
 import type { MessageLine } from './types';
+
+/** Only the Japanese source, including fallback text, has a dynamic manager name. */
+export function messageText(source: string, translation?: string): string {
+  return (translation?.trim() || resolveManagerName(source)).replace(/\\n/g, '\n');
+}
 
 /** Keep sibling replies together, and place shared continuations after every branch. */
 export function orderMessageLines(messages: MessageLine[], rootId: string | null): MessageLine[] {

@@ -1,0 +1,8 @@
+/Library/
+/Logs/
+/Temp/
+/UserSettings/
+/obj/
+/Assets/Preview.unity*
+/ProjectSettings/*
+!/ProjectSettings/ProjectVersion.txt

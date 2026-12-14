@@ -1,10 +1,12 @@
 import { t, feedback } from '../i18n';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useVoiceClip } from '../replay/useVoiceClip';
+import { attachVoice, bankVoice } from '../replay/voice-source';
 import { GameIcon, GameSurface } from './GameUi';
 import { GameUiImages, useGameImage, messageBackground } from './game-ui';
 import type { MessageCatalog, MessageContact, MessagePhone, MessageSpeaker, MessageThread } from './types';
 import type { EditablePhoneCue, MessageDraft } from './drafts';
-import { resolveMessageRoute } from './data';
+import { messageText, resolveMessageRoute } from './data';
 import GamePhoneBackground from './GamePhoneBackground';
 import MessageReplyControls from './MessageReplyControls';
 import { useMessagePlayback } from './useMessagePlayback';
@@ -15,9 +17,9 @@ import { phoneTime } from './phone-editor';
 // Display colors sampled from the game's call buttons.
 const callButtonColors = { decline: '#df3b3a', answer: '#5053df' };
 
-export function MessageAvatar({ src, name, className = '' }: { src?: string | null; name: string; className?: string }) {
+export function MessageAvatar({ src, name, className = '', decorative }: { src?: string | null; name: string; className?: string; decorative?: boolean }) {
   const [failed, setFailed] = useState('');
-  return <span className={`message-avatar ${className}`}>{src && failed !== src ? <img src={src} alt={name} loading="lazy" onError={() => setFailed(src)} /> : <span aria-label={name}>{name.slice(0, 1)}</span>}</span>;
+  return <span className={`message-avatar ${className}`} aria-hidden={decorative}>{src && failed !== src ? <img src={src} alt={name} loading="lazy" onError={() => setFailed(src)} /> : <span aria-label={name}>{name.slice(0, 1)}</span>}</span>;
 }
 
 function PhoneSubtitle({ text }: { text?: string }) {
@@ -25,14 +27,25 @@ function PhoneSubtitle({ text }: { text?: string }) {
   useLayoutEffect(() => {
     const box = frame.current, element = label.current;
     if (!box || !element) return;
+    const content = box.parentElement!;
     const fit = () => {
+      // Match the space between the avatar and timer, before the caption expands.
+      const budget = Math.floor(content.clientHeight * 0.07);
       let size = 16;
       element.style.fontSize = `${size}px`;
-      while (size > 11 && element.offsetHeight > box.clientHeight) element.style.fontSize = `${--size}px`;
+      while (size > 11 && element.offsetHeight > budget) element.style.fontSize = `${--size}px`;
+      const extra = Math.max(0, element.offsetHeight - budget);
+      content.style.setProperty('--call-subtitle-growth', `${extra}px`);
     };
+    box.scrollTop = 0;
     fit();
-    const observer = new ResizeObserver(fit); observer.observe(box);
-    return () => observer.disconnect();
+    const observer = new ResizeObserver(fit); observer.observe(content);
+    document.fonts.addEventListener('loadingdone', fit);
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener('loadingdone', fit);
+      content.style.removeProperty('--call-subtitle-growth');
+    };
   }, [text]);
   return <div ref={frame} className="message-call-subtitles">{text && <span ref={label}>{text}</span>}</div>;
 }
@@ -50,6 +63,7 @@ export function PhonePreview({ phone, cues, speaker, language, onClose }: { lang
   const action = useRef({ pending: false, closing: false, disposed: false });
   const closeTimer = useRef<ReturnType<typeof setTimeout>>();
   const decline = useRef<HTMLButtonElement>(null);
+  const playable = useVoiceClip(audio, phone.audioUrl, true);
   const connected = answering || started;
   useEffect(() => {
     if (!connected) { setControlsReady(false); return; }
@@ -109,6 +123,8 @@ export function PhonePreview({ phone, cues, speaker, language, onClose }: { lang
     ringtone.current?.pause();
     action.current.pending = true; setAnswering(true); setError('');
     try {
+      if (phone.audioUrl && bankVoice(phone.audioUrl)) await attachVoice(player, phone.audioUrl);
+      if (action.current.disposed || action.current.closing) return;
       if (player.error) player.load();
       await player.play();
       if (action.current.disposed || action.current.closing) { player.pause(); return; }
@@ -129,7 +145,7 @@ export function PhonePreview({ phone, cues, speaker, language, onClose }: { lang
       <span className="message-call-avatar" style={{ backgroundColor: color || '#333', maskImage: `url("${circle}")`, WebkitMaskImage: `url("${circle}")` }}>
         {(portraitUrl || avatar) && <img src={portraitUrl || avatar!} alt={name} style={portraitUrl ? { position: 'absolute', width: `${3000 / 620 * 100}%`, height: `${3000 / 620 * 100}%`, maxWidth: 'none', left: `${50 + (speaker.facePositionX || 0) / 620 * 100}%`, top: `${50 - (speaker.facePositionY || 0) / 620 * 100}%`, transform: 'translateX(-50%)' } : undefined} />}
       </span>
-      <PhoneSubtitle text={started && !ended && cue ? language === 'original' ? cue.text : cue.translation?.trim() || cue.text : undefined} />
+      <PhoneSubtitle text={started && !ended && cue ? messageText(cue.text, language === 'translation' ? cue.translation : undefined) : undefined} />
       <div className="message-call-waiting" role="status" aria-hidden={connected}><span>{t('来电中')}</span><span className="message-call-waiting-dots" aria-hidden="true">{[0, 1, 2].map(index => <GameIcon key={index} name="waiting_dot" />)}</span></div>
       {started && <time aria-hidden={ended}>{phoneTime(time * 1000)}</time>}
       {ended && <><span className="message-call-finish-mask" aria-hidden="true" style={{ maskImage: `url("${rectangle}")`, WebkitMaskImage: `url("${rectangle}")` }}/><span className="message-call-ended" role="status">{t('通话结束')}</span></>}
@@ -143,7 +159,7 @@ export function PhonePreview({ phone, cues, speaker, language, onClose }: { lang
       </div>
     </div></div>
     <audio ref={ringtone} src={incomingCall} loop preload="auto" />
-    {phone.audioUrl && <audio ref={audio} src={phone.audioUrl} preload="metadata" onTimeUpdate={event => setTime(event.currentTarget.currentTime)} onPlay={() => { if (action.current.closing) { audio.current?.pause(); return; } setPlaying(true); setStarted(true); }} onPause={() => setPlaying(false)} onEnded={event => { setTime(event.currentTarget.currentTime); setPlaying(false); setEnded(true); }} onError={() => { setError('音频暂时无法读取，请重试。'); setPlaying(false); }} />}
+    {phone.audioUrl && <audio ref={audio} src={playable} preload="metadata" onTimeUpdate={event => setTime(event.currentTarget.currentTime)} onPlay={() => { if (action.current.closing) { audio.current?.pause(); return; } setPlaying(true); setStarted(true); }} onPause={() => setPlaying(false)} onEnded={event => { setTime(event.currentTarget.currentTime); setPlaying(false); setEnded(true); }} onError={() => { setError('音频暂时无法读取，请重试。'); setPlaying(false); }} />}
   </div>;
 }
 
@@ -191,8 +207,9 @@ export default function GamePreview({ catalog, contact, thread, draft, selectedP
     const element = body.current;
     if (element && followTail.current) element.scrollTo({ top: element.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }, [playback.visible.length, playback.waiting?.id]);
-  const speaker = (id: string) => catalog.speakers[id || 'user'] || { id, name: id ? contact?.name || id : t('经纪人'), avatar: null };
-  const translated = (id: string, source: string, field: 'text' | 'choiceText' = 'text') => language === 'translation' ? draft?.messages[id]?.[field]?.trim() || source : source;
+  const speaker = (id: string) => catalog.speakers[id || 'user'] || { id, name: contact?.name || id, avatar: null };
+  const translated = (id: string, source: string, field: 'text' | 'choiceText' = 'text') =>
+    messageText(source, language === 'translation' ? draft?.messages[id]?.[field] : undefined);
   const phoneSpeaker = selectedPhone ? speaker(selectedPhone.characterId) : null;
   return <GameUiImages.Provider value={catalog.uiImages || {}}><section ref={panel} className="message-game-panel" aria-label={t('游戏消息预览')}>
     <MessageBackground/>
@@ -214,7 +231,7 @@ export default function GamePreview({ catalog, contact, thread, draft, selectedP
             <MessageAvatar src={person.chatAvatar || person.avatar} name={person.name} />
             <div className="message-bubble-wrap">{contact?.kind === 'group' && !own && <small>{person.name}</small>}
               {waiting ? <span className="message-typing-dots" role="status" aria-label={t('{name}正在输入', { name: person.name })}>{[0, 1, 2].map(index => <GameIcon key={index} name="waiting_dot" />)}</span> : <>
-                {text && <div className="message-bubble"><GameSurface name="balloon_round_44px" color={own ? '#29fd6e' : '#fff'} flip={own} /><span>{text.replace(/\\n/g, '\n')}</span></div>}
+                {text && <div className="message-bubble"><GameSurface name="balloon_round_44px" color={own ? '#29fd6e' : '#fff'} flip={own} /><span>{text}</span></div>}
                 {line.stampUrl && <img className="message-stamp" src={line.stampUrl} alt={t('{name}的表情', { name: person.name })} loading="lazy" />}
                 {line.imageUrl && <img className="message-attachment" src={line.imageUrl} alt={t('消息图片')} loading="lazy" />}
                 {phone && <PhoneMessage phone={phone} onPlay={() => onPhone(phone)} />}

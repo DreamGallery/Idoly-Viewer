@@ -5,7 +5,8 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PageLink } from '../motion/PageTransition';
 import PageLoading from '../motion/PageLoading';
-import { ArrowRight, BookOpen, ChevronDown, Search, X } from 'lucide-react';
+import SearchField from '../shared/SearchField';
+import { ArrowRight, BookOpen, ChevronDown } from 'lucide-react';
 import { useJson } from '../shared/catalog';
 import CardPreview from '../shared/CardPreview';
 import type { Catalog } from '../shared/idoly-types';
@@ -72,7 +73,7 @@ export default function TextUpdates({ catalog, categories, directory }: { catalo
     </div>
     <div className="updates-tabs" role="group" aria-label={t('文本更新视图')}><button aria-pressed={!pendingOnly} onClick={() => { setParams({}); setPage(1); }}>{t('近两周更新')}</button><button aria-pressed={pendingOnly} onClick={() => { setParams({view:'pending'}); setPage(1); }}>{t('待补全资料')}</button></div>
     <div className="filterbar updates-filters">
-      <label className="search"><Search size={19}/><input aria-label={t('搜索文本更新')} placeholder={t('搜索角色、章节或文件名')} value={query} onChange={e => { setQuery(e.target.value); setPage(1); }}/>{query && <button aria-label={t('清空更新搜索')} onClick={() => { setQuery(''); setPage(1); }}><X size={16}/></button>}</label>
+      <SearchField label={t('搜索文本更新')} placeholder={t('搜索角色、章节或文件名')} clearLabel={t('清空更新搜索')} value={query} onChange={value => { setQuery(value); setPage(1); }} />
       <label className="updates-select">{t('剧情分类')}<select aria-label={t('更新剧情分类')} value={category} onChange={e => { setCategory(e.target.value); setPage(1); }}><option value="all">{t('全部分类')}</option>{Object.entries(categories).map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}</select></label>
       <label className="updates-select">{t('变更类型')}<select aria-label={t('文本变更类型')} value={kind} onChange={e => { setKind(e.target.value); setPage(1); }}><option value="all">{t('全部变更')}</option><option value="added">{t('新增文件')}</option><option value="modified">{t('修改文件')}</option></select></label>
     </div>

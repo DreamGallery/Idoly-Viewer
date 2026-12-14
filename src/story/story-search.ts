@@ -5,12 +5,15 @@ import type { Directory } from './StoryDirectory';
 import { matchesCardFilters, type CardFilters, type CardTraits } from './card-filters';
 import { storyTranslationStatus } from './translation-status';
 
+import type { Film } from '../replay/movies';
+
+export type DirectoryStory = Story | Film;
 type IndexedStory = {
-  story: Story;
+  story: DirectoryStory;
   characters: string[];
   groups: Set<string>;
   search: string;
-  status: ReturnType<typeof storyTranslationStatus>;
+  status?: ReturnType<typeof storyTranslationStatus>;
   traits?: CardTraits;
 };
 export type StorySearchIndex = Map<string, IndexedStory[]>;
@@ -47,12 +50,23 @@ export function buildStorySearchIndex(catalog: Catalog | null, directory: Direct
     });
     index.set(category, bucket);
   }
+  for (const film of directory.episodes ?? []) {
+    const owner = /^hbd:([^:]+):/.exec(film.group)?.[1];
+    const category = owner ? 'hbd' : 'event';
+    const bucket = index.get(category) ?? [];
+    const group = owner && groups.get(owner);
+    bucket.push({
+      story: film, characters: owner ? [owner] : [], groups: new Set(group ? [group] : []),
+      search: [film.title, film.id, groupLabel(film.group), owner && names.get(owner)].join(' ').toLowerCase(),
+    });
+    index.set(category, bucket);
+  }
   return index;
 }
 
 export function filterStories(index: StorySearchIndex, filters: {
   category: string; character: string; group: string; status: string; query: string; cardFilters: CardFilters;
-}): Story[] {
+}): DirectoryStory[] {
   const { category, character, group, status, cardFilters } = filters;
   const query = filters.query.toLowerCase();
   return (index.get(category) || []).filter(entry =>

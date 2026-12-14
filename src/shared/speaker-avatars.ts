@@ -1,3 +1,4 @@
+import { chibiAvatarUrl } from './resource-snapshot';
 import type { Catalog } from './catalog';
 
 export type SpeakerAvatar = { id: string; name: string; aliases: string[]; avatar: string };
@@ -13,6 +14,15 @@ export function resolveSpeaker(catalog: Pick<Catalog, 'speaker_avatars' | 'chara
     ? speaker.id === 'koh'
     : speaker.aliases.some(alias => normalize(alias) === key));
   return matches.length === 1 ? matches[0] : undefined;
+}
+
+export function loveSpeakerAvatar(name: string, thumbnail?: string, inHistory = false) {
+  if (!name.trim() || name === '{user}') return;
+  // The nameplate hides masked speakers. The log uses the exact thumbnail
+  // assigned to that line, which may be a silhouette or a character.
+  if (/^[?？\s]+$/u.test(name)) return inHistory ? thumbnail : undefined;
+  const id = thumbnail?.match(/\/img_chr_adv_([a-z0-9]+)-\d+\.webp(?:[?#]|$)/)?.[1];
+  return id ? chibiAvatarUrl(id) : thumbnail;
 }
 
 export function buildSpeakerAvatarMap(rows: { id: string; name: string; text: string }[], avatars: ChapterSpeakerAvatar[] = []) {

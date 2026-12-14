@@ -1,7 +1,8 @@
 export const IMMUTABLE_TTL = 31536000, POINTER_TTL = 30, MISSING_TTL = 15;
+const isCompressedReplay = key => /\/replay\.(?:ktx|bundle|bin|json|wasm|data|js)\.gz$/.test(key);
 const MAX_CACHE_BYTES = 8 * 1024 * 1024;
 export const resourceError = status => Object.assign(new Error('Resource unavailable'), {status});
-export const contentType = key => ({json:'application/json; charset=utf-8',csv:'text/csv; charset=utf-8',txt:'text/plain; charset=utf-8',webp:'image/webp',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',svg:'image/svg+xml',wav:'audio/wav',flac:'audio/flac',ogg:'audio/ogg',mp3:'audio/mpeg',m4a:'audio/mp4',mp4:'video/mp4',webm:'video/webm',gz:'application/gzip'}[key.split('.').pop().toLowerCase()] || 'application/octet-stream');
+export const contentType = key => ({wasm:'application/wasm',js:'text/javascript; charset=utf-8',woff2:'font/woff2',ktx:'image/ktx',json:'application/json; charset=utf-8',csv:'text/csv; charset=utf-8',txt:'text/plain; charset=utf-8',webp:'image/webp',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',svg:'image/svg+xml',wav:'audio/wav',flac:'audio/flac',ogg:'audio/ogg',mp3:'audio/mpeg',m4a:'audio/mp4',mp4:'video/mp4',webm:'video/webm',gz:'application/gzip'}[key.split('.').pop().toLowerCase()] || 'application/octet-stream');
 export const safe = value => {
   if (typeof value !== 'string' || !value || value.length > 1024 || value.split('/').some(p => !p || p === '.' || p === '..') || /[\\\x00-\x1f\x7f]/.test(value)) throw resourceError(400);
   return value;
@@ -60,6 +61,9 @@ export function resourceCache(env, prefix, options={}) {
     if (!ttl || !cache() || ![200,404].includes(response.status) || response.headers.has('Set-Cookie') || Number(response.headers.get('Content-Length') || 0) > MAX_CACHE_BYTES) return;
     const headers = new Headers(response.headers);
     headers.set('Cache-Control', `public, max-age=${ttl}`);
+    // Cache the exact bytes. Restore the gzip metadata when streaming so
+    // neither Cache API nor the Worker encodes an already compressed object.
+    if (isCompressedReplay(key)) headers.delete('Content-Encoding');
     const copy = new Response(response.clone().body, {status:response.status, headers});
     const put = Promise.resolve().then(() => cache().put(cacheKey(key), copy)).catch(() => {
       // A failed cache write must not leave an unread fork buffering the body.
@@ -148,22 +152,32 @@ export function resourceCache(env, prefix, options={}) {
   async function stream(request, key, {download=false, immutable=false, release}={}, scope) {
     safe(key);
     const ttl = download ? 0 : IMMUTABLE_TTL;
+    const encoded = isCompressedReplay(key);
+    const bank = key.endsWith('/voice.bin');
     let full = ttl && await match(key);
     if (full?.status === 404) throw resourceError(404);
     let metadata;
     if (full) metadata = full.headers;
-    else if (request.method === 'HEAD' || request.headers.has('Range')) {
+    else if (request.method === 'HEAD' || (request.headers.has('Range') && !encoded && !(bank && cache()))) {
       await beforeRead(scope);
       const head = await bucket.head(prefix + '/' + key);
       if (!head) return missing(key, ttl, scope);
       metadata = objectResponse(head, key).headers;
     } else {
       // R2 GET includes metadata; normal requests need no preceding HEAD.
-      full = await fullObject(key, {ttl}, scope);
+      // Each ordinary voice bank fits in the complete-object cache. One
+      // cold GET supplies size, ETag and all future ranges, without a HEAD.
+      full = await readObject(key, {ttl, maxBytes:bank && cache() ? MAX_CACHE_BYTES : Infinity}, scope);
       metadata = full.headers;
     }
     const headers = new Headers(metadata);
     headers.set('Cache-Control', immutable ? 'public, max-age=31536000, immutable' : 'no-store');
+    if (encoded) {
+      headers.set('Content-Type', contentType(key.slice(0, -3)));
+      headers.set('Content-Encoding', 'gzip');
+      headers.set('Accept-Ranges', 'none');
+    }
+    if (bank || encoded || key.endsWith('/voice-large.bin')) headers.append('Cache-Control', 'no-transform');
     if (release) headers.set('X-Idoly-Release', release);
     if (download) { headers.set('Content-Disposition', 'attachment; filename="'+key.split('/').pop()+'"'); headers.set('Content-Type', 'application/gzip'); }
     const discard = () => full?.body?.cancel().catch(() => {});
@@ -172,7 +186,7 @@ export function resourceCache(env, prefix, options={}) {
       return new Response(null, {status:304, headers});
     }
     const size = Number(headers.get('Content-Length')), raw = request.headers.get('Range');
-    if (raw && (!request.headers.get('If-Range') || request.headers.get('If-Range') === headers.get('ETag'))) {
+    if (!encoded && raw && (!request.headers.get('If-Range') || request.headers.get('If-Range') === headers.get('ETag'))) {
       const range = byteRange(raw, size);
       if (!range) {
         discard(); headers.set('Content-Range', `bytes */${size}`); headers.set('Content-Length', '0');
@@ -202,7 +216,7 @@ export function resourceCache(env, prefix, options={}) {
     }
     if (request.method === 'HEAD') { discard(); return new Response(null, {headers}); }
     full ||= await fullObject(key, {ttl}, scope);
-    return new Response(full.body, {headers});
+    return new Response(full.body, {headers, ...(encoded ? {encodeBody:'manual'} : {})});
   }
   return {text, publicText, stream};
 }

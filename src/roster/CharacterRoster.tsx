@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { ChevronLeft, ChevronRight, Layers3 } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { Box, ChevronLeft, ChevronRight, Eye, EyeOff, Layers3 } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { t, useLocale } from '../i18n';
 import { hasPageTransition, subscribePageMotion } from '../motion/page-motion';
 import PageLoading from '../motion/PageLoading';
@@ -10,19 +10,30 @@ import type { Directory } from '../story/StoryDirectory';
 import RosterGroupPicker from './RosterGroupPicker';
 import GroupWordmark from './GroupWordmark';
 import RosterScenery from './RosterScenery';
+import { replayBase } from '../shared/replay-assets';
 import RosterVoices from './RosterVoices';
 import StagePortrait, { type RosterArt } from './StagePortrait';
 import './roster.css';
+import './model-entry.css';
 
 type Props = { catalog: Pick<RosterData, 'characters' | 'groups'>; directory: Directory | null; menuOpen: boolean };
-const ROTATION_INTERVAL_MS = 10_000;
+
+const RosterMini = lazy(() => import('./RosterMini'));
+const ModelPreview = lazy(() => import('./ModelPreview'));
+const ROTATION_INTERVAL_MS = 20_000;
 const FIRST_ARTWORK_TIMEOUT_MS = 8_000;
-const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
-function subscribeMotionPreference(listener: () => void) {
-  motionPreference.addEventListener('change', listener);
-  return () => motionPreference.removeEventListener('change', listener);
+function mediaPreference(query: string) {
+  const media = window.matchMedia(query);
+  function subscribe(listener: () => void) {
+    media.addEventListener('change', listener);
+    return () => media.removeEventListener('change', listener);
+  }
+  return function usePreference() {
+    return useSyncExternalStore(subscribe, () => media.matches);
+  };
 }
-const prefersReducedMotion = () => motionPreference.matches;
+const useReducedMotion = mediaPreference('(prefers-reduced-motion: reduce)');
+const usePhoneLayout = mediaPreference('(max-width: 720px), (pointer: coarse) and (max-height: 500px)');
 const originalName = (character: Character) => character.originalName || character.name;
 const readable = (value?: string) => {
   const text = value?.trim().replace(/\\n|\r?\n/g, '');
@@ -65,11 +76,28 @@ const factKeys = [
   ['favorite', '喜欢的事物'], ['unfavorite', '不喜欢的事物'],
 ] as const;
 
-export default function CharacterRoster({ catalog, directory, menuOpen }: Props) {
+export default function CharacterRoster(props: Props) {
+  const [params] = useSearchParams();
+  return replayBase && params.get('view') === 'model'
+    ? <Suspense fallback={null}><ModelPreview characters={props.catalog.characters}/></Suspense>
+    : <Roster {...props}/>;
+}
+
+function Roster({ catalog, directory, menuOpen }: Props) {
   useLocale();
   const [params, setParams] = useSearchParams();
   const [preferredOutfit, setPreferredOutfit] = useState('演出服');
-  const reducedMotion = useSyncExternalStore(subscribeMotionPreference, prefersReducedMotion);
+  const [miniInteraction, setMiniInteraction] = useState(0);
+  const [miniShown, setMiniShown] = useState(true);
+  const [miniOpen, setMiniOpen] = useState(false);
+  const [miniFocused, setMiniFocused] = useState(false);
+  const reducedMotion = useReducedMotion();
+  const phoneLayout = usePhoneLayout();
+  useEffect(() => {
+    if (!phoneLayout) return;
+    setMiniOpen(false);
+    setMiniFocused(false);
+  }, [phoneLayout]);
   const [openedGroup, setOpenedGroup] = useState<string | null>(null);
   const [stageFocused, setStageFocused] = useState(false);
   const [voiceActive, setVoiceActive] = useState(false);
@@ -86,7 +114,8 @@ export default function CharacterRoster({ catalog, directory, menuOpen }: Props)
   const [readyGroup, setReadyGroup] = useState<RosterGroup | undefined | null>(null);
   const character = roster.find(member => member.id === displayedId) ?? requestedCharacter;
   const nextId = (roster[index + 1] ?? roster[0])?.id;
-  const rotating = !reducedMotion && !menuOpen && openedGroup === null && !transitioning && !stageFocused && !voiceActive;
+  const rotating = !reducedMotion && !menuOpen && openedGroup === null && !transitioning && !stageFocused &&
+    !voiceActive && !miniOpen && !miniFocused;
   const select = useCallback((id: string, replace = false) => {
     if (id === memberId) return;
     const next = new URLSearchParams(params);
@@ -114,7 +143,7 @@ export default function CharacterRoster({ catalog, directory, menuOpen }: Props)
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', schedule);
     };
-  }, [rotating, displayedId, memberId, nextId, select, preferredOutfit]);
+  }, [rotating, displayedId, memberId, nextId, select, preferredOutfit, miniInteraction, miniShown]);
 
   useEffect(() => {
     if (!requestedId || requestedId === memberId) return;
@@ -133,6 +162,7 @@ export default function CharacterRoster({ catalog, directory, menuOpen }: Props)
   const art = arts.find(item => item.label === preferredOutfit) || arts[0];
   const facts = factKeys.filter(([key]) => readable(profile?.[key]));
   const description = readable(profile?.description) || readable(profile?.shortProfile);
+  const miniLabel = miniShown ? t('SD 隐藏') : t('SD 显示');
   const activeColor = /^#[a-f\d]{6}$/i.test(character.color) ? character.color : '#5c88da';
   const groupInk = group && /^[0-9a-f]{6}$/i.test(group.color) ? '#' + group.color : activeColor;
 
@@ -144,6 +174,18 @@ export default function CharacterRoster({ catalog, directory, menuOpen }: Props)
     <span className="roster-announcement" role="status" aria-live={rotating ? 'off' : 'polite'} lang="ja">{name}</span>
     <div className="roster-mast">
       <h1>{t('角色名簿')}</h1>
+      {replayBase && <div className="roster-model-actions">
+        {!phoneLayout && <button className="roster-mini-visibility" type="button"
+          aria-label={miniLabel} title={miniLabel}
+          onFocus={event => setMiniFocused(event.target.matches(':focus-visible'))}
+          onBlur={() => setMiniFocused(false)}
+          onClick={() => { setMiniOpen(false); setMiniShown(shown => !shown); }}>
+          {miniShown ? <EyeOff size={17} aria-hidden="true"/> : <Eye size={17} aria-hidden="true"/>}
+          <span>{miniLabel}</span>
+        </button>}
+        <Link className="roster-model-link" to={'/?idol=' + encodeURIComponent(character.id) + '&view=model'}
+          aria-label={t('3D 模型预览')}><Box size={17} aria-hidden="true"/><span>{t('3D 模型')}</span></Link>
+      </div>}
       {groups.length > 0 && <RosterGroupPicker groups={groups} members={roster} current={character.group}
         openedGroup={openedGroup} onOpenGroup={setOpenedGroup}
         onSelect={groupId => { const first = roster.find(c => c.group === groupId); if (first) select(first.id); }}/>}
@@ -183,10 +225,17 @@ export default function CharacterRoster({ catalog, directory, menuOpen }: Props)
       </div>}
     </section>
 
-    {(description || facts.length > 0) && <section className="roster-details" aria-label={t('个人档案')}>
-      <div className="roster-biography"><h2>{t('个人档案')}</h2>{description && <p lang="ja">{description}</p>}</div>
+    {(description || facts.length > 0) && <section className="roster-details" data-phone={phoneLayout || undefined} aria-label={t('个人资料')}>
+      {replayBase && !phoneLayout && <Suspense fallback={null}>
+        <RosterMini idol={character.id} name={name} reduced={reducedMotion} shown={miniShown}
+          open={miniOpen} onOpen={setMiniOpen} onFocusChange={setMiniFocused}
+          onInteract={() => setMiniInteraction(n => n + 1)}/>
+      </Suspense>}
+      <div className="roster-biography"><h2>{t('个人资料')}</h2>{description && <p lang="ja">{description}</p>}</div>
       {facts.length > 0 && <dl className="roster-facts">
-        {facts.map(([key,label]) => <div key={key}><dt>{t(label)}</dt><dd lang="ja">{readable(profile?.[key])}</dd></div>)}
+        {facts.map(([key,label]) => <div key={key} className={['hometown', 'favorite', 'unfavorite'].includes(key) ? 'roster-fact-wide' : undefined}>
+          <dt>{t(label)}</dt><dd lang="ja">{readable(profile?.[key])}</dd>
+        </div>)}
       </dl>}
     </section>}
   </div>;

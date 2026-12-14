@@ -24,7 +24,10 @@ test('offline packager inventories generated snapshots and reuses immutable medi
   await put('web/images/message-ui/phone.png','phone-ui');
   const run=(release,base='')=>spawnSync(process.execPath,['scripts/package-idoly-resources.mjs','--input',input,'--output',join(root,'output'),'--release',release,'--public-base',base],{encoding:'utf8'});
   await put('web/catalog/manifest.json','{"base_path":"/catalog/releases/first"}');
+  const directory=JSON.parse(await readFile(join(input,'web/data/directory.json'),'utf8'));
+  await put('web/data/directory.json', JSON.stringify({...directory,revision:13}));
   const first=run('first','https://media.example.test');assert.equal(first.status,0,first.stderr);
+  assert.equal(JSON.parse(await readFile(join(root,'output/first/current.json'),'utf8')).versions.revision,13);
   const plan=JSON.parse(await readFile(join(root,'output/first/upload-manifest.json'),'utf8'));
   assert.equal(plan.publishLast,'idoly-v1/current.json');assert.equal(plan.objects.at(-1).key,plan.publishLast);
   const readMap=async release=>{

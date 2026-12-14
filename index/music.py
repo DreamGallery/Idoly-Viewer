@@ -17,7 +17,8 @@ from .unity import load_bundle
 
 
 def build_catalog(root=ROOT):
-    manifest = load(Path(os.environ.get('IDOLY_MUSIC_MANIFEST', WORK/'HoshimiToolkit/cache/OctoManifest.json')))
+    shared = root/'.local/OctoManifest.json'
+    manifest = load(Path(os.environ.get('IDOLY_MUSIC_MANIFEST', shared if shared.exists() else WORK/'HoshimiToolkit/cache/OctoManifest.json')))
     master = load(Path(os.environ.get('IDOLY_MUSIC_MASTER', WORK/'Idoly-localify/.analysis/master-fetch-full/Music.json')))
     translated_path = WORK/'Idoly-localify-translations/master/zh-Hans/Music.json'
     translated = load(translated_path) if translated_path.exists() else {}
@@ -40,7 +41,9 @@ def materialize(kind, track_id, root=ROOT):
     target = folder/('audio.flac' if kind == 'audio' else 'cover.webp')
     if target.is_file():
         return target
-    bundle = folder/'source.bundle'
+    bundle = root/'.local/media'/item['md5']/'source.bundle'
+    if not bundle.exists() and (folder/'source.bundle').is_file():
+        bundle = folder/'source.bundle'
     url = plan['urlFormat']
     for key, value in {'v': item['uploadVersionId'], 'type': 'assetbundle', 'o': item['objectName'], 'g': item['generation']}.items():
         url = url.replace('{'+key+'}', str(value))

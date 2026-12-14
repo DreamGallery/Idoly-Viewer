@@ -26,12 +26,17 @@
     "test:docker": "python3 -m unittest discover -s tests -p 'test_docker*.py' -v",
     "test:catalog": "esbuild src/story/story-search.test.ts --bundle --platform=node --format=esm --outfile=.test-build/story-search.test.js && node --test .test-build/story-search.test.js",
     "test:i18n": "esbuild src/i18n/i18n.test.ts --bundle --platform=node --format=esm --outfile=.test-build/i18n.test.js && node --test .test-build/i18n.test.js",
+    "test:replay": "esbuild src/replay/timeline.test.ts src/replay/timeline.swing.test.ts src/replay/home-motion.test.ts src/replay/story-live-cast.test.ts --bundle --platform=node --format=esm --outdir=.test-build && node --test .test-build/timeline.test.js .test-build/timeline.swing.test.js .test-build/home-motion.test.js .test-build/story-live-cast.test.js && npm run test:voice && npm run test:hometalk",
+    "test:voice": "esbuild src/shared/voice-bank.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outdir=.test-build && node --test .test-build/voice-bank.test.js",
+    "test:hometalk": "esbuild src/hometalk/*.test.ts --bundle --platform=node --format=esm --outdir=.test-build/hometalk && node --test .test-build/hometalk/*.test.js",
+    "test:mv": "esbuild src/mv/timeline.test.ts src/mv/lighting.test.ts --bundle --platform=node --format=esm --outdir=.test-build/mv && node --test .test-build/mv/*.test.js",
     "test:motion": "esbuild src/motion/page-motion.test.ts --bundle --platform=node --format=esm --packages=external --outfile=.test-build/page-motion.test.js && node --test .test-build/page-motion.test.js"
   },
   "dependencies": {
     "@ibm/plex-sans": "^1.1.0",
     "@ibm/plex-sans-jp": "^3.0.0",
     "@ibm/plex-sans-sc": "^1.1.0",
+    "@wasm-audio-decoders/ogg-vorbis": "0.1.20",
     "embla-carousel": "^8.6.0",
     "embla-carousel-wheel-gestures": "^8.1.0",
     "fflate": "^0.8.3",

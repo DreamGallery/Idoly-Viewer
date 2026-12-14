@@ -12,8 +12,15 @@ import time
 from urllib.parse import quote, urlsplit
 
 from .build import save
+from .voice_snapshot import MAX_CACHED_BANK, published_voices
 from .public_text import original_csv, original_story
 from .r2_inventory import inventory_for, verification_prefixes
+
+
+MEDIA_FIELDS = frozenset((
+    'url', 'image', 'avatar', 'chatAvatar', 'poster', 'cover', 'coverThumb',
+    'audio', 'signature', 'emblem', 'wordmark',
+))
 
 
 def public_media_base(value):
@@ -125,6 +132,8 @@ def snapshot_plan(stage, *, public_base='', prefix='idoly-v1'):
             relative = path.relative_to(stage).as_posix()
             if '\\' in relative or any(ord(c)<32 for c in relative):
                 raise ValueError('Invalid snapshot filename')
+            if relative.startswith('web/catalog/replay/') or re.fullmatch(r'media/voice/sud_vo_.*', relative):
+                raise ValueError('Refusing an unindexed replay file or per-line voice')
             category = 'media' if folder=='media' or relative.startswith('web/images/') else 'text'
             paths.append((path, relative, category))
     # Media hashes do not depend on the index. Resolve them before serializing
@@ -132,19 +141,41 @@ def snapshot_plan(stage, *, public_base='', prefix='idoly-v1'):
     for path, relative, category in paths:
         if category == 'media':
             sha = digest(path)
-            key = f'{category}/{sha}/{path.name}'
+            filename = path.name
+            if path.suffix == '.bank':
+                if not re.fullmatch(r'media/voice/[a-f0-9]{32}\.bank', relative):
+                    raise ValueError('Unexpected voice bank path')
+                # R2 custom domains cache .bin by default. Keep the original bank
+                # bytes and reserve the large variant for uncached Range reads.
+                filename = 'voice.bin' if path.stat().st_size <= MAX_CACHED_BANK else 'voice-large.bin'
+            key = f'{category}/{sha}/{filename}'
             files[relative] = key
             jobs[key] = (path,sha)
             logical_url = '/' + relative.removeprefix('web/') if relative.startswith('web/') else '/api/' + relative
             media_urls[logical_url] = (public_base + '/' + prefix if public_base else '') + '/' + quote(key, safe='/')
             progress()
 
-    def rewrite(value):
+    from .replay_snapshot import publication
+    base = public_base + '/' + prefix if public_base else ''
+    media_urls.update(published_voices(stage, files, base))
+    replay = publication(stage, base, media_urls, files, jobs)
+
+    def rewrite(value, field=''):
         if isinstance(value, list):
-            return [rewrite(item) for item in value]
+            return [rewrite(item, field) for item in value]
         if isinstance(value, dict):
-            return {key: rewrite(item) for key, item in value.items()}
-        return media_urls.get(value, value) if isinstance(value, str) else value
+            return {key: rewrite(item, key) for key, item in value.items()}
+        if isinstance(value, str) and value.startswith(('/api/media/', '/images/')) and field != 'text':
+            target = media_urls.get(value)
+            if target is not None:
+                return target
+            if value.startswith('/api/media/voice/sud_vo_') and value.endswith('.ogg'):
+                raise ValueError(f'Unresolved voice in {relative}: {value}')
+            # Restrict checks to resource fields. Story dialogue and external
+            # links are not part of the updater's local media inventory.
+            if field in MEDIA_FIELDS or field.endswith(('Url', '_url')):
+                raise ValueError(f'Unresolved media in {relative} ({field}): {value}')
+        return value
 
     for path, relative, category in paths:
         if category == 'media':
@@ -156,6 +187,8 @@ def snapshot_plan(stage, *, public_base='', prefix='idoly-v1'):
             body = original_csv(path.read_bytes().decode('utf-8-sig')).encode()
         elif relative.startswith('web/') and path.suffix == '.json':
             value = json.loads(path.read_bytes())
+            if replay and relative in ('web/data/catalog.json', 'web/data/roster.json'):
+                value['replay'] = {'schema': 1}
             if relative == 'web/data/catalog.json':
                 value['filterImages'] = {url:target for url,target in media_urls.items()
                                          if url.startswith(('/images/groups/', '/images/characters/chibi/', '/images/card-filters/'))}
@@ -200,16 +233,27 @@ def upload_batch(s3,bucket,prefix,jobs,label,workers=4,inventory=None):
                     if existing[key]!=path.stat().st_size:raise ValueError('R2 immutable object size conflict: '+key)
                     progress.finish('skipped');return
                 mime=mimetypes.guess_type(path.name)[0] or 'application/octet-stream'
-                if path.suffix=='.flac':mime='audio/flac'
-                elif path.suffix=='.mp3':mime='audio/mpeg'
-                elif path.suffix=='.m4a':mime='audio/mp4'
+                if path.suffix=='.bank':mime='application/octet-stream'
+                elif path.suffix=='.webp':mime='image/webp'
+                elif path.suffix=='.wasm':mime='application/wasm'
+                elif path.suffix=='.js':mime='text/javascript; charset=utf-8'
+                elif path.suffix=='.flac':mime='audio/flac'
                 elif path.suffix=='.csv':mime='text/csv; charset=utf-8'
                 elif path.suffix=='.json':mime='application/json; charset=utf-8'
                 elif path.suffix=='.txt':mime='text/plain; charset=utf-8'
                 elif path.name.endswith('.tar.gz'):mime='application/gzip'
                 cache_control='no-store' if key.startswith('downloads/') else 'public, max-age=31536000, immutable'
+                encoding = {}
+                compressed = re.fullmatch(r'(?:text|media)/[a-f0-9]{64}/replay\.(\w+)\.gz', key)
+                if compressed:
+                    mime = {'js': 'text/javascript; charset=utf-8', 'wasm': 'application/wasm',
+                            'json': 'application/json; charset=utf-8', 'ktx': 'image/ktx'}.get(
+                                compressed[1], 'application/octet-stream')
+                    encoding = {'ContentEncoding': 'gzip'}
+                if compressed or path.suffix == '.bank':
+                    cache_control += ', no-transform'
                 s3.upload_file(str(path),bucket,prefix+'/'+key,ExtraArgs={'ContentType':mime,
-                    'CacheControl':cache_control,'Metadata':{'sha256':sha}},Callback=progress.transfer)
+                    'CacheControl':cache_control,'Metadata':{'sha256':sha},**encoding},Callback=progress.transfer)
                 uploaded.append(key);progress.finish('uploaded')
             except Exception:progress.finish('failed');raise
         with ThreadPoolExecutor(max_workers=workers) as pool:list(pool.map(upload,jobs.items()))

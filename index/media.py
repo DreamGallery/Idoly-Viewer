@@ -8,8 +8,7 @@ import sys
 
 from .build import ROOT, WORK, load
 from .downloads import download_file
-from .audio import encode_flac, encode_audio
-from .voice_encoding import VoiceEncoding, encoding_for_bank
+from .audio import encode_flac
 from .textures import PHONE_BACKGROUND_SUFFIX, pack_phone_background, roster_image_name, select_texture, trim_wordmark
 from .unity import load_bundle
 
@@ -34,7 +33,29 @@ def select_voice_clips(clips, names):
     return selected
 
 
-def materialize(kind, name, root=ROOT, *, plan=None, cache_root=None, voice_names=None, on_download=None, voice_encoding=VoiceEncoding()):
+def original_resource(plan, bank, cache_root, *, kind='voice', on_download=None):
+    """Verify both downloaded and reused files against the current game manifest."""
+    item = plan['assets'][bank]
+    if not re.fullmatch('[a-f0-9]{32}', item['md5']):
+        raise ValueError('Invalid media digest')
+    cache = cache_root / item['md5']
+    cache.mkdir(parents=True, exist_ok=True)
+    bundle=cache/'source.bundle'
+    if bundle.is_file():
+        raw=bundle.read_bytes()
+    else:
+        url=plan['urlFormat']
+        for k,v in {'v':item['uploadVersionId'],'type':'resources' if kind=='video' else 'assetbundle','o':item['objectName'],'g':item['generation']}.items():
+            url=url.replace('{'+k+'}',str(v))
+        if not url.startswith('https://') or '{' in url:raise ValueError('Invalid manifest URL')
+        download_file(url,bundle,bank,size=item['size'],md5=item['md5'],on_download=on_download)
+        raw=bundle.read_bytes()
+    if len(raw)!=item['size'] or hashlib.md5(raw).hexdigest()!=item['md5']:
+        raise ValueError('Game resource checksum mismatch')
+    return bundle, raw
+
+
+def materialize(kind, name, root=ROOT, *, plan=None, cache_root=None, voice_names=None, on_download=None):
     # No user-supplied URLs or paths: all downloads come from the indexed manifest.
     plan=plan if plan is not None else load(root/'public/data/media-plan.json')
     if not re.fullmatch(r'[A-Za-z0-9_.-]+',name):
@@ -53,30 +74,17 @@ def materialize(kind, name, root=ROOT, *, plan=None, cache_root=None, voice_name
         raise ValueError('Asset is not referenced by this index')
     item=plan['assets'][bank]
     cache=(cache_root or root/'.local/media')/item['md5']
-    encoding=encoding_for_bank(bank,voice_encoding)
-    output_cache=encoding.cache_directory(cache) if kind=='voice' else cache
-    target=output_cache/(name+('.webp' if kind=='image' else '.mp4' if kind=='video' else encoding.extension))
+    if not re.fullmatch('[a-f0-9]{32}', item['md5']):
+        raise ValueError('Invalid media digest')
+    target=cache/(name+{'image':'.webp','video':'.mp4','voice':'.flac'}[kind])
     if target.is_file():return target
-    output_cache.mkdir(parents=True,exist_ok=True)
-    bundle=cache/'source.bundle'
-    if bundle.is_file():
-        raw=bundle.read_bytes()
-    else:
-        url=plan['urlFormat']
-        for k,v in {'v':item['uploadVersionId'],'type':'resources' if kind=='video' else 'assetbundle','o':item['objectName'],'g':item['generation']}.items():
-            url=url.replace('{'+k+'}',str(v))
-        if not url.startswith('https://') or '{' in url:raise ValueError('Invalid manifest URL')
-        download_file(url,bundle,bank,size=item['size'],md5=item['md5'],on_download=on_download)
-        raw=bundle.read_bytes()
-    if len(raw)!=item['size'] or hashlib.md5(raw).hexdigest()!=item['md5']:
-        raise ValueError('Game resource checksum mismatch')
+    bundle,raw=original_resource(plan,bank,cache.parent,kind=kind,on_download=on_download)
     def atomic(path, data):
         temp=path.with_name(path.name+'.'+str(os.getpid())+'.tmp');temp.write_bytes(data);temp.replace(path)
     if kind=='video':
         if b'ftyp' not in raw[:32]:raise ValueError('Invalid MP4 resource')
         atomic(target,raw)
         return target
-    if not bundle.exists():atomic(bundle,raw)
     from .octo_source import decrypt_bundle
     decoded=decrypt_bundle(raw,bank)
     env=load_bundle(decoded)
@@ -95,18 +103,17 @@ def materialize(kind, name, root=ROOT, *, plan=None, cache_root=None, voice_name
             picture.save(output,format='WEBP',quality=88)
         atomic(target,output.getvalue())
     else:
-        # Decode the whole bank once, keeping exact AudioClip names (not array order).
+        # Batch exports may request several clips. Interactive fallback needs only one.
         allowed=set(voice_names) if voice_names is not None else {n for n,b in plan['voices'].items() if b==bank}
         clips=[obj.read() for obj in env.objects if obj.type.name=='AudioClip']
         for output_name,clip in select_voice_clips(clips,allowed).items():
-            output=output_cache/(output_name+encoding.extension)
+            output=cache/(output_name+'.flac')
             if output.is_file():continue
             samples=clip.samples
             if len(samples)!=1:continue
             value=next(iter(samples.values()))
             if value[:4]!=b'RIFF' or value[8:12]!=b'WAVE':raise ValueError('Invalid decoded audio')
-            if encoding.codec=='flac':encode_flac(value,output)
-            else:encode_audio(value,output,encoding)
+            encode_flac(value,output)
     if not target.is_file():raise ValueError('Exact audio/image name missing from game bundle')
     return target
 
@@ -114,4 +121,4 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('kind',choices=['image','voice','video']);parser.add_argument('name')
     args=parser.parse_args()
-    print(materialize(args.kind,args.name))
+    print(materialize(args.kind,args.name, voice_names=[args.name] if args.kind == 'voice' else None))

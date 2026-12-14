@@ -1,0 +1,111 @@
+/* CostumeFittingRoomScreen / LoadingCharacter3DView, scaled from its 1080 unit canvas. */
+.scene-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  container-type: size;
+  isolation: isolate;
+  pointer-events: auto;
+}
+.scene-loading-field {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #1428ff;
+  background: #f2f2f2;
+  animation: fitting-in 200ms linear 400ms both;
+}
+.scene-loading[data-reveal='true'] .scene-loading-field {
+  animation-name: fitting-out;
+}
+.scene-loading-strip {
+  --tile: 37.314815cqmin;
+  position: absolute;
+  top: 50%;
+  margin-top: -2.083333cqmin;
+  height: 4.166667cqmin;
+  left: 0;
+  right: calc(-1 * var(--tile));
+  background: #1428ff;
+  mask-position: left center;
+  mask-size: var(--tile) 100%;
+  mask-repeat: repeat-x;
+  animation: fitting-scroll 5s linear infinite;
+}
+.scene-loading-sweep {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: calc(116cqh + 58cqw);
+  transform-origin: left bottom;
+  background: white;
+  animation: fitting-sweep 1s linear both;
+}
+.scene-loading-sweep.trail {
+  opacity: 0.698;
+}
+.scene-loading-sweep.trail + .scene-loading-sweep {
+  animation-delay: 100ms;
+}
+/* The player is already running during a fitting. Hold the strip until the
+   new model is on screen, then play a shorter wipe for repeat selections. */
+.scene-loading[data-switching='true'] .scene-loading-sweep {
+  animation-duration: 520ms;
+}
+.scene-loading[data-switching='true'] .scene-loading-sweep.trail + .scene-loading-sweep {
+  animation-delay: 52ms;
+}
+.scene-loading[data-switching='true'] .scene-loading-field {
+  animation-duration: 110ms;
+  animation-delay: 260ms;
+}
+.scene-loading[data-switching='true'][data-reveal='false'] .scene-loading-field {
+  animation: none;
+}
+@keyframes fitting-scroll {
+  to {
+    transform: translateX(calc(-1 * var(--tile)));
+  }
+}
+@keyframes fitting-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fitting-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+/* Two halves of InOutCubic. Horizontal travel is 4000/1080 of the viewport. */
+@keyframes fitting-sweep {
+  0% {
+    transform: translateX(100%) rotate(30deg);
+    animation-timing-function: cubic-bezier(0.333333, 0, 0.666667, 0);
+  }
+  50% {
+    transform: translateX(-85.185185%) rotate(30deg);
+    animation-timing-function: cubic-bezier(0.333333, 1, 0.666667, 1);
+  }
+  100% {
+    transform: translateX(-270.37037%) rotate(30deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-loading-strip,
+  .scene-loading-field {
+    animation: none;
+  }
+  .scene-loading-sweep {
+    display: none;
+  }
+}

@@ -1,11 +1,15 @@
 """One visibility rule for the main directory and pending-text view."""
 import re
 
+from .film_supplements import LOVE_INTROS
+
 
 def is_indexed_story(story, group_id, nodes):
     if story.get('masterId'):
         return True
     if story['category'] == 'hbd' and re.fullmatch(r'adv_userhbd_\d+_[a-z]+', story['id']):
+        return True
+    if story['id'] in LOVE_INTROS and nodes.get(group_id, {}).get('parent') == 'event:love':
         return True
     # The builder creates :other only for a unique, named master-backed event
     # matching this CSV event number. Individual Story rows can still be absent.

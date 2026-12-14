@@ -1,3 +1,5 @@
 -r requirements-assets.txt
 -r requirements-audio.txt
 boto3>=1.43,<2
+# UnityPy reader, released as a pure Python source distribution.
+tpk_ar==0.2.4

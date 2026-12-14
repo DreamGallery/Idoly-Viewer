@@ -1,0 +1,187 @@
+/* Allocate one visible viewport; only the panel contents scroll. */
+html:has(.panel-page-shell) {
+  overflow: hidden;
+  overscroll-behavior: none;
+  scrollbar-gutter: auto;
+}
+.page-transition:has(.panel-page-shell) {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.compact-topbar {
+  flex: none;
+  position: relative;
+}
+.workspace.panel-page-shell {
+  width: 100%;
+  max-width: 1600px;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+:is(.panel-page-shell, .mv-page-shell) > .content {
+  --panel-gutter: 24px;
+}
+.panel-page-shell > .content {
+  height: 100%;
+  max-width: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px var(--panel-gutter) 0;
+}
+.panel-navigation {
+  display: none;
+  font-size: 16px;
+}
+@media (max-width: 1200px) and (min-width: 961px) {
+  :is(.panel-page-shell, .mv-page-shell) > .content {
+    --panel-gutter: 16px;
+  }
+  .panel-page-shell > .content {
+    padding-top: 12px;
+  }
+}
+@media (max-width: 960px) {
+  /* The site handles taps on these two players. Let vertical swipes reach the page
+     instead of Unity's canvas listeners, leaving the interactive model untouched. */
+  .ht .replay-canvas canvas,
+  .mv-surface canvas {
+    pointer-events: none;
+  }
+  html:has(.panel-page-shell) {
+    overflow-y: auto;
+    overscroll-behavior-y: none;
+  }
+  .page-transition:has(.panel-page-shell) {
+    --panel-top-gap: 8px;
+    height: auto;
+    overflow: clip;
+  }
+  .workspace.panel-page-shell {
+    height: calc(100dvh - var(--panel-top-gap));
+    flex: none;
+    overflow: clip;
+    margin-top: var(--panel-top-gap);
+  }
+  .compact-topbar {
+    height: calc(48px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) max(6px, env(safe-area-inset-right)) 0
+      max(6px, env(safe-area-inset-left));
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-rows: 48px;
+    gap: 6px;
+  }
+  .compact-topbar .header-left {
+    display: contents;
+  }
+  .compact-topbar .brand-block {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: center;
+  }
+  .compact-topbar .menu-toggle {
+    grid-row: 1;
+    grid-column: 1;
+    justify-self: start;
+    padding: 0 7px;
+    min-width: 32px;
+    min-height: 44px;
+  }
+  .compact-topbar .menu-toggle > span:last-child,
+  .compact-topbar .header-resource {
+    display: none;
+  }
+  .compact-topbar .brand svg {
+    width: clamp(96px, 30vw, 124px);
+  }
+  .compact-topbar .brand {
+    min-height: 44px;
+  }
+  .compact-topbar .header-theme {
+    grid-row: 1;
+    grid-column: 3;
+    position: static;
+    justify-self: end;
+    padding: 2px;
+    gap: 0;
+  }
+  .compact-topbar .header-theme > button {
+    display: none;
+  }
+  .compact-topbar .header-theme .theme-mobile-toggle {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    color: var(--primary);
+  }
+  .compact-topbar .header-theme svg {
+    width: 15px;
+    height: 15px;
+  }
+  .compact-topbar nav {
+    display: none;
+  }
+  .compact-topbar ~ .story-menu {
+    top: calc(48px + env(safe-area-inset-top));
+  }
+  .compact-topbar ~ .menu-backdrop {
+    top: calc(48px + env(safe-area-inset-top));
+  }
+  .panel-page-shell > .content {
+    padding: 0 max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
+  :is(.panel-page-shell, .mv-page-shell) .site-footer {
+    display: none;
+  }
+  .panel-navigation {
+    display: flex;
+    position: sticky;
+    top: var(--panel-top-gap);
+    z-index: 10;
+    min-height: 44px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 4px;
+    gap: 4px;
+    flex: none;
+  }
+  .panel-page-shell .panel-navigation button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    flex: 1;
+    min-width: 0;
+    min-height: 36px;
+    border: 0;
+    background: transparent;
+    color: var(--muted-foreground);
+    padding: 6px 3px;
+    font: inherit;
+    font-size: 12px;
+    border-radius: 5px;
+  }
+  .panel-navigation button svg {
+    flex: none;
+  }
+  .panel-page-shell .panel-navigation button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .panel-page-shell .panel-navigation button[aria-current='page'] {
+    background: var(--accent);
+    color: var(--primary);
+  }
+}
+@media (max-width: 359px) {
+  .compact-topbar {
+    gap: 3px;
+  }
+}

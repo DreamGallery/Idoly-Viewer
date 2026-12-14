@@ -284,3 +284,66 @@ test('large objects and download archives are not cached; latest-five membership
   await bucket.put('large/current.json',JSON.stringify({release:'r2',versions:{versions:[]}}));cache.advance(31);
   await assert.rejects(()=>data.route(request('/api/resources/download/'+name)),{status:404});
 }));
+
+test('voice banks cache the whole source on the first cue and serve the second with no upstream request', () => fixture(async bucket => {
+  const bankPath = 'media/' + '6'.repeat(64) + '/voice.bin';
+  await bucket.put('banks/' + bankPath, '0123456789abcdef');
+  const counted = countedBucket(bucket), cache = timedCache();
+  let misses = 0;
+  const data = resources({ RESOURCES: counted.bucket, IDOLY_R2_PREFIX: 'banks' }, {
+    cache, allowMiss: async () => ++misses === 1,
+  });
+  const cue = async (value, suffix = '') => data.route(request('/' + bankPath + suffix, { headers: { Range: value } }));
+  const a = await cue('bytes=2-5');
+  assert.equal(a.status, 206);
+  assert.equal(a.headers.get('Content-Range'), 'bytes 2-5/16');
+  assert.match(a.headers.get('Cache-Control'), /no-transform/);
+  assert.equal(await a.text(), '2345');
+  const b = await cue('bytes=9-12', '?_t=1');
+  assert.equal(await b.text(), '9abc');
+  assert.equal((await cue('bytes=40-')).status, 416);
+  assert.equal(await (await data.route(request('/' + bankPath))).text(), '0123456789abcdef');
+  assert.deepEqual(counted.calls, {get: 1, head: 0});
+  assert.equal(misses, 1);
+}));
+
+test('only mapped player code runs from a release and compressed textures preserve their bytes', () => fixture(async bucket => {
+  const {gzipSync, gunzipSync} = await import('node:zlib');
+  const digest = '1'.repeat(64);
+  const asset = 'media/' + digest + '/replay.ktx.gz';
+  const wasm = 'text/' + digest + '/replay.wasm.gz';
+  await bucket.put('player/releases/r1/file-map.json', JSON.stringify({schema_version:1,files:{
+    'web/catalog/replay/Build/Replay.wasm':wasm,
+  }}));
+  const module = Uint8Array.of(0,97,115,109,1,0,0,0);
+  await bucket.put('player/' + wasm, gzipSync(module), {httpMetadata:{contentEncoding:'gzip'}});
+  const source = gzipSync('complete mips');
+  await bucket.put('player/' + asset, source, {httpMetadata:{contentEncoding:'gzip'}});
+  const cache = timedCache(), counted = countedBucket(bucket);
+  const data = resources({ RESOURCES: counted.bucket, IDOLY_R2_PREFIX: 'player' }, {cache});
+  for (const suffix of ['plan.json', 'Build/other.js', 'voice-map.json', 'models/private.json', '../secrets.txt']) {
+    await assert.rejects(() => data.route(request('/catalog/releases/r1/replay/' + suffix)), {status: 404});
+  }
+  for (const suffix of ['voice-map.json', 'secret.bank', 'voice.bank', 'unknown.bin', 'Replay.loader.js', 'foo.gz', 'x.bundle', 'voice.bank.gz']) {
+    await assert.rejects(() => data.route(request('/media/' + digest + '/' + suffix)), {status: 404});
+  }
+  assert.equal(counted.calls.get + counted.calls.head, 0);
+  for (const headers of [{}, {Range:'bytes=1-3'}]) {
+    const code = await data.route(request('/catalog/releases/r1/replay/Build/Replay.wasm', {headers}));
+    assert.equal(code.status, 200);
+    assert.equal(code.headers.get('X-Idoly-Release'), 'r1');
+    assert.equal(code.headers.get('Content-Type'), 'application/wasm');
+    assert.equal(code.headers.get('Content-Encoding'), 'gzip');
+    assert.equal(code.headers.get('Accept-Ranges'), 'none');
+    assert.deepEqual(new Uint8Array(gunzipSync(await code.arrayBuffer())), module);
+  }
+  for (const headers of [{}, {Range:'bytes=1-3'}]) {
+    const texture = await data.route(request('/' + asset, {headers}));
+    assert.equal(texture.status, 200);
+    assert.equal(texture.headers.get('Content-Type'), 'image/ktx');
+    assert.equal(texture.headers.get('Content-Encoding'), 'gzip');
+    assert.equal(texture.headers.get('Accept-Ranges'), 'none');
+    assert.equal(gunzipSync(await texture.arrayBuffer()).toString(), 'complete mips');
+  }
+  assert.deepEqual(counted.calls, {get:3,head:0});
+}));

@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { orderMessageLines, resolveMessageRoute } from './data';
+import { messageText, orderMessageLines, resolveMessageRoute } from './data';
 import type { MessageLine } from './types';
 
 const line = (id: string, nextIds: string[], choiceText = ''): MessageLine => ({
   id, nextIds, choiceText, text: id, characterId: '', stampUrl: null, imageUrl: null, phoneId: null,
+});
+
+test('message, reply and phone previews expand the manager name only on Japanese lines', () => {
+  const source = '{user}さん、\\n{user}さん！';
+  assert.equal(messageText(source), 'マネージャーさん、\nマネージャーさん！');
+  assert.equal(messageText(source, '  \n '), messageText(source));
+  assert.equal(messageText(source, '经纪人！'), '经纪人！');
+  assert.equal(messageText(source, '您好，\\n{user}'), '您好，\n{user}');
 });
 
 test('message preview follows graph order and waits for each reply', () => {

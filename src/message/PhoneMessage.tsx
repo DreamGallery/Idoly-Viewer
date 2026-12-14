@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { useEffect, useState } from 'react';
 import { GameIcon, GameSurface } from './GameUi';
+import { indexedVoice } from '../replay/voice-source';
 import { phoneTime } from './phone-editor';
 import type { MessagePhone } from './types';
 
@@ -15,7 +16,7 @@ export default function PhoneMessage({ phone, onPlay, standalone = false }: {
   const duration = indexed ?? (audioUrl ? durations.get(audioUrl) ?? (measured?.url === audioUrl ? measured.duration : undefined) : undefined);
   useEffect(() => {
     // Older snapshots have no duration; only inspect calls already shown in the conversation.
-    if (!audioUrl || duration !== undefined) return;
+    if (!audioUrl || indexedVoice(audioUrl) || duration !== undefined) return;
     const player = new Audio();
     const readDuration = () => {
       if (!Number.isFinite(player.duration) || player.duration <= 0) return;

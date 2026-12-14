@@ -14,7 +14,9 @@ from urllib3.util.retry import Retry
 
 TABLES = ('Character', 'CharacterGroup', 'Story', 'StoryPart', 'EventStory',
           'ExtraStory', 'ExtraStoryPart', 'LoveStoryEpisode', 'Card', 'CardEvolution', 'Skill', 'Music', 'PhotoAllInOne',
-          'Message', 'MessageGroup', 'Telephone', 'Setting')
+          'Message', 'MessageGroup', 'Telephone', 'Setting', 'HomeTalk', 'HomeTalkCallPattern',
+          'HomeBackground', 'AdvLiveMovie', 'Costume', 'Hair', 'OrnamentHair', 'LoveHomeAction',
+          'LoveColor', 'Stage', 'ShowcaseMusic', 'ShowcaseMusicFilter')
 REPO_PATTERN = re.compile(r'^[\w.-]+/[\w.-]+$')
 
 

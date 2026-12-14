@@ -70,6 +70,8 @@ export default {
   "原文": ["原文", "原文", "Source", "원문"],
   "取消": ["キャンセル", "取消", "Cancel", "취소"],
   "经纪人": ["マネージャー", "經紀人", "Manager", "매니저"],
+  "玩家姓名": ["プレイヤー名", "玩家姓名", "Player name", "플레이어 이름"],
+  "恢复默认玩家姓名": ["プレイヤー名を初期設定に戻す", "還原預設玩家姓名", "Reset player name", "플레이어 이름 초기화"],
   "TRANSLATION WORKSPACE": ["TRANSLATION WORKSPACE", "TRANSLATION WORKSPACE", "翻訳ワークスペース", "TRANSLATION WORKSPACE"],
   "TEXT UPDATES": ["TEXT UPDATES", "TEXT UPDATES", "テキスト更新", "TEXT UPDATES"],
   "STORY CONTENTS": ["STORY CONTENTS", "STORY CONTENTS", "ストーリー一覧", "STORY CONTENTS"],

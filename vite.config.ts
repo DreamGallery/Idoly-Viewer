@@ -9,6 +9,9 @@ import { localMusicHandler } from './server/local-music.mjs';
 // @ts-expect-error Shared source-only response filtering is implemented in JavaScript.
 import { originalStory } from './server/public-story.mjs';
 
+// @ts-expect-error Local development middleware is implemented in JavaScript.
+import { replayLocal } from './server/replay-local.mjs';
+
 // Serve mounted data directly: Vite's public-file inventory does not reliably
 // discover newly published files inside an external symlink without a restart.
 export default defineConfig(({ mode }) => {
@@ -22,6 +25,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), {
       name: 'campus-local-data',
       configureServer(server) {
+        const python = loadEnv(mode, process.cwd(), 'IDOLY_PYTHON').IDOLY_PYTHON;
+        server.middlewares.use(replayLocal(process.cwd(), python));
         server.middlewares.use(localMusicHandler(process.cwd(), loadEnv(mode, process.cwd(), 'IDOLY_MUSIC_')));
         server.middlewares.use(async (req, res, next) => {
           const url = req.url || '';
@@ -72,7 +77,12 @@ export default defineConfig(({ mode }) => {
         });
       },
     }],
-    server: { proxy: { '/api': { target: 'http://127.0.0.1:8787' } } },
+    server: {
+      watch: { ignored: ['**/.agent-local/**', '**/.local/**', '**/unity/**'] },
+      fs: { deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml',
+        '**/.git/**', '**/.agent-local/**', '**/.local/**'] },
+      proxy: { '/api': { target: 'http://127.0.0.1:8787' } },
+    },
     optimizeDeps: { exclude: ['lucide-react'] },
   };
 });

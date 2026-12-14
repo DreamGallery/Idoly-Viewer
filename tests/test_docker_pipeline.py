@@ -37,6 +37,21 @@ class MasterTests(unittest.TestCase):
 
 
 class ReleaseIdentityTests(unittest.TestCase):
+    def test_generated_avatars_do_not_change_the_container_input_fingerprint(self):
+        with tempfile.TemporaryDirectory() as folder, patch('index.runtime.ROOT', Path(folder)):
+            root = Path(folder)
+            (root / 'scripts').mkdir()
+            (root / 'scripts/build-idoly-data.py').write_bytes(b'input')
+            expected = fingerprint({})
+            avatar = root / 'public/images/characters/sd/ktn.png'
+            avatar.parent.mkdir(parents=True)
+            avatar.write_bytes(b'generated')
+            self.assertEqual(fingerprint({}), expected)
+            frame = root / 'public/images/photos/photo_frame_5.png'
+            frame.parent.mkdir(parents=True)
+            frame.write_bytes(b'fixed')
+            self.assertNotEqual(fingerprint({}), expected)
+
     def test_message_avatar_and_ui_updates_rebuild_unchanged_source_revisions(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

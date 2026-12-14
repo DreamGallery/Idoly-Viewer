@@ -1,10 +1,11 @@
+import SearchField from '../shared/SearchField';
 import { t, feedback, useLocale } from '../i18n';
 import { buildSpeakerAvatarMap, resolveSpeaker, type ChapterSpeakerAvatar } from '../shared/speaker-avatars';
 import type { IdolyVoices } from '../story/StoryChapter';
 import { taskDatePages } from './date-pages';
 import { TaskExport } from './TaskExport';
 import { exportTxt, downloadFile } from './export';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageLink } from '../motion/PageTransition';
 import PageLoading from '../motion/PageLoading';
 import { api, Auth, Github, decode, encode, Issue } from './github';
@@ -21,11 +22,13 @@ import './workbench.css';
 import {buildVoiceMap} from './voice-map';
 import { draftStorageKey, prepareLoginDraft, restoreBrowserDraft, type BrowserDraft } from './browser-drafts';
 import { ConfirmationDialog, type ConfirmationOptions } from './ConfirmationDialog';
-import { editorText } from './text-format';
+import { editorSpeakerName, editorText } from './text-format';
 import { CreateStoryTask } from './CreateStoryTask';
 import { InlineText } from './InlineText';
 import { storyDisplayTitle } from '../story/story-labels';
+import { replayBase } from '../shared/replay-assets';
 
+const StoryReplay = lazy(() => import('../replay/StoryReplay'));
 const message = (e: unknown) => e instanceof Error ? e.message : String(e);
 const taskTimestamp = (value?: string) => Date.parse(value || '') || 0;
 type EditorRowFilter = { query: string; onlyEmpty: boolean; indices: ReadonlySet<number> | null };
@@ -133,7 +136,7 @@ export function WorkbenchPage() {
   const pageTasks = currentDate?.tasks || [];
   const accessMessage = auth?.user ? '当前账号没有{repo}的写权限，协作任务已隐藏。' : '登录并拥有{repo}写权限后，可查看协作任务。';
   return <section className="work-page">
-    <header className="page-heading work-heading"><div><p className="eyebrow">{t('TRANSLATION WORKSPACE')}</p><h1>{t("翻译协作")}</h1></div><Login auth={auth} refresh={refresh} /></header>
+    <header className="page-heading work-heading"><div><h1>{t("翻译协作")}</h1></div><Login auth={auth} refresh={refresh} /></header>
     <section className="category-directory">{auth?.local&&<p className="local-notice">{t("本地协作测试 · 任务与稿件仅保存到本机，不会提交 GitHub。")}</p>}
     {error && <p className="work-error" role="alert">{feedback(error)}<button onClick={() => refresh()}>{t("重试")}</button></p>}
     {loading && animateLoading && <PageLoading/>}
@@ -142,7 +145,7 @@ export function WorkbenchPage() {
       <CompletionStats tasks={docs} login={auth.user?.login || ''} />
       {mine && <button className="back-link" onClick={() => { setMine(false); setPage(1); }}><ArrowLeft size={16} />{t("返回全部任务")}</button>}
       <div className="work-toolbar">
-        <input className="work-task-search" type="search" aria-label={t("搜索协作任务")} placeholder={t("搜索剧情标题或文件名")} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
+        <SearchField className="work-task-search" label={t("搜索协作任务")} placeholder={t("搜索剧情标题或文件名")} clearLabel={t("清空搜索")} value={search} onChange={value => { setSearch(value); setPage(1); }} />
         {!mine && <button onClick={() => { setMine(true); setPage(1); }}>{t("我的任务")}</button>}
         <label>{t("剧情分类")} <select aria-label={t("剧情分类筛选")} value={category} onChange={e => { setCategory(e.target.value); setPage(1); }}><option value="all">{t("全部分类")}</option>{Object.entries(STORY_LABELS).map(([id,name]) => <option key={id} value={id}>{t(name)}</option>)}</select></label>
         <label>{t("任务状态")} <select aria-label={t("任务状态")} value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}><option value="all">{t("全部状态")}</option>{['待翻译','翻译中','待校对','校对中','已完成'].map(s => <option key={s} value={s}>{t(s)}</option>)}</select></label>
@@ -172,24 +175,26 @@ export function WorkbenchPage() {
     </section>
   </section>;
 }
-function Speaker({ name, index, choice, title, sourceAvatar }: { name: string; index: number; choice: boolean; title: boolean; sourceAvatar?: string }) {
+function Speaker({ scriptId, row, index, sourceAvatar }: {
+  scriptId: string; row: CsvDataLine; index: number; sourceAvatar?: string;
+}) {
   const catalog = useCatalog();
-  const speaker = resolveSpeaker(catalog, name);
-  const avatar = sourceAvatar || speaker?.avatar;
-  const label = name.includes('{user}') ? t('经纪人') : name || speaker?.name || t(title ? '标题' : choice ? '选项' : '旁白');
+  const avatar = sourceAvatar || resolveSpeaker(catalog, row.name)?.avatar;
+  const label = editorSpeakerName(scriptId, row.name) ||
+    t(row.id.includes(':title:') ? '标题' : row.id.includes(':choice:') ? '选项' : '旁白');
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   return <div className="work-speaker"><span className="work-speaker-avatar">{avatar && failedUrl !== avatar ? <img src={avatar} alt="" loading="lazy" onError={() => setFailedUrl(avatar)} /> : <UserRound size={24} aria-hidden="true" />}</span><small>{t('{row} · {speaker}', {row: String(index + 1).padStart(3, '0'), speaker: label})}</small></div>;
 }
-const TranslationRow = memo(function TranslationRow({ row, index, clips, avatar, disabled, onChange, onPlay }: {
-  row: CsvDataLine; index: number; clips?: ChapterVoices['lines'][number]['clips']; avatar?: string; disabled: boolean;
-  onChange: (index: number, value: string) => void; onPlay: (audio: HTMLAudioElement) => void;
+const TranslationRow = memo(function TranslationRow({ scriptId, row, index, clips, avatar, disabled, onChange, activeVoice, selectVoice }: {
+  scriptId: string; row: CsvDataLine; index: number; clips?: ChapterVoices['lines'][number]['clips']; avatar?: string; disabled: boolean;
+  onChange: (index: number, value: string) => void; activeVoice: boolean; selectVoice: (row: number | null) => void;
 }) {
   useLocale();
   const validation = validateTranslation(row.text, row.trans);
   return <article className="work-row"><div className="work-original">
-    <Speaker sourceAvatar={avatar} name={row.name} index={index} choice={row.id.includes(':choice:')} title={row.id.includes(':title:')} />
+    <Speaker sourceAvatar={avatar} scriptId={scriptId} row={row} index={index} />
     <p>{editorText(row.text).replace(/\n+$/, '')}</p>
-    {clips && <VoicePlayer clips={clips} row={index + 1} onPlay={onPlay} />}
+    {!!clips?.length && <VoicePlayer clips={clips} row={index + 1} active={activeVoice} select={selectVoice} />}
   </div><div>
     <TranslationInput index={index} value={row.trans} disabled={disabled} validation={validation} onChange={trans => onChange(index, trans)} />
   </div></article>;
@@ -197,13 +202,9 @@ const TranslationRow = memo(function TranslationRow({ row, index, clips, avatar,
 
 export function ChapterWorkbench({ scriptId, voices, idolyVoices, speakerAvatars }: { scriptId: string; voices?: ChapterVoices; idolyVoices?: IdolyVoices; speakerAvatars?: ChapterSpeakerAvatar[] }) {
   useLocale();
+  const [preview,setPreview] = useState(false);
   const importFile = useRef<HTMLInputElement>(null);
-  const playingAudio = useRef<HTMLAudioElement | null>(null);
-  useEffect(() => () => { playingAudio.current?.pause(); }, []);
-  const playVoice = useCallback((audio: HTMLAudioElement) => {
-    if (playingAudio.current !== audio) playingAudio.current?.pause();
-    playingAudio.current = audio;
-  }, []);
+  const [activeVoice, setActiveVoice] = useState<number | null>(null);
   const [doc, setDoc] = useState<CsvTextInfo | null>(null), [sourceHash, setSourceHash] = useState(''), [auth, setAuth] = useState<Auth | null>(null), [task, setTask] = useState<DocTask | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [animateLoading, setAnimateLoading] = useState(true);
@@ -461,12 +462,13 @@ export function ChapterWorkbench({ scriptId, voices, idolyVoices, speakerAvatars
     query = query.trim();
     // Freeze matching rows until the next explicit search, so editing cannot hide the active textarea.
     const indices = query || onlyEmpty ? new Set(visibleDoc?.data.flatMap((row, i) =>
-      (!onlyEmpty || !row.trans.trim()) && (!query || [row.name, row.text, row.trans].some(text => text.includes(query))) ? [i] : [])) : null;
+      (!onlyEmpty || !row.trans.trim()) && (!query || [row.name, editorSpeakerName(scriptId, row.name), row.text, row.trans].some(text => text.includes(query))) ? [i] : [])) : null;
     setRowFilter({ query, onlyEmpty, indices });
   }
   const rows = visibleDoc?.data.flatMap((row, i) => rowFilter.indices === null || rowFilter.indices.has(i) ? [{ row, i }] : []);
   return <section className="work-editor" aria-label={t("剧情翻译编辑器")}>{authLoading && animateLoading && <PageLoading/>}<header><h2>{t("剧情文本")}</h2><Login auth={auth} refresh={refreshAuth} beforeLogin={beforeLogin} /></header>
-    <div className="work-toolbar">{auth?.local&&<p className="local-notice">{t("本地协作测试 · 所有提交保存在本机")}</p>}<span>{t('{sourceLabel} · {translated} / {total}', {sourceLabel: t(remoteLabel), translated: visibleDoc?.data.filter(r => r.trans.trim()).length || 0, total: visibleDoc?.data.length || 0})}</span><button disabled={!visibleDoc} onClick={() => run(async()=>{if(visibleDoc){const errors=validateRowsHtmlTags(visibleDoc.data);if(errors.length)throw new Error(errors.join('；'));download(toCsvText(visibleDoc, { stripTrailingBreaks: true }),scriptId+'.csv')}})}>{t("导出 CSV")}</button><button type="button" disabled={!visibleDoc || busy} onClick={() => importFile.current?.click()}>{t("导入 CSV")}</button><input ref={importFile} type="file" accept=".csv,text/csv" hidden disabled={!visibleDoc || busy} onChange={e => { const file = e.target.files?.[0]; if (file) run(() => importCsv(file)); e.target.value = ''; }} /><button disabled={!visibleDoc || busy} onClick={() => run(async () => { if (visibleDoc) { downloadFile(await exportTxt(scriptId, toCsvText(visibleDoc), remoteReady), scriptId + '.txt'); setNotice('TXT 已导出；未翻译的台词保留原文'); } })}>{t("导出 TXT")}</button>{visibleDoc && draftAvailable && <button onClick={() => download(draftAvailable, scriptId + '-旧草稿.csv')}>{t("下载旧草稿")}</button>}</div>
+    {replayBase && preview && visibleDoc && <Suspense fallback={null}><StoryReplay id={scriptId} doc={visibleDoc} work={remoteReady} voices={idolyVoices} avatars={speakerAvatarMap} close={()=>setPreview(false)}/></Suspense>}
+    <div className="work-toolbar">{replayBase && <button type="button" className="work-primary" disabled={!visibleDoc||busy} onClick={()=>{setActiveVoice(null);setPreview(true)}}>{t('剧情预览')}</button>}{auth?.local&&<p className="local-notice">{t("本地协作测试 · 所有提交保存在本机")}</p>}<span>{t('{sourceLabel} · {translated} / {total}', {sourceLabel: t(remoteLabel), translated: visibleDoc?.data.filter(r => r.trans.trim()).length || 0, total: visibleDoc?.data.length || 0})}</span><button disabled={!visibleDoc} onClick={() => run(async()=>{if(visibleDoc){const errors=validateRowsHtmlTags(visibleDoc.data);if(errors.length)throw new Error(errors.join('；'));download(toCsvText(visibleDoc, { stripTrailingBreaks: true }),scriptId+'.csv')}})}>{t("导出 CSV")}</button><button type="button" disabled={!visibleDoc || busy} onClick={() => importFile.current?.click()}>{t("导入 CSV")}</button><input ref={importFile} type="file" accept=".csv,text/csv" hidden disabled={!visibleDoc || busy} onChange={e => { const file = e.target.files?.[0]; if (file) run(() => importCsv(file)); e.target.value = ''; }} /><button disabled={!visibleDoc || busy} onClick={() => run(async () => { if (visibleDoc) { downloadFile(await exportTxt(scriptId, toCsvText(visibleDoc), remoteReady), scriptId + '.txt'); setNotice('TXT 已导出；未翻译的台词保留原文'); } })}>{t("导出 TXT")}</button>{visibleDoc && draftAvailable && <button onClick={() => download(draftAvailable, scriptId + '-旧草稿.csv')}>{t("下载旧草稿")}</button>}</div>
     {canCollaborate && draftBackups.length > 0 && <div className="work-toolbar">{draftBackups.map((draft, i) => <button key={i} onClick={() => download(draft.csv, `${scriptId}-保留草稿-${i + 1}.csv`)}>{draftBackups.length > 1 ? t('下载保留草稿 {index}', {index: i + 1}) : t('下载保留草稿')}</button>)}</div>}
     {auth?.canCollaborate && <div className="work-collaboration"><div className="work-toolbar"><select aria-label={t("协作工序")} value={role} disabled={busy} onChange={e => { setRole(e.target.value as TrackKey); setRevising(false); setRemoteReady(false); setDraftLoaded(false); }}><option value="tr">{t("翻译")}</option><option value="pr">{t("校对")}</option></select>{remoteReady && task && <><button disabled={busy || !auth?.user || task[role].state !== '待认领'} onClick={() => run(claim)}>{t(role === 'tr' ? '认领翻译' : '认领校对')}</button>{task[role].state === '完成' && !revising && <button disabled={busy || !auth?.user} onClick={() => setRevising(true)}>{t(role === 'tr' ? '修订翻译' : '修订校对')}</button>}</>}<button disabled={busy || remoteReady} onClick={() => run(connect)}>{t(remoteReady ? '已连接任务' : '连接协作任务')}</button>{task && !auth?.local && <a href={`https://github.com/${WORK_OWNER}/${WORK_REPO}/issues/${task.number}`} target="_blank" rel="noreferrer">{t('任务 #{issueNumber}', {issueNumber: task.number})}</a>}</div>
     {remoteReady && task && <><p>{t('翻译：{translationState} {translator} / 校对：{proofreadState} {proofreader}', {translationState: t(task.tr.state), translator: task.tr.user.trim() || '—', proofreadState: t(task.pr.state), proofreader: task.pr.user.trim() || '—'})}</p><div className="work-toolbar">{(['ai', 'translated', 'proofread', 'draft'] as const).map((s, i) => <button disabled={busy} key={s} onClick={() => run(() => loadStage(s))}>{t(['载入机器译文', '载入翻译稿', '载入校对稿', '恢复远端草稿'][i])}</button>)}</div>{active?.blocked && <p>{feedback(active.blockMsg)}</p>}</>}
@@ -475,8 +477,8 @@ export function ChapterWorkbench({ scriptId, voices, idolyVoices, speakerAvatars
     {canCollaborate && sourceReview && <div className="work-notice"><p>{t("原文已更新，请核对保留的译文。")}{sourceReview.archives.map((path,i) => <a key={path} href={`https://github.com/${WORK_OWNER}/${WORK_REPO}/blob/${WORK_BRANCH}/${path}`} target="_blank" rel="noreferrer"> {t('旧稿 {index}', {index: i + 1})}</a>)}</p><label><input type="checkbox" checked={sourceConfirmed} onChange={e => setSourceConfirmed(e.target.checked)} /> {t("已核对当前原文及迁移译文")}</label></div>}
     {visibleDoc ? <><div className="work-toolbar">
       <form className="work-editor-search" role="search" onSubmit={event => { event.preventDefault(); if (!searchComposing.current) applySearch(); }}>
-        <input type="search" enterKeyHint="search" aria-label={t("搜索台词")} placeholder={t("搜索角色、原文或译文")} value={search}
-          onChange={event => setSearch(event.target.value)}
+        <SearchField label={t("搜索台词")} placeholder={t("搜索角色、原文或译文")} clearLabel={t('清空搜索')} value={search}
+          onChange={value => { setSearch(value); if (!value && rowFilter.query) applySearch(''); }}
           onCompositionStart={() => { searchComposing.current = true; }}
           onCompositionEnd={() => { searchComposing.current = false; }}
           onKeyDown={event => {
@@ -485,8 +487,8 @@ export function ChapterWorkbench({ scriptId, voices, idolyVoices, speakerAvatars
           }} />
       </form>
       <button aria-pressed={rowFilter.onlyEmpty} onClick={() => applySearch(rowFilter.query, !rowFilter.onlyEmpty)}>{t("只看未翻译")}</button>
-      <span>{t("编辑自动保存到此浏览器；上传需点击「保存 GitHub 草稿」")}</span>
-    </div><div className="work-rows">{rows?.length === 0 && <p className="work-rows-empty" role="status">{t("没有匹配的台词")}</p>}{rows?.map(({ row, i }) => <TranslationRow key={i} row={row} index={i} clips={voiceMap.get(i)?.clips} avatar={speakerAvatarMap.get(row.id)} disabled={busy} onChange={editRow} onPlay={playVoice} />)}</div></> : !error && animateLoading && <PageLoading/>}
+      <span>{t(canCollaborate && !auth?.local ? "编辑自动保存到此浏览器；上传需点击「保存 GitHub 草稿」" : "修改后自动保存在此浏览器")}</span>
+    </div><div className="work-rows">{rows?.length === 0 && <p className="work-rows-empty" role="status">{t("没有匹配的台词")}</p>}{rows?.map(({ row, i }) => <TranslationRow key={i} scriptId={scriptId} row={row} index={i} clips={voiceMap.get(i)?.clips} avatar={speakerAvatarMap.get(row.id)} disabled={busy} onChange={editRow} activeVoice={activeVoice===i+1} selectVoice={setActiveVoice} />)}</div></> : !error && animateLoading && <PageLoading/>}
     {visibleDoc && canCollaborate && <footer className="work-editor-actions">{remoteReady && task && <div className="work-toolbar"><button disabled={busy || active?.activeRole !== role} onClick={() => run(() => submit(false))}>{t(auth?.local ? '保存本地协作草稿' : '保存 GitHub 草稿')}</button><button className="work-primary" disabled={busy || active?.activeRole !== role} onClick={() => run(() => submit(true))}>{t(role === 'tr' ? '完成翻译' : '完成校对')}</button></div>}
 {error && <p className="work-error" role="alert">{feedback(error)}</p>}<ActionStatus processing={processing} /></footer>}
     {auth?.canCollaborate && !auth.local && taskCreation !== null && <CreateStoryTask key={scriptId + readerIdentity}

@@ -102,6 +102,31 @@ class PublicMediaTests(unittest.TestCase):
             library = json.loads(jobs[files['web/data/music.json']][0].read_text())
             self.assertEqual(library['tracks'][0]['audio'], '/'+files['media/voice/voice.flac'])
 
+    def test_missing_local_assets_fail_before_upload_with_source_and_field(self):
+        for field, url in (
+            ('url', '/api/media/video/missing.mp4'), ('cover', '/api/media/image/missing.webp'),
+            ('chatAvatar', '/images/characters/missing.png'), ('audioUrl', '/api/media/voice/missing.flac'),
+            ('frame_url', '/images/photos/missing.png'),
+        ):
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as directory:
+                stage = self.fixture(Path(directory))
+                (stage / 'web/data/directory.json').write_text(json.dumps({'items': [{field: url}]}))
+                with self.assertRaises(ValueError) as exc:
+                    snapshot_plan(stage)
+                self.assertIn('web/data/directory.json', str(exc.exception))
+                self.assertIn(field, str(exc.exception))
+                self.assertIn(url, str(exc.exception))
+
+    def test_media_rewrite_leaves_literal_dialogue_and_external_links_untouched(self):
+        with tempfile.TemporaryDirectory() as directory:
+            stage = self.fixture(Path(directory))
+            values = [{'text': '/images/icon.png'}, {'text': '/api/media/voice/sud_vo_test.ogg'},
+                      {'url': 'https://official.test/image.png'}]
+            (stage / 'web/data/directory.json').write_text(json.dumps(values))
+            files, jobs = snapshot_plan(stage)
+            published = jobs[files['web/data/directory.json']][0]
+            self.assertEqual(json.loads(published.read_text()), values)
+
     def test_filter_image_urls_change_only_when_image_content_changes(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)
@@ -177,7 +202,7 @@ class OriginalRuntimeTests(unittest.TestCase):
     def test_changing_media_origin_creates_a_new_index_without_a_game_update(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with patch('index.runtime.sync_repo', return_value=(root/'source', 'a'*40)), patch('index.runtime.fetch_master', return_value=(root/'master', {})), patch('index.runtime.update_manifest', return_value={'revision': 1}), patch('index.runtime.digest', return_value='manifest-hash'), patch('index.runtime.build_snapshot'), patch('index.runtime.prepare_archives', return_value={'versions': []}):
+            with patch('index.runtime.replay_kit.verify', return_value='kit'), patch('index.runtime.sync_repo', return_value=(root/'source', 'a'*40)), patch('index.runtime.fetch_master', return_value=(root/'master', {})), patch('index.runtime.update_manifest', return_value={'revision': 1}), patch('index.runtime.digest', return_value='manifest-hash'), patch('index.runtime.build_snapshot'), patch('index.runtime.prepare_archives', return_value={'versions': []}):
                 for origin in ['https://first.example.test', 'https://second.example.test']:
                     run_once(root, env={'IDOLY_R2_PUBLIC_BASE_URL': origin}, prepare_only=True)
             releases = list((root/'releases').glob('*/complete.json'))

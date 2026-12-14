@@ -12,16 +12,16 @@ import subprocess
 import sys
 import time
 
-from .voice_encoding import VoiceEncoding, encoding_for_bank, load_voice_encoding
+from . import replay_kit, replay_pipeline
+from .voice_snapshot import SCHEMA as BANK_SCHEMA, add_bank, prepare_bank, setup_headers
 from .build import ROOT, build, load, save
 from .game_archive import prepare_archives
 from .master_source import fetch_master, REPO_PATTERN
 from .media import materialize
-from .audio import audio_duration_ms
 from .message_index import add_phone_durations
 from .music_index import music_index
 from .octo_source import update_manifest
-from .publish import connect, digest, read_current, publish, Progress, public_media_base
+from .publish import connect, digest, read_current, publish, Progress, public_media_base, snapshot_plan
 from .public_text import original_csv
 from .downloads import download_bytes
 
@@ -59,23 +59,48 @@ def sync_repo(root,name,repository,branch,token):
     return target,git(['-C',str(target),'rev-parse','HEAD'])
 
 
-def seed_images(web):
-    # Explicitly selected public artwork only; no generated data or local auth.
-    source=ROOT/'public/images'
-    if source.exists(): shutil.copytree(source,web/'images',dirs_exist_ok=True)
+def fixed_images():
+    # The release identity and the snapshot must include the same files even
+    # when a developer checkout also has downloaded art or generated avatars.
+    source = ROOT / 'public/images'
+    for pattern in ('background/ip-pattern.png', 'card-filters/*.png', 'photos/photo_frame_5.png', 'message-ui/*.png'):
+        for image in sorted(source.glob(pattern)):
+            if image.is_symlink() or not image.is_file() or not image.resolve().is_relative_to(source.resolve()):
+                raise ValueError('Unexpected UI symlink')
+            yield image
+
+
+def seed_images(web, cache):
+    for image in fixed_images():
+        target = web / image.relative_to(ROOT / 'public')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(image, target)
+    cache.mkdir(parents=True, exist_ok=True)
     portraits=load(ROOT/'deploy/docker/character-portraits.json')
     save(web/'data/character-portraits.json',portraits)
     for record in portraits.values():
         for image in record['images']:
             path=web/image['url'].lstrip('/')
-            if path.exists(): continue
+            expected = image['sha256']
+            if not re.fullmatch('[a-f0-9]{64}', expected) or not path.resolve().is_relative_to(web.resolve()):
+                raise ValueError('Invalid portrait mapping')
+            saved = cache / expected
+            source_path = ROOT / 'public' / image['url'].lstrip('/')
+            known = next((p for p in (saved, source_path)
+                          if p.is_file() and not p.is_symlink() and digest(p) == expected), None)
+            if known:
+                link_file(known, path)
+                continue
             url=image['source']
             if not url.startswith('https://idolypride.jp/'):
                 raise ValueError('Unexpected portrait source')
             content=download_bytes(url,'Official portrait '+path.name)
             if hashlib.sha256(content).hexdigest()!=image['sha256']:
                 raise ValueError('Official portrait changed; review its source mapping before publication')
-            path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(content)
+            temp = saved.with_suffix('.tmp')
+            temp.write_bytes(content)
+            temp.replace(saved)
+            link_file(saved, path)
 
 
 def link_file(source,dest):
@@ -85,7 +110,7 @@ def link_file(source,dest):
     except OSError:shutil.copyfile(source,dest)
 
 
-def materialize_snapshot(root,stage,manifest,workers,voice_encoding=VoiceEncoding()):
+def materialize_snapshot(root,stage,manifest,workers):
     from PIL import Image
     web=stage/'web';plan=load(web/'data/media-plan.json')
     assets={item['name']:item for item in manifest['assetBundleList'] if item.get('state')!=4}
@@ -103,8 +128,11 @@ def materialize_snapshot(root,stage,manifest,workers,voice_encoding=VoiceEncodin
             if name not in plan['images']:plan['images'].append(name)
         elif not (web/path).is_file():
             raise ValueError('No source for UI artwork: '+path)
-    # One job per bank: media.materialize writes all referenced AudioClips at once.
-    voices={};phone_durations={}
+    # Dialogue stays in the original bank. Only standalone music and
+    # non-voice assets pass through the legacy media decoder.
+    voices = {}
+    phone_durations = {}
+    refs = {}
     for name,bank in plan['voices'].items():voices.setdefault(bank,[]).append(name)
     jobs=[('image',name,[name]) for name in plan['images']]
     jobs += [('voice',names[0],names) for names in voices.values()]
@@ -114,23 +142,32 @@ def materialize_snapshot(root,stage,manifest,workers,voice_encoding=VoiceEncodin
             kind,name,names=job
             try:
                 bank=plan['voices'][name] if kind=='voice' else plan['videos'][name] if kind=='video' else plan.get('imageSources',{}).get(name,name)
-                encoding=encoding_for_bank(bank,voice_encoding)
-                extension={'image':'.webp','voice':encoding.extension,'video':'.mp4'}[kind]
-                cached=root/'cache/media'/plan['assets'][bank]['md5']
-                if kind=='voice':cached=encoding.cache_directory(cached)
-                reused=all((cached/(item+extension)).is_file() for item in names)
-                if kind=='voice':
-                    name=next((item for item in names if not (cached/(item+extension)).is_file()),name)
-                first=materialize(kind,name,plan=plan,cache_root=root/'cache/media',voice_names=names if kind=='voice' else None,on_download=progress.transfer,voice_encoding=voice_encoding)
+                cache = root / 'cache/media'
+                directory = cache / plan['assets'][bank]['md5']
+                if kind == 'voice' and bank.startswith('sud_vo_'):
+                    reused = (directory / 'voice-ranges.json').is_file()
+                    source, cues = prepare_bank(plan, cache, bank, names, progress.transfer)
+                    progress.finish('cached' if reused else 'completed')
+                    return source, cues
+                extension = {'image': '.webp', 'voice': '.flac', 'video': '.mp4'}[kind]
+                reused = all((directory / (item + extension)).is_file() for item in names)
+                first = materialize(kind, name, plan=plan, cache_root=cache,
+                                    voice_names=names if kind == 'voice' else None,
+                                    on_download=progress.transfer)
                 for item in names:
-                    file=first.parent/(item+extension)
-                    if not file.is_file(): raise ValueError('Referenced media was not decoded: '+item)
-                    if kind=='voice' and bank.startswith('sud_vo_phone_'):
-                        phone_durations[item]=audio_duration_ms(file)
-                    link_file(file,stage/'media'/kind/file.name)
+                    file = first.parent / (item + extension)
+                    if not file.is_file():
+                        raise ValueError('Referenced media was not decoded: ' + item)
+                    link_file(file, stage / 'media' / kind / file.name)
                 progress.finish('cached' if reused else 'completed')
             except Exception:progress.finish('failed');raise
-        with ThreadPoolExecutor(max_workers=workers) as pool:list(pool.map(process,jobs))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for result in pool.map(process, jobs):
+                if result:
+                    add_bank(stage, *result, refs, phone_durations, link_file)
+    if refs:
+        setup_headers(root / 'cache/media', web)
+        save(stage / 'voice-index.json', refs)
     add_phone_durations(web/'data',phone_durations)
     for relative,name in ui_assets.items():
         file=stage/'media/image'/(name+'.webp')
@@ -158,18 +195,22 @@ def add_music_snapshot(stage,master,translations,manifest):
     print(f"Updater: indexed {len(catalog['tracks'])} songs with game jackets; audio uses verified FLAC 8",flush=True)
 
 
-def build_snapshot(root,stage,master,toolkit,source,translations,manifest,workers=2,with_media=True,voice_encoding=VoiceEncoding()):
+def build_snapshot(root,stage,master,toolkit,source,translations,manifest,workers=2,with_media=True,*,replay=None):
     web=stage/'web';web.mkdir(parents=True,exist_ok=True)
-    seed_images(web)
+    seed_images(web, root / 'cache/portraits')
     subprocess.run([sys.executable,str(ROOT/'scripts/build-idoly-data.py'),
         '--master',str(master),'--toolkit',str(toolkit),'--source',str(source),
         '--translations',str(translations),'--output',str(web/'data'),
         '--report',str(stage/'data-validation.json'),'--original-only'],check=True)
     if load(stage/'data-validation.json')['warnings']:
         raise ValueError('Translated script validation failed; inspect this release data-validation.json before publication')
-    build(master,toolkit,source,translations,web/'data',report=stage/'index-report.json',history_cache=None,voice_extension=voice_encoding.extension)
+    build(master,toolkit,source,translations,web/'data',report=stage/'index-report.json',history_cache=None)
     add_music_snapshot(stage,master,translations,manifest)
-    if with_media:materialize_snapshot(root,stage,manifest,workers,voice_encoding)
+    if with_media:
+        if replay:
+            replay_pipeline.prepare(root, stage, master, toolkit / 'cache/OctoManifest.json',
+                                    manifest, workers, **replay)
+        materialize_snapshot(root, stage, manifest, workers)
     catalog=load(web/'data/catalog.json')
     for story in catalog['stories']:
         relative=Path(story['path'])
@@ -194,8 +235,9 @@ def fingerprint(inputs):
                 recipe.update(path.relative_to(ROOT).as_posix().encode());recipe.update(path.read_bytes())
     recipe.update((ROOT/'scripts/build-idoly-data.py').read_bytes())
     # Intentional fixed UI artwork updates also trigger a release.
-    for path in sorted((ROOT/'public/images').rglob('*')):
-        if path.is_file():recipe.update(path.relative_to(ROOT).as_posix().encode());recipe.update(path.read_bytes())
+    for path in fixed_images():
+        recipe.update(path.relative_to(ROOT).as_posix().encode())
+        recipe.update(path.read_bytes())
     return hashlib.sha256(json.dumps([inputs,recipe.hexdigest()],sort_keys=True).encode()).hexdigest()
 
 
@@ -245,8 +287,9 @@ def run_once(root,env=os.environ,prepare_only=False):
     previous=root/'releases'/remote['release'] if remote else None
     if previous and not (previous/'complete.json').is_file():
         raise ValueError('Remote release exists but local updater baseline is missing; restore its runtime volume or use a fresh R2 prefix')
-    voice_encoding=load_voice_encoding(root,env)
-    print(f'Updater: dialogue encoding: {voice_encoding.label}; music: FLAC 8',flush=True)
+    kit = Path(env.get('IDOLY_REPLAY_INPUTS') or root / 'replay-inputs')
+    kit_id = replay_kit.verify(kit)
+    print('Updater: original voice banks with indexed ranges; music: FLAC 8',flush=True)
     print('Updater: syncing text repositories',flush=True)
     source,source_commit=sync_repo(root/'repos','source',env.get('IDOLY_SOURCE_REPO','DreamGallery/Hoshimi-Adv'),env.get('IDOLY_SOURCE_BRANCH','main'),token)
     translations,translation_commit=sync_repo(root/'repos','translations',env.get('IDOLY_TRANSLATION_REPO','DreamGallery/Idoly-localify-translations'),env.get('IDOLY_TRANSLATION_BRANCH','main'),token)
@@ -256,7 +299,7 @@ def run_once(root,env=os.environ,prepare_only=False):
     shutil.copyfile(ROOT/'vendor/hoshimi/src/adv_csv.py',toolkit/'src/adv_csv.py')
     print('Updater: checking Octo resource manifest',flush=True)
     manifest=update_manifest(toolkit/'cache/OctoManifest.json',env)
-    inputs={'voice_encoding':voice_encoding.to_dict(),'source':source_commit,'translations':translation_commit,'master':master_info,'octo':digest(toolkit/'cache/OctoManifest.json'),
+    inputs={'replay_kit':kit_id,'voice_banks':BANK_SCHEMA,'source':source_commit,'translations':translation_commit,'master':master_info,'octo':digest(toolkit/'cache/OctoManifest.json'),
             'public_media_base':public_base,'r2_prefix':env.get('IDOLY_R2_PREFIX','idoly-v1'),'text_policy':'original-only'}
     identity=fingerprint(inputs)
     if previous and load(previous/'complete.json')['fingerprint']==identity:
@@ -266,20 +309,36 @@ def run_once(root,env=os.environ,prepare_only=False):
     release=f'idoly-r{manifest["revision"]}-{identity[:16]}'
     stage=root/'releases'/release
     workers=max(1,min(8,int(env.get('IDOLY_DOWNLOAD_WORKERS','2'))))
-    if not (stage/'complete.json').exists():
+    marker = stage / 'complete.json'
+    base = remote['release'] if remote else None
+    if stage.is_symlink() or marker.is_symlink():
+        raise ValueError('Unsafe local release path')
+    ready = load(marker) if marker.exists() else None
+    if marker.exists() and (not isinstance(ready, dict) or ready.get('fingerprint') != identity):
+        raise ValueError('Local release fingerprint does not match its inputs')
+    if ready is None:
         if stage.exists():shutil.rmtree(stage)
         stage.mkdir(parents=True)
         print('Updater: generating index and materializing referenced website media',flush=True)
-        build_snapshot(root,stage,master,toolkit,source,translations,manifest,workers,voice_encoding=voice_encoding)
+        build_snapshot(root,stage,master,toolkit,source,translations,manifest,workers,
+                       replay=dict(inputs=kit, kit_id=kit_id, master_info=master_info, previous=previous))
+    if prepare_only:
+        # Without R2 we cannot know which game snapshot to diff. Validate all
+        # browser files now, but let the publishing run bind the real baseline.
+        if ready is None or not (stage / 'file-map.json').is_file():
+            snapshot_plan(stage, public_base=public_base, prefix=inputs['r2_prefix'])
+        if ready is None:
+            save(marker, {'fingerprint': identity, 'inputs': inputs, 'offline': True, 'base_release': None})
+        print('Updater: local website snapshot prepared; no R2 upload: '+release,flush=True)
+        return
+    if ready is None or ready.get('offline') is True:
         print('Updater: preparing full-game increment',flush=True)
         versions=prepare_archives(root,stage,manifest,previous,workers)
-        save(stage/'complete.json',{'fingerprint':identity,'inputs':inputs,'base_release':remote['release'] if remote else None})
+        save(marker, {'fingerprint':identity,'inputs':inputs,'base_release':base})
     else:
-        if load(stage/'complete.json').get('base_release')!=(remote['release'] if remote else None):
+        if ready.get('base_release') != base:
             raise ValueError('Prepared release baseline no longer matches remote current')
         versions=load(stage/'resource-versions.json')
-    if prepare_only:
-        print('Updater: complete local snapshot prepared; no R2 upload: '+release,flush=True);return
     publish(s3,bucket,prefix,stage,versions,etag,root/'downloads',max(1,min(8,int(env.get('IDOLY_UPLOAD_WORKERS','4')))),public_base=public_base)
     save(root/'last-success.json',{'release':release,'fingerprint':identity,'at':int(time.time())})
     cleanup_local_releases(root,release)
@@ -298,7 +357,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root',type=Path,default=Path(os.getenv('IDOLY_RUNTIME_ROOT','/runtime')))
     parser.add_argument('--once',action='store_true')
-    parser.add_argument('--prepare-only',action='store_true',help='One local preparation run; never upload or advance the published baseline')
+    parser.add_argument('--prepare-only',action='store_true',help='Prepare website files locally, without accessing R2 or changing the game archive baseline')
     args=parser.parse_args();args.root.mkdir(parents=True,exist_ok=True)
     interval=max(60,int(os.getenv('IDOLY_UPDATE_INTERVAL','21600')))
     with (args.root/'update.lock').open('a') as lock:

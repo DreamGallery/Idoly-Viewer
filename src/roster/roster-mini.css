@@ -1,0 +1,313 @@
+.roster-details:has(.roster-mini) {
+  --mini-width: clamp(156px, 18vw, 238px);
+  --mini-tool: 34px;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 0;
+  padding-bottom: 0;
+  align-items: center;
+}
+.roster-details:has(.roster-mini) .roster-biography {
+  grid-area: 1 / 2;
+  align-self: start;
+  width: clamp(180px, 22vw, 312px);
+  margin-inline-end: clamp(25px, 3.4vw, 52px);
+}
+.roster-details:has(.roster-mini) .roster-biography p {
+  margin-top: 12px;
+  line-height: 1.85;
+}
+.roster-details:has(.roster-mini) .roster-facts {
+  grid-area: 1 / 3;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+.roster-details:has(.roster-mini) .roster-facts > div {
+  margin: 0;
+  padding: 0 0 10px;
+}
+/* Extra room during the exit can unwrap a school name or a preference.
+   Reserve its second line so neither the row nor the page moves vertically. */
+@media (min-width: 841px) {
+  .roster-details:has(.roster-mini) .roster-fact-wide dd {
+    line-height: 1.5;
+    min-height: 2lh;
+  }
+}
+.roster-mini {
+  display: contents;
+  color: var(--roster-accent);
+}
+.roster-mini-stage {
+  grid-area: 1 / 1;
+  width: var(--mini-width);
+  min-width: 0;
+  margin-inline-end: clamp(7px, 1vw, 16px);
+  transition:
+    width 350ms cubic-bezier(0.22, 0.8, 0.32, 1),
+    margin-inline-end 350ms cubic-bezier(0.22, 0.8, 0.32, 1);
+  display: grid;
+  grid-template-columns: var(--mini-tool) minmax(0, 1fr);
+  align-self: stretch;
+  align-items: center;
+}
+.roster-mini-tools {
+  display: grid;
+  align-self: start;
+  gap: 8px;
+}
+.roster-mini-settings {
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms ease-out,
+    visibility 180ms;
+}
+.roster-mini[data-shown='false'] .roster-mini-settings {
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.8);
+}
+.roster-mini[data-shown='false'] .roster-mini-stage {
+  width: 0;
+  margin-inline-end: 0;
+  transition:
+    width 310ms 190ms ease-in-out,
+    margin-inline-end 310ms 190ms ease-in-out;
+}
+@media (max-width: 1060px) {
+  .roster-details:has(.roster-mini) .roster-facts {
+    gap: 12px;
+  }
+  .roster-details:has(.roster-mini) :is(.roster-facts dd, .roster-biography p) {
+    font-size: 14px;
+  }
+}
+@media (max-width: 840px) {
+  .roster-details:has(.roster-mini) .roster-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px 14px;
+  }
+  .roster-details:has(.roster-mini) .roster-fact-wide {
+    grid-column: 1 / -1;
+    display: grid;
+    align-items: baseline;
+    grid-template-columns: 29% minmax(0, 1fr);
+    gap: 10px;
+  }
+  .roster-details:has(.roster-mini) .roster-fact-wide dt {
+    margin: 0;
+  }
+}
+.roster-mini button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.roster-mini-window {
+  position: relative;
+  width: 100%;
+  /* Collapse the clipping window horizontally, keeping the same ground line. */
+  height: calc((var(--mini-width) - var(--mini-tool)) * 1.13);
+  overflow-x: clip;
+}
+.roster-mini-figure {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: calc(var(--mini-width) - var(--mini-tool));
+  aspect-ratio: 1 / 1.13;
+  overflow: clip;
+  border-radius: 10px;
+  mask-image: linear-gradient(to right, transparent, black 12%);
+  transition: opacity 150ms ease-out;
+}
+.roster-mini-figure:disabled {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms 100ms ease-in;
+}
+.roster-mini-figure canvas:not([hidden]) {
+  position: absolute;
+  bottom: -3%;
+  left: -9%;
+  width: 118%;
+  height: auto;
+  display: block;
+  pointer-events: none;
+}
+.roster-mini :is(.roster-mini-tools button, .roster-mini-step, .roster-mini-figure span) {
+  border-radius: 50%;
+  border: 1px solid var(--roster-rule);
+  background: var(--roster-surface);
+  height: var(--mini-tool);
+  width: var(--mini-tool);
+  color: var(--roster-accent);
+}
+.roster-mini .roster-mini-figure span {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  border-radius: 18px;
+  width: 76px;
+}
+.roster-mini-figure:has(canvas[data-motion]) .roster-mini-loading {
+  visibility: hidden;
+}
+.roster-mini-loading {
+  animation:
+    mini-loading 0.8s 0.18s linear infinite,
+    mini-reveal 0.18s step-end;
+}
+@keyframes mini-loading {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes mini-reveal {
+  from {
+    opacity: 0;
+  }
+}
+.roster-mini-settings svg {
+  transition: transform 320ms cubic-bezier(0.34, 0, 0.26, 1);
+}
+.roster-mini-settings[aria-expanded='true'] svg {
+  transform: rotate(45deg);
+}
+.roster-mini-reveal {
+  grid-area: 2 / 1 / 3 / -1;
+  margin-top: var(--profile-gap);
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 340ms 20ms cubic-bezier(0.34, 0, 0.26, 1),
+    opacity 210ms cubic-bezier(0.32, 0, 0.36, 1);
+}
+.roster-mini-reveal[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 280ms cubic-bezier(0.22, 0.8, 0.32, 1),
+    opacity 200ms 35ms ease-out;
+}
+.roster-mini-clip {
+  min-height: 0;
+  overflow: clip;
+}
+.roster-mini-panel {
+  --slots: 10;
+  display: grid;
+  grid-template-columns: var(--mini-tool) minmax(0, 1fr) var(--mini-tool);
+  align-items: center;
+  gap: 10px;
+  padding-block: 16px;
+  border-top: 1px solid var(--roster-rule);
+  color: var(--roster-ink);
+}
+.roster-mini-panel > * {
+  transform: translateY(-10px);
+  transition: transform 240ms ease-in-out;
+}
+.roster-mini-reveal[data-open='true'] .roster-mini-panel > * {
+  transform: translateY(0);
+}
+.roster-mini-rail {
+  overflow: clip;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.roster-mini-clothes {
+  display: flex;
+  padding-block: 5px;
+}
+.roster-mini-clothes button {
+  position: relative;
+  flex: 0 0 calc(100% / var(--slots));
+  min-width: 0;
+  padding: 7px 9px;
+  grid-template-rows: 60px auto;
+  align-content: start;
+  gap: 6px;
+  font-size: 12px;
+  isolation: isolate;
+}
+.roster-mini-clothes button::before {
+  content: '';
+  position: absolute;
+  inset: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  z-index: -1;
+}
+.roster-mini-clothes button:focus-visible {
+  outline-offset: -3px;
+  border-radius: 12px;
+}
+.roster-mini-clothes img {
+  max-width: 100%;
+  width: 60px;
+  aspect-ratio: 1;
+  object-fit: contain;
+  pointer-events: none;
+}
+.roster-mini-clothes span {
+  grid-row: 2;
+  line-height: 1.4;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.roster-mini-clothes svg {
+  position: absolute;
+  top: 5px;
+  right: 9px;
+  padding: 2px;
+  border-radius: 50%;
+  color: var(--roster-surface);
+  background: var(--roster-accent);
+}
+.roster-mini-tools button[aria-expanded='true'],
+.roster-mini-clothes button[aria-pressed='true']::before {
+  border-color: var(--roster-accent);
+  background: var(--roster-wash);
+}
+.roster-mini-clothes button[aria-pressed='true'] {
+  color: var(--roster-accent);
+  font-weight: 600;
+}
+.roster-mini-step:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+@media (hover: hover) {
+  .roster-mini-tools button:hover,
+  .roster-mini-step:enabled:hover,
+  .roster-mini-clothes button:hover::before {
+    background: var(--roster-wash);
+  }
+}
+@media (max-width: 1210px) {
+  .roster-mini-panel {
+    --slots: 8;
+  }
+}
+@media (max-width: 980px) {
+  .roster-mini-panel {
+    --slots: 7;
+  }
+}
+@media (max-width: 860px) {
+  .roster-mini-panel {
+    --slots: 6;
+  }
+}

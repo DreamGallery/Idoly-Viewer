@@ -1,0 +1,531 @@
+.replay-stage {
+  isolation: isolate;
+  position: relative;
+  container-type: inline-size;
+  flex: none;
+  overflow: hidden;
+  background: linear-gradient(#cfd9eb, #edf1fb);
+  color: #fff;
+  box-shadow: 0 16px 50px #06102a30;
+}
+.replay-buffer {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  z-index: 5;
+}
+.replay-film,
+.replay-film video,
+.replay-film-surface,
+.replay-film-retry {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+}
+.replay-film {
+  background: #000;
+  z-index: 6;
+}
+.replay-film:not([hidden]) ~ .replay-error {
+  z-index: 7;
+}
+.replay-film video {
+  object-fit: contain;
+}
+.replay-modal .replay-film .replay-film-surface,
+.replay-modal .replay-film .replay-film-retry {
+  background: transparent;
+  border-radius: 0;
+  box-shadow:none;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+.replay-modal .replay-film .replay-film-retry {
+  background: #081028c0;
+}
+.replay-stage.love {
+  --stage-ratio: 9 / 16;
+}
+.replay-stage.love[data-resolution='test'] {
+  --stage-ratio: 1344 / 2992;
+}
+.replay-stage.home {
+  width: 100%;
+  aspect-ratio: 9/16;
+  border-radius: 16px;
+}
+.replay-scene,
+.replay-bg,
+.replay-canvas,
+.replay-canvas canvas,
+.replay-fade,
+.replay-scene:after,
+.replay-options {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.replay-scene {
+  padding: 0;
+  display: block;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  text-align: center;
+  overflow: hidden;
+}
+.replay-bg {
+  object-fit: cover;
+  max-width: none;
+}
+.replay-fade {
+  background: black;
+}
+.replay-scene:after {
+  content: '';
+  background: linear-gradient(transparent 70%, #10112059);
+  pointer-events: none;
+}
+.wide .replay-scene:after {
+  opacity: 0;
+  background: var(--adv-cover, none) bottom/100% 32.4% no-repeat;
+}
+.wide:focus-within .replay-scene:after {
+  opacity: 0.18;
+}
+.replay-caption {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: pre-line;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.replay-stage .replay-scene {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.replay-stage .replay-scene:disabled {
+  /* The outgoing wipe reveals the first frame before advancing is enabled. */
+  opacity: 1;
+  cursor: default;
+}
+.replay-lines,
+.replay-main,
+.replay-source {
+  display: block;
+}
+.wide .replay-caption {
+  /* Anchor the last baseline so annotations and extra lines only grow upwards. */
+  bottom: 11.815%;
+  width: 81.5625%;
+  left: 9.0625%;
+  font-size: 2.8125cqw;
+  letter-spacing: 0.16em;
+  line-height: 1.31;
+  color: white;
+}
+.wide .replay-caption[data-language='translation'] {
+  font-family: ReplayHan, 'IBM Plex Sans JP', 'PingFang SC', sans-serif;
+  letter-spacing: 0.06em;
+}
+.wide :is(.replay-caption, .reply-copy)[data-language='original'],
+.wide .replay-source,
+.wide .replay-main > [lang='ja'] {
+  font-family: 'IBM Plex Sans JP', 'Hiragino Sans', sans-serif;
+  font-weight: 600;
+}
+.wide .replay-caption[data-language='original'] .replay-main {
+  /* Keep the script's 25–27 full-width characters on one line, including
+     letter spacing and rounding at fractional viewport sizes. */
+  margin-inline: -1.4em;
+  padding-inline-start: 0.16em;
+  position: relative;
+  top: 0.12em;
+}
+.wide .replay-caption[data-recorded-spacing] .replay-main {
+  position: relative;
+  top: 0.042cqw;
+}
+.wide .replay-caption[data-dim='true'] .replay-lines {
+  color: #b2b2b2;
+}
+.replay-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: max-content;
+  max-width: 100%;
+  align-items: start;
+  line-height: 1.08;
+}
+.replay-pair + .replay-pair {
+  margin-top: 0.065em;
+}
+.replay-pair .replay-source {
+  justify-self: center;
+  text-align: center;
+}
+.replay-pair .replay-main {
+  justify-self: start;
+}
+.wide .replay-pair {
+  margin-inline: auto;
+}
+.wide .replay-pair .replay-main {
+  line-height: 1.31;
+  justify-self: center;
+}
+.wide .replay-caption .replay-lines {
+  width: 100%;
+}
+.wide .replay-source {
+  letter-spacing: 0.12em;
+  margin-bottom: -0.17em;
+}
+/* Thick text strokes form long miters at acute corners. Sample a circle
+   behind the glyphs instead, with a radius relative to each line's font. */
+.wide .replay-caption :where(.replay-main, .replay-source, b) {
+  --outline-color: #000;
+  --outline: 0.024em var(--outline-color);
+  --outline-radius: 0.102em;
+  --outline-x: calc(var(--outline-radius) * 0.924);
+  --outline-y: calc(var(--outline-radius) * 0.383);
+  --outline-diagonal: calc(var(--outline-radius) * 0.707);
+  text-shadow:
+    var(--outline-radius) 0 var(--outline),
+    var(--outline-x) var(--outline-y) var(--outline),
+    var(--outline-diagonal) var(--outline-diagonal) var(--outline),
+    var(--outline-y) var(--outline-x) var(--outline),
+    0 var(--outline-radius) var(--outline),
+    calc(-1 * var(--outline-y)) var(--outline-x) var(--outline),
+    calc(-1 * var(--outline-diagonal)) var(--outline-diagonal) var(--outline),
+    calc(-1 * var(--outline-x)) var(--outline-y) var(--outline),
+    calc(-1 * var(--outline-radius)) 0 var(--outline),
+    calc(-1 * var(--outline-x)) calc(-1 * var(--outline-y)) var(--outline),
+    calc(-1 * var(--outline-diagonal)) calc(-1 * var(--outline-diagonal)) var(--outline),
+    calc(-1 * var(--outline-y)) calc(-1 * var(--outline-x)) var(--outline),
+    0 calc(-1 * var(--outline-radius)) var(--outline),
+    var(--outline-y) calc(-1 * var(--outline-x)) var(--outline),
+    var(--outline-diagonal) calc(-1 * var(--outline-diagonal)) var(--outline),
+    var(--outline-x) calc(-1 * var(--outline-y)) var(--outline),
+    0 0.05em 0.03em var(--outline-color);
+}
+.wide .replay-caption .replay-source {
+  --outline-radius: 0.11em;
+}
+.wide .replay-caption b {
+  --outline-color: #fff;
+  --outline-radius: 0.135em;
+  position: absolute;
+  top: calc(100% + 2.565cqw);
+  left: 50.19%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-block: 0.25em;
+  font-size: 1.66667cqw;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding-inline-start: 0.08em;
+  color: black;
+}
+.wide .replay-caption[data-language='original'] b {
+  /* Plex JP's CJK ink sits 0.07em above the center of its line box. */
+  margin-top: 0.07em;
+}
+.wide .replay-caption[data-paired='true'] b {
+  letter-spacing: 0.12em;
+}
+.replay-engine,
+.replay-error {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  left: 10px;
+  background: #0a102970;
+  padding: 5px 9px;
+  border-radius: 4px;
+  font: 11px/1.2 system-ui;
+  color: #fff;
+  pointer-events: none;
+}
+.replay-engine[data-ready='true'] {
+  opacity: 0;
+}
+.replay-error {
+  top: 40px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .replay-canvas {
+    transform: none !important;
+  }
+}
+.home .replay-caption {
+  left: 8.33%;
+  width: 83.34%;
+  bottom: 16.67%;
+  min-height: 17.1%;
+  padding: 6cqw 4.5cqw 3.6cqw;
+  background: #fffffff5;
+  border-radius: 3.7cqw;
+  text-align: left;
+  justify-content: flex-start;
+  color: #282431;
+  font-size: 3.85cqw;
+  line-height: 1.36;
+}
+/* LoveAdvPlayerScreen uses a 1080-unit canvas anchored to the bottom.
+   Only the speaker's tail extends above the 900 × 328 white panel. */
+.love .replay-caption {
+  display: block;
+  left: 8.33333cqw;
+  width: 83.33333cqw;
+  bottom: 29.62963cqw;
+  min-height: 30.37037cqw;
+  padding: 4.81481cqw 4.44444cqw 4.44444cqw;
+  border-radius: 3.7037cqw;
+  text-align: left;
+  font-size: 3.7037cqw;
+  line-height: 1.6;
+  letter-spacing: 0;
+  color: var(--love-ink, #714444);
+  background: rgb(255 255 255 / 95%);
+  font-synthesis: none;
+  white-space: pre-wrap;
+}
+.love .replay-caption[data-speaker='actor']::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 8cqw;
+  height: 3.33333cqw;
+  background: inherit;
+  mask: var(--adv-msg_bg, none) -37.48cqw top / 49.25926cqw auto no-repeat;
+}
+/* The same Resource Han Rounded file supplies Japanese and Chinese shapes.
+   Each text run's lang selects the corresponding OpenType locl forms. */
+.love :is(.replay-caption, .reply-copy),
+.reply-copy[data-language='translation'] {
+  font-family: ReplayRounded, 'PingFang SC', sans-serif;
+  font-weight: 700;
+}
+.love :is(.replay-caption, .reply-copy):lang(ja),
+.love .replay-source {
+  font-family: ReplayRounded, 'Hiragino Maru Gothic ProN', 'Hiragino Sans', sans-serif;
+}
+.love .reply-copy {
+  color: var(--love-ink, #714444);
+}
+.love .reply-copy .replay-main {
+  text-wrap: balance;
+}
+.love .replay-caption[data-paired='true'] {
+  padding-top: 5.92593cqw;
+}
+.love .replay-caption .replay-pair {
+  line-height: 1.05;
+}
+.love .replay-caption .replay-pair + .replay-pair {
+  margin-top: 0.02em;
+}
+.home .replay-caption[data-paired='true'] .replay-lines {
+  width: 100%;
+}
+.home .replay-source {
+  font-weight: 600;
+}
+.home .replay-caption[data-paired='true'] .replay-main {
+  text-align: left;
+}
+.love .replay-caption::after {
+  content: '';
+  background: var(--love-notice, #ff799d);
+  mask: var(--adv-icon_break, none) center / contain no-repeat;
+  width: 4.44444cqw;
+  height: 2.96296cqw;
+  position: absolute;
+  right: 3.7037cqw;
+  bottom: 2.96296cqw;
+}
+.love .replay-caption b {
+  position: absolute;
+  top: -2.96296cqw;
+  left: 2.22222cqw;
+  display: flex;
+  align-items: center;
+  gap: 0.92593cqw;
+  padding-inline: 2.22222cqw;
+  max-width: calc(100% - 4.44444cqw);
+  height: 5.92593cqw;
+  background: var(--love-ink, #714444);
+  color: white;
+  border-radius: 4cqw;
+  font-weight: inherit;
+  line-height: 1;
+  white-space: nowrap;
+}
+.love .replay-caption[data-speaker='actor'] b {
+  background: #afafaf;
+}
+.love .replay-caption b:has(img:not([hidden])) {
+  padding-left: 0;
+}
+.love .replay-caption b img {
+  flex: none;
+  width: 7.40741cqw;
+  height: 7.40741cqw;
+  margin-top: -1.48148cqw;
+  object-fit: contain;
+}
+.love .replay-caption b span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.35;
+}
+.replay-stage.love .replay-caption b span {
+  /* Rounded's line box centers at 436/1000 em above the baseline, CJK ink at 380. */
+  transform: translateY(-0.056em);
+}
+.home .replay-caption[data-language='translation'] {
+  font:
+    600 3.889cqw/1.32 'IBM Plex Sans SC',
+    'IBM Plex Sans JP',
+    'PingFang SC',
+    sans-serif;
+}
+.home .replay-caption[data-paired='true'] .replay-lines {
+  transform: translateY(-1.11cqw);
+}
+.reply-copy {
+  display: block;
+  white-space: pre-line;
+  font-size: 4.444cqw;
+  line-height: 1.3;
+  color: #714444;
+}
+.reply-copy .replay-pair {
+  margin-inline: auto;
+  justify-items: center;
+}
+.reply-copy .replay-main {
+  justify-self: center;
+}
+.home .replay-caption {
+  bottom: 9.38%;
+  padding: 4cqw;
+  min-height: 16.67%;
+  font-size: 3.65cqw;
+}
+.home .replay-caption b {
+  position: absolute;
+  bottom: 105%;
+  left: 0;
+  background: #1dbe86;
+  color: white;
+  border-radius: 3cqw;
+  padding: 1cqw 4cqw;
+}
+.love-actions {
+  position: absolute;
+  bottom: 19.25926cqw;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 1.48148cqw;
+  pointer-events: none;
+}
+.love-actions button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 16.2963cqw;
+  height: 6.66667cqw;
+  padding: 0;
+  background: #fff3;
+  border: 0.55556cqw solid white;
+  border-radius: 5cqw;
+  box-shadow: 0 0 1cqw #0002;
+  pointer-events: auto;
+}
+.love-actions button::after {
+  content: '';
+  position: absolute;
+  inset: -1.7cqw -0.6cqw;
+}
+.love-actions button:is(:first-child, :last-child) {
+  width: 13.33333cqw;
+}
+.love-actions button img {
+  width: auto;
+  height: 2.96296cqw;
+}
+.love-actions button:last-child img {
+  height: 2.40741cqw;
+}
+.love-actions button[aria-pressed='true'] {
+  border-color: #16d6d6;
+  background: #16d6d64d;
+}
+.love-actions button:active {
+  background: #fff6;
+}
+.love-actions button:disabled {
+  opacity: 1;
+}
+.replay-options {
+  display: flex;
+  flex-direction: column;
+  gap: 2cqw;
+  align-items: center;
+  justify-content: center;
+  background: #2b222280;
+  padding-top: 25%;
+}
+.replay-options button {
+  width: 74%;
+  min-height: 13cqw;
+  font-size: 4cqw;
+  padding: 1cqw;
+  border: 0;
+  background: #fff;
+  color: #423342;
+  border-radius: 8cqw;
+  box-shadow: 0 0.6cqw 0 #deb4bd;
+}
+.wide .replay-options {
+  padding: 0;
+}
+.wide .replay-options button {
+  width: 60%;
+  min-height: 5cqw;
+  font-size: 2cqw;
+}
+.replay-options button:hover {
+  background: #fff0f4;
+}
+.story-seek-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: rgb(7 11 28 / 18%);
+  animation: show-story-loading 140ms 160ms both;
+}
+@keyframes show-story-loading {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

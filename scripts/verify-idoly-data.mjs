@@ -14,7 +14,7 @@ for(const story of catalog.stories){
  assert.equal(fields.length,doc.rows.length,story.id);
  for(let i=0;i<fields.length;i++){const r=doc.rows[i],f=fields[i];assert.equal(f.id,r.id,story.id);assert.equal(f.text,r.text);assert.equal(f.name,r.name);assert.equal(originalPoints.slice(r.start,r.end).join(''),r.text);assert.equal(validateTranslation(r.text,r.trans),'',story.id+' '+r.id)}
  for(const [i,glossary] of [{},names].entries()) {
-   const output=mergeIdolyScript(doc.script,doc.rows,glossary);
+   const output=mergeIdolyScript(doc.script,doc.rows,glossary,{scriptId:story.id});
    assert.equal(createHash('sha256').update(output).digest('hex'),expected[story.id][i],story.id+' mode '+i);
  }
  assert.equal(mergeIdolyScript(doc.script,doc.rows.map(r=>({...r,trans:''}))),doc.script);

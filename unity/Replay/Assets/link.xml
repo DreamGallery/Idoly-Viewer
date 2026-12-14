@@ -1,0 +1,3 @@
+<linker>
+  <assembly fullname="UnityEngine.ParticleSystemModule" preserve="all" />
+</linker>

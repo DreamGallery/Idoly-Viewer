@@ -1,6 +1,7 @@
+import SearchField from '../shared/SearchField';
 import { t, useLocale } from '../i18n';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Disc3, Headphones, ListMusic, Loader2, Maximize2, Music2, Pause, Play, Repeat, Repeat1, Search, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { ChevronDown, ChevronRight, Disc3, Headphones, ListMusic, Loader2, Maximize2, Music2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
 import './music-player.css';
 import { resourceJson } from '../shared/resource-snapshot';
 import MusicOrb from './MusicOrb';
@@ -19,17 +20,20 @@ const MusicLibrary = memo(function MusicLibrary({ tracks, currentId, query, onQu
 }) {
   useLocale();
   const filtered = useMemo(() => {
-    const search = query.toLowerCase();
+    const search = query.trim().toLowerCase();
     return tracks.map((track, index) => ({ track, index })).filter(({ track }) =>
       [track.title, track.originalTitle, track.translatedTitle, track.artist, track.originalArtist, track.translatedArtist].filter(Boolean).join(' ').toLowerCase().includes(search));
   }, [tracks,query]);
-  return <section className="music-library" aria-label={t('音乐曲库')}><div className="music-library-heading"><h3><ListMusic size={18}/>{t('曲目列表')}</h3><span>{t('{count} 首', { count: tracks.length })}</span></div><label className="music-search"><Search size={16}/><input aria-label={t('搜索音乐')} value={query} placeholder={t('搜索歌曲或演唱者')} onChange={event=>onQueryChange(event.target.value)}/></label>
-    <div className="music-queue">{filtered.map(({track: item,index})=><button key={item.id} className={`music-queue-item ${currentId===item.id?'is-current':''}`} aria-label={t('播放 {title} · {artist}', { title: titleOf(item), artist: artistOf(item) })} aria-pressed={currentId===item.id} onClick={()=>onChoose(index)}><img src={item.cover} alt="" loading="lazy"/><span><strong>{titleOf(item)}</strong><small>{artistOf(item)}</small></span>{currentId===item.id?<span className="music-queue-dot"/>:<Play size={14}/>}</button>)}{!filtered.length&&<p className="music-no-results">{t(tracks.length ? '没有找到这首歌' : '曲库正在准备中')}</p>}</div>
+  return <section className="music-library" aria-label={t('音乐曲库')}><div className="music-library-heading"><h3><ListMusic size={18}/>{t('曲目列表')}</h3><span>{t('{count} 首', { count: tracks.length })}</span></div><SearchField className="music-search" label={t('搜索音乐')} placeholder={t('搜索歌曲或演唱者')} clearLabel={t('清空搜索')} value={query} onChange={onQueryChange} />
+    <div className="music-queue">{filtered.map(({track: item,index})=><button key={item.id} className={`music-queue-item ${currentId===item.id?'is-current':''}`} aria-label={t('播放 {title} · {artist}', { title: titleOf(item), artist: artistOf(item) })} aria-pressed={currentId===item.id} onClick={()=>onChoose(index)}><img src={item.cover} alt="" loading="lazy"/><span><strong>{titleOf(item)}</strong><small>{artistOf(item)}</small></span>{currentId===item.id?<span className="music-queue-dot"/>:<Play size={14}/>}</button>)}{!filtered.length&&<p role="status" className="music-no-results">{t(tracks.length ? '没有找到这首歌' : '曲库正在准备中')}</p>}</div>
     <div className="music-library-note"><Disc3 size={15}/><span>IDOLY PRIDE · GAME SOUNDTRACK</span></div>
   </section>;
 });
 
-export default function MusicPlayer() {
+export default function MusicPlayer({ menuOpen }: { menuOpen: boolean }) {
+  const playerRef = useCallback((element: HTMLDivElement | null) => {
+    if (element) element.inert = menuOpen;
+  }, [menuOpen]);
   useLocale();
   const audio = useRef<HTMLAudioElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -167,7 +171,7 @@ export default function MusicPlayer() {
 
   // Old snapshots remain usable while the Docker prepares the first music release.
   if (!import.meta.env.DEV && !tracks.length && (catalogState === 'loading' || catalogState === 'missing')) return null;
-  return <div className="music-player" data-panel={panel} data-dock={dockCollapsed ? 'collapsed' : 'open'}>
+  return <div ref={playerRef} className="music-player" data-panel={panel} data-dock={dockCollapsed ? 'collapsed' : 'open'}>
     <audio ref={audio} preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
       onPlaying={() => setLoading(false)} onWaiting={() => { if (wantsPlay.current) setLoading(true); }}
       onTimeUpdate={event => setPosition(event.currentTarget.currentTime)}
@@ -204,7 +208,7 @@ export default function MusicPlayer() {
               <button className="music-icon" disabled={!track} aria-label={t('上一首')} onClick={() => { if(position>3&&audio.current){audio.current.currentTime=0;setPosition(0)}else choose((index-1+tracks.length)%tracks.length); }}><SkipBack size={23} fill="currentColor"/></button>
               <button className="music-play music-main-play" disabled={!track} aria-label={t(playing || loading ? '暂停音乐' : '播放音乐')} onClick={toggle}>{playbackIcon}</button>
               <button className="music-icon" disabled={!track} aria-label={t('下一首')} onClick={next}><SkipForward size={23} fill="currentColor"/></button>
-              <span className={`music-playing-dot ${playing ? 'active' : ''}`} aria-label={t(playing ? '正在播放' : '已暂停')}><i/><i/><i/></span>
+              <span className={`music-playing-dot ${playing ? 'active' : ''}`} role="img" aria-label={t(playing ? '正在播放' : '已暂停')}><i/><i/><i/></span>
             </div>
             <div className="music-volume"><button className="music-icon" aria-label={t(muted ? '取消静音' : '静音')} onClick={() => setMuted(!muted)}>{muted || volume===0 ? <VolumeX size={18}/> : <Volume2 size={18}/>}</button><input type="range" min={0} max={1} step={.01} value={muted?0:volume} aria-label={t('音乐音量')} onChange={event => {setVolume(Number(event.target.value));setMuted(false)}}/><span>{Math.round((muted?0:volume)*100)}%</span></div>
             <p className="music-status" role="status">{t(error || (loading ? '首次播放正在准备资源，请稍候…' : catalogError ? '曲库暂时无法载入' : catalogState === 'retrying' ? '正在载入曲库…' : ''))}{(catalogError || catalogState === 'retrying')&&<button disabled={catalogState === 'retrying'} onClick={()=>setRetry(retry+1)}>{t('重试')}</button>}</p>

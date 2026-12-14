@@ -16,6 +16,7 @@ import sys
 from .card_traits import card_traits
 from .character_roster import character_roster, original_idol_catalog, roster_artwork
 from .exclusions import confirmed_exclusions
+from .film_supplements import LOVE_INTROS
 from .text_updates import build_updates
 from .index_visibility import is_indexed_story
 from .speaker_avatars import build_speaker_avatars, script_speaker_avatars
@@ -113,14 +114,12 @@ def timing(line):
     except (ValueError, KeyError):
         return None
 
-def voice_links(script, rows, assets, voice_extension='.flac'):
+def voice_links(script, rows, assets):
     """Associate by timeline and actor, including a cue spanning several messages.
 
     Never infer the next cue from CSV order; overlapping incompatible speakers
     are excluded. The browser also verifies the exact row ID, speaker and text.
     """
-    if voice_extension not in ('.flac', '.mp3', '.m4a'):
-        raise ValueError('Unsupported voice extension')
     lines = script.splitlines()
     messages, voices = [], []
     for row in rows:
@@ -163,16 +162,17 @@ def voice_links(script, rows, assets, voice_extension='.flac'):
             exact = abs(start - vstart) < .08
             continuation = vstart < start < vstart + vduration - .05 and actor and actor == vactor
             if exact or continuation:
-                clips.append({'asset': name, 'bank': bank, 'url': '/api/media/voice/' + name + voice_extension, 'label': name})
+                clips.append({'asset': name, 'bank': bank, 'url': '/api/media/voice/' + name + '.ogg', 'label': name})
         if clips:
             result.append({'row_id': row['id'], 'text': row['text'], 'speaker': row['name'], 'clips': clips})
     return result
 
-def build(master, toolkit, source, translations, output, report=ROOT/'reports/idoly-index.json', history_cache=ROOT/'.local/text-history/Hoshimi-Adv.git', voice_extension='.flac'):
+def build(master, toolkit, source, translations, output, report=ROOT/'reports/idoly-index.json', history_cache=ROOT/'.local/text-history/Hoshimi-Adv.git', manifest=None):
     catalog = load(output/'catalog.json')
     excluded = confirmed_exclusions(source)
     catalog['stories']=[s for s in catalog['stories'] if not s['id'].endswith('_short') and s['id'] not in excluded]
-    octo = load(toolkit/'cache/OctoManifest.json')
+    manifest = manifest or toolkit/'cache/OctoManifest.json'
+    octo = load(manifest)
     assets = {x['name']: x for x in octo['assetBundleList']}
     resources = {x['name']:x for x in octo['resourceList']}
     used_videos = {}
@@ -296,6 +296,9 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
         sid, category = s['id'], s['category']
         mid = s['masterId'] or master_story.get(sid.removesuffix('_short'))
         pieces=sid.split('_')
+        intro = None
+        if not mid and sid in LOVE_INTROS:
+            intro = love_by_story.get(master_story.get(LOVE_INTROS[sid]))
         if category in ['bond','card','hbd']:
             code = pieces[2] if category in ['bond','card'] else pieces[3]
             code=owner_by_story.get(mid,code)
@@ -335,8 +338,8 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
             elif category=='hbd':
                 label=birthday_group_label(pieces[1],pieces[2],story_records.get(mid,{}).get('name'))
                 key=node(ckey+':'+pieces[1]+':'+pieces[2],label,ckey)
-        elif category=='love':
-            ep=love_by_story.get(mid)
+        elif category=='love' or intro:
+            ep=intro or love_by_story.get(mid)
             period=ep['loveId'] if ep else 'love-'+pieces[2]
             month=pieces[2]
             key=node(period,'若恋 · 20'+month[:2]+'年'+str(int(month[2:]))+'月','event:love','img_banner_l_event-'+period.replace('love-extra-','love-'))
@@ -359,7 +362,10 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
                     key=node('_'.join(pieces[:4]),'活动 '+pieces[2]+' · '+pieces[3],'event:normal')
         else:
             key=node(category+':unmapped','补充剧情',category)
-        nodes[key]['stories'].append(sid)
+        if intro:
+            nodes[key]['stories'].insert(0,sid)
+        else:
+            nodes[key]['stories'].append(sid)
         # Exact episode thumbnails are preferred to generic character pictures.
         plain=sid.removeprefix('adv_').removesuffix('_short')
         images=[]
@@ -371,7 +377,7 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
         rows=[{'id':adv.csv_identifier(f),'name':f.name,'text':f.source} for f in fields]
         speaker_avatars, speaker_images = script_speaker_avatars(script, rows, assets)
         used_images.update(speaker_images)
-        voice=voice_links(script,rows,assets,voice_extension)
+        voice=voice_links(script,rows,assets)
         for line in voice:
             for clip in line['clips']:
                 voice_plan[clip['asset']]=clip['bank']
@@ -413,9 +419,11 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
     for parent in ['event:normal', 'event:love']:
         for key in nodes[parent]['children']:
             nodes[key]['sortTime']=event_sort_time(nodes[key]['stories'], event_assets.get(key,''))
+    # Intro CSVs live under event/ and can precede earlier releases under love/.
+    nodes['event:love']['children'].sort(key=lambda key: nodes[key]['sortTime'] or float('inf'))
     active={k:v for k,v in nodes.items() if v.get('count')}
     assert sum(len(n['stories']) for n in active.values())==len(catalog['stories'])
-    provenance={'masterTables':{n:hashlib.sha256((master/(n+'.json')).read_bytes()).hexdigest() for n in tables},'catalogSha256':hashlib.sha256((output/'catalog.json').read_bytes()).hexdigest(),'manifestSha256':hashlib.sha256((toolkit/'cache/OctoManifest.json').read_bytes()).hexdigest()}
+    provenance={'masterTables':{n:hashlib.sha256((master/(n+'.json')).read_bytes()).hexdigest() for n in tables},'catalogSha256':hashlib.sha256((output/'catalog.json').read_bytes()).hexdigest(),'manifestSha256':hashlib.sha256(manifest.read_bytes()).hexdigest()}
     save(output/'directory.json',{'provenance':provenance,'roots':list(categories),'nodes':active,'stories':story_media,'stats':dict(counts),'revision':octo['revision']})
     save(output/'updates.json',build_updates(source,catalog,active,story_media,history_cache))
     used_images.update(roster_images)
@@ -425,7 +433,7 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
     selected_assets.update({k:resources[k] for k in used_videos.values()})
     save(output/'media-plan.json',{'revision':octo['revision'],'urlFormat':octo['urlFormat'],'assets':selected_assets,'images':sorted(used_images),'imageSources':image_sources,'voices':voice_plan,'videos':used_videos})
     from .message_index import write_message_snapshot
-    speakers = write_message_snapshot(master, translations, output, octo, voice_extension=voice_extension)[0]['speakers']
+    speakers = write_message_snapshot(master, translations, output, octo)[0]['speakers']
     save(output/'roster.json', character_roster(roster_catalog, tables['Character'], portraits,
                                                speakers, story_media, octo['revision'], roster_groups, signatures))
     save(report,{'stories':len(catalog['stories']),'groups':len(active),'images':len(used_images),'voiceAssets':len(voice_plan),'videoAssets':len(used_videos),'stats':dict(counts)})
@@ -439,6 +447,11 @@ def main():
     p.add_argument('--translations',type=Path,default=WORK/'Idoly-localify-translations')
     p.add_argument('--output',type=Path,default=ROOT/'public/data')
     p.add_argument('--report',type=Path,default=ROOT/'reports/idoly-index.json')
-    build(**vars(p.parse_args()))
+    p.add_argument('--manifest', type=Path, help='Override the local Octo snapshot')
+    args = p.parse_args()
+    shared = ROOT/'.local/OctoManifest.json'
+    if not args.manifest and args.toolkit == WORK/'HoshimiToolkit' and shared.is_file():
+        args.manifest = shared
+    build(**vars(args))
 
 if __name__=='__main__':main()

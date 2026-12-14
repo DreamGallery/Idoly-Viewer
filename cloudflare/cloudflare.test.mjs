@@ -128,6 +128,22 @@ test('actual Workers runtime serves SPA, Node API, R2 text, OAuth state and logo
     assert.equal(await(await get('/'+coldMedia+'?again=1')).text(),'abcdefghij','the first range request caches the complete object');
     const laterRange=await get('/'+coldMedia,{headers:{Range:'bytes=-3'}});
     assert.equal(laterRange.status,206);assert.equal(await laterRange.text(),'hij');
+    const {gzipSync} = await import('node:zlib');
+    const binary = 'media/'+'b'.repeat(64)+'/replay.json.gz';
+    const model = '{"meshes":[{"vert":42}]}';
+    await env.RESOURCES.put('idoly-v1/'+binary,gzipSync(model),{httpMetadata:{contentEncoding:'gzip',contentType:'application/json'}});
+    for (const suffix of ['', '?cache=1']) {
+      const texture = await get('/'+binary+suffix, {headers:{'Accept-Encoding':'gzip'}});
+      assert.equal(texture.status,200);
+      assert.match(texture.headers.get('Content-Type'), /^application\/json/);
+      assert.equal(await texture.text(),model,'precompressed geometry must decode exactly once');
+      if (!suffix) await env.RESOURCES.delete('idoly-v1/'+binary);
+    }
+    const bank = 'media/'+'f'.repeat(64)+'/voice.bin';
+    await env.RESOURCES.put('idoly-v1/'+bank,'abcdefghij');
+    assert.equal(await(await get('/'+bank,{headers:{Range:'bytes=1-3'}})).text(),'bcd');
+    await env.RESOURCES.delete('idoly-v1/'+bank);
+    assert.equal(await(await get('/'+bank,{headers:{Range:'bytes=5-7'}})).text(),'fgh');
   } finally {await harness.close();}
 });
 

@@ -1,0 +1,262 @@
+.directory-toggle[aria-expanded='true'] .directory-chevron svg {
+  transform: rotate(90deg);
+}
+
+.inline-reveal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+}
+.inline-reveal > div {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+.inline-reveal[aria-hidden='true'] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  --reveal-fade: 150ms ease-in;
+}
+
+.theme-mobile-toggle svg {
+  grid-area: 1 / 1;
+}
+.theme-mobile-toggle svg[data-active='false'] {
+  opacity: 0;
+  transform: scale(.75) rotate(-15deg);
+}
+
+html:root .card-lightbox[open] {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  align-items: center;
+  gap: 14px;
+  padding: max(14px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: none;
+  border: 0;
+  border-radius: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+html:root .card-lightbox::backdrop,
+html:root :is(.work-confirm-dialog,.message-confirm,.music-dialog)::backdrop {
+  --glass-tint: #eff4ff94;
+  --glass-filter: blur(16px) saturate(.86);
+}
+html:root[data-theme='dark'] .card-lightbox::backdrop,
+html:root[data-theme='dark'] :is(.work-confirm-dialog,.message-confirm,.music-dialog)::backdrop {
+  --glass-tint: #090f256e;
+}
+html:root .card-lightbox::backdrop,
+html:root .message-confirm::backdrop {
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+html:root .card-lightbox > * {
+  margin: 0;
+  flex: none;
+}
+html:root .card-lightbox > :is(img, .photo-preview-image, .card-video-stage) {
+  border-radius: 8px;
+  box-shadow: 0 14px 62px #03174731;
+  max-height: 70dvh;
+}
+html:root .lightbox-toolbar {
+  padding: 5px 5px 5px 18px;
+  border-radius: 26px;
+  max-width: min(94vw, 800px);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 2px 12px #1020400d;
+}
+html:root .lightbox-prefix {
+  display: none;
+}
+html:root .lightbox-stages button {
+  padding: 7px 14px;
+  min-height: 38px;
+  border: 0;
+  border-radius: 24px;
+  box-shadow: 0 2px 8px #16235013;
+}
+html:root .lightbox-stages button[aria-pressed='true'] {
+  background: #2138f7;
+  color: white;
+}
+@media (max-width: 540px) {
+  html:root .lightbox-stages {
+    gap: 6px;
+  }
+  html:root .lightbox-stages button {
+    padding-inline: 10px;
+    min-height: 42px;
+  }
+}
+@media (max-width: 360px) {
+  html:root .lightbox-stages button {
+    padding-inline: 7px;
+    gap: 3px;
+  }
+}
+@media (max-height: 540px) {
+  html:root .card-lightbox[open] {
+    gap: 6px;
+    padding-block: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-bottom));
+  }
+  html:root .card-lightbox > .card-video-stage {
+    width: min(86vw, calc((100dvh - 144px) * var(--card-video-ratio)));
+    max-height: none;
+  }
+  html:root .card-lightbox[open] > img,
+  html:root .card-lightbox[open] > .photo-preview-image {
+    max-height: calc(100dvh - 144px);
+    width: auto !important;
+    max-width: 82vw;
+  }
+  html:root .card-lightbox > .photo-preview-image img {
+    max-height: calc(100dvh - 144px);
+  }
+}
+@keyframes site-in {
+  from {
+    opacity: 0;
+    translate: 0 7px;
+  }
+}
+@keyframes site-drawer {
+  from {
+    opacity: 0;
+    translate: -10px 0;
+  }
+}
+@keyframes site-swap {
+  from {
+    opacity: 0;
+    scale: 0.982;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    --site-ease: cubic-bezier(0.18, 0.84, 0.24, 1);
+  }
+  .search {
+    transition: border-color 160ms ease, outline-color 160ms ease;
+  }
+  .search .search-clear {
+    transition: background-color 160ms ease, color 160ms ease;
+    animation: site-in 160ms var(--site-ease);
+  }
+  /* Let component transitions take precedence over the temporary color fade. */
+  @layer theme {
+    html[data-theme-switching],
+    html[data-theme-switching] :where(body, #root, #root *:not(svg *, img, video, canvas)) {
+      transition-property: background-color, color, border-color, box-shadow;
+      transition-duration: 280ms;
+      transition-timing-function: cubic-bezier(.35, 0, .2, 1);
+    }
+  }
+  html[data-theme-switching] body::before {
+    transition: filter 280ms ease, opacity 280ms ease;
+  }
+  html[data-theme-switching] .theme-mobile-toggle svg {
+    transition: opacity 240ms ease, transform 280ms var(--site-ease);
+  }
+  html:root .page-curtain[data-phase] {
+    --curtain-before: inset(0 100% 0 0 round 0 50px 50px 0);
+    --curtain-after: inset(0 0 0 100% round 50px 0 0 50px);
+    animation-timing-function: cubic-bezier(0.53, 0.02, 0.23, 1);
+  }
+  html:root .story-menu {
+    transition:
+      transform 0.25s cubic-bezier(0.48, 0, 0.8, 0.4),
+      visibility 0s 0.25s;
+  }
+  html:root .story-menu.is-open {
+    transition:
+      transform 0.38s var(--site-ease),
+      visibility 0s;
+  }
+  html:root .story-menu.is-open .story-menu-list {
+    animation: site-drawer 0.32s var(--site-ease) both;
+  }
+  html:root .menu-backdrop {
+    backdrop-filter: blur(4px);
+  }
+  html:root .directory-chevron svg {
+    transition: transform .25s var(--site-ease);
+  }
+  /* Match both directions so swapping camera modes interpolates their combined height. */
+  html:root .inline-reveal {
+    transition: grid-template-rows 280ms cubic-bezier(.28, .05, .22, 1), opacity var(--reveal-fade, 210ms ease-out);
+  }
+  html:root .replay-inspector summary svg {
+    transition: transform 240ms var(--site-ease);
+  }
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    html:root .updates-card details::details-content,
+    html:root :is(.completion-stats details, .replay-inspector)::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      block-size: 0;
+      opacity: 0;
+      transition:
+        block-size 280ms var(--site-ease),
+        opacity 180ms ease,
+        content-visibility 280ms allow-discrete;
+    }
+    html:root .updates-card details[open]::details-content,
+    html:root :is(.completion-stats details, .replay-inspector)[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+  @supports not ((interpolate-size: allow-keywords) and selector(details::details-content)) {
+    html:root .updates-card details[open] > .updates-chapters,
+    html:root :is(.completion-stats details, .replay-inspector)[open] > :not(summary) {
+      animation: site-in 0.24s var(--site-ease);
+    }
+  }
+  html:root .roster-portrait-layer:not([data-decoded]) {
+    transform: translate3d(10px, 0, 0) scale(1.009);
+  }
+  html:root .roster-portrait-layer[data-current] {
+    transition-duration: 0.22s, 0.52s;
+    transition-timing-function: ease-out, var(--site-ease);
+  }
+  html:root
+    :is(.message-edit-lines, .message-history-list, .message-contact-list) {
+    animation: site-in 0.26s var(--site-ease);
+  }
+  html:root .music-dialog[open]:not([data-state='closing']) {
+    animation-timing-function: var(--site-ease);
+  }
+  html:root .work-confirm-dialog[open]:not([data-state='closing']) {
+    transition-timing-function: var(--site-ease);
+  }
+  html:root .message-confirm[open] {
+    animation: site-in 0.25s var(--site-ease);
+  }
+  html:root .card-lightbox[open] > :is(img, .photo-preview-image, .card-video-stage) {
+    animation: site-swap 0.22s var(--site-ease);
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 960px) {
+  html:root
+    :is(
+      .message-contacts-panel,
+      .message-preview-slot,
+      .message-editor-panel
+    ) {
+    animation: site-in 0.24s var(--site-ease);
+  }
+}

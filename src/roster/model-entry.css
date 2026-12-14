@@ -1,0 +1,67 @@
+.roster-model-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  flex: none;
+  margin-right: auto;
+  gap: 8px;
+}
+.roster-model-link,
+.roster-mini-visibility {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 5px 12px;
+  border: 1px solid var(--roster-rule);
+  border-radius: 9px;
+  color: var(--roster-accent);
+  background: var(--roster-surface);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.roster-mini-visibility {
+  padding-inline: 6px;
+  cursor: pointer;
+}
+/* Characters without a loaded wardrobe have no figure to toggle. */
+.character-roster:not(:has(.roster-mini)) .roster-mini-visibility {
+  display: none;
+}
+.roster-model-link:hover,
+.roster-mini-visibility:hover {
+  border-color: var(--roster-accent);
+  background: var(--roster-wash);
+}
+.roster-mast:has(.roster-model-link) .roster-choose-group {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .roster-model-link {
+    gap: 4px;
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .roster-model-link span {
+    display: none;
+  }
+  .roster-model-link::after {
+    content: '3D';
+  }
+  .roster-mast:has(.roster-model-link) h1 {
+    flex: none;
+    font-size: 18px;
+  }
+  .roster-mast:has(.roster-model-link) .roster-choose-group {
+    padding-inline: 7px;
+    gap: 3px;
+  }
+  .roster-mast:has(.roster-model-link) .roster-choose-group strong {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

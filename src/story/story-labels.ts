@@ -4,7 +4,9 @@ import type { Directory } from './StoryDirectory';
 
 export function storyDisplayTitle(story: Pick<Story, 'id' | 'title'> & { originalTitle?: string }): string {
   if (/^adv_userhbd_\d+_[a-z]+$/.test(story.id)) return t('玩家生日');
-  return story.originalTitle || story.title;
+  const title = story.originalTitle || story.title;
+  if (story.id === 'adv_event_2505_01_01' && title === story.id) return 'サキュまほ · プロローグ';
+  return title;
 }
 
 export function characterNames(characters: Character[]) {

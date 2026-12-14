@@ -8,14 +8,14 @@
 .phone-audio-panel{flex:none;padding:15px 16px 12px;border-bottom:1px solid var(--border);background:var(--secondary)}
 .phone-asr-notice{display:flex;align-items:flex-start;gap:6px;margin:0 0 10px;color:var(--muted-foreground);font-size:11px;line-height:1.6}
 .phone-asr-notice>svg{flex:none;margin-top:2px;color:var(--primary)}
-.phone-transport{display:flex;align-items:center;gap:6px}
+.phone-transport{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .phone-editor .phone-play{width:34px;height:34px;flex-shrink:0;border:0;border-radius:50%;background:var(--primary);color:var(--card)}
 .phone-editor .phone-play:hover:not(:disabled){background:var(--primary);color:var(--card);filter:brightness(1.1)}
 .phone-play .lucide-play{transform:translateX(1px)}
 .phone-clock{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;margin-right:auto}
 .phone-clock>span{color:var(--muted-foreground)}
 .phone-speed{flex:none}
-.phone-editor .phone-speed select{min-height:32px;width:76px;max-width:100%;padding:4px 25px 4px 10px;background-position:right 8px center;font-size:13px;line-height:1.5}
+.phone-editor .phone-speed select{min-height:34px;width:90px;padding:4px 38px 4px 10px;font-variant-numeric:tabular-nums}
 .phone-editor .phone-seek{display:block;width:100%;height:4px;margin:15px 0 19px;padding:0;accent-color:var(--primary);cursor:pointer}
 .phone-timeline-scroll{max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x pinch-zoom;scrollbar-width:thin;scrollbar-color:var(--border) transparent;padding-bottom:6px}
 .phone-timeline-scroll:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
@@ -54,7 +54,6 @@
 .phone-time-arrow,.phone-unit{font-size:10px;color:var(--muted-foreground)}
 .phone-source{margin:9px 0 8px;line-height:1.7;font-size:12px;overflow-wrap:anywhere;white-space:pre-wrap}
 .phone-cue textarea{display:block;resize:vertical;min-height:61px;width:100%;margin-top:8px;border:1px solid var(--border);border-radius:6px;background:var(--background);padding:8px 9px;line-height:1.6;font-size:12px;overflow-wrap:anywhere}
-.phone-cue textarea::placeholder{color:var(--muted-foreground);opacity:.75}
 .phone-cue-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
 .phone-editor .phone-cue-actions button{min-height:28px;font-size:10px;border-color:transparent;background:transparent;color:var(--muted-foreground);padding:4px 2px}
 .phone-editor .phone-cue-actions .phone-delete{width:28px;padding:4px}
@@ -68,7 +67,7 @@
 [data-theme=dark] .phone-editor .phone-play{color:#25273b}
 [data-theme=dark] .phone-editor .phone-error{color:#ffafb7}
 @media(max-width:700px){.phone-audio-panel{padding:14px}.phone-editor .phone-cue textarea{font-size:16px;min-height:76px}.phone-cue-heading input{font-size:16px;width:75px;padding:5px 2px}.phone-cue{padding:13px 14px}.phone-cue-heading .phone-icon-button{width:34px;height:34px}.phone-editor button{min-height:36px}.phone-editor .phone-cue-actions button{min-height:36px;font-size:11px}.phone-source{font-size:13px}.phone-edit-tools>button{font-size:12px}.phone-editor .phone-region-body,.phone-editor .phone-region-handle{min-height:0}}
-@container phone-editor (max-width:290px){.phone-transport{gap:4px}.phone-editor .phone-speed select{width:72px}}
+@container phone-editor (max-width:326px){.phone-transport{gap:4px}.phone-clock>span{display:block}}
 /* Short viewports must leave room for subtitles even when audio notices wrap. */
 @container phone-editor (max-height:380px){
  .phone-audio-panel{padding:8px 12px;max-height:42cqh;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y pinch-zoom;scrollbar-width:thin;scrollbar-color:var(--border) transparent}

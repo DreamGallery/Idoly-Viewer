@@ -1,0 +1,312 @@
+/* The ADV and Live player prefabs share a 400px ring and two 60×180 pause bars. */
+.player-icon {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--adv-frame, none) center/contain no-repeat;
+  filter: drop-shadow(0 1px 5px #14182938);
+  pointer-events: none;
+}
+.player-icon::before {
+  content: '';
+}
+.player-icon.play::before {
+  width: 32.5%;
+  height: 37.5%;
+  transform: translateX(8.5%);
+  background: var(--adv-icon_play, none) center/contain no-repeat;
+}
+.player-icon.pause::before {
+  width: 40%;
+  height: 45%;
+  background: linear-gradient(90deg, #fff 37.5%, transparent 37.5% 62.5%, #fff 62.5%);
+}
+.player-icon.replay::before {
+  width: 50%;
+  height: 50%;
+  transform: translate(-5.5%, -2%);
+  background: var(--adv-icon_replay, none) center/contain no-repeat;
+}
+.player-volume {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.player-volume input[type='range'] {
+  cursor: pointer;
+  touch-action: none;
+  accent-color: #fff;
+  margin: 0;
+  height: 32px;
+  width: clamp(68px, 10vw, 104px);
+}
+input.player-progress {
+  --track: clamp(4px, 0.52cqw, 8px);
+  --thumb: clamp(16px, 1.5625cqw, 28px);
+  --blue: #1428ff;
+  appearance: none;
+  margin: 0;
+  height: 32px;
+  touch-action: none;
+  cursor: pointer;
+  background:
+    linear-gradient(var(--blue), var(--blue)) left center no-repeat,
+    linear-gradient(#ffffff4d, #ffffff4d) left center no-repeat;
+}
+input.player-progress::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  background: var(--blue);
+}
+input.player-progress::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  border: 0;
+  background: var(--blue);
+}
+
+/* Route scene taps to the player, before Unity consumes the touch event. */
+.replay-modal .replay-scene > *,
+.mv-surface canvas {
+  pointer-events: none;
+}
+.mv-screen {
+  container-type: inline-size;
+}
+/* Story and LIVE share the timeline, button sizes and volume slider. */
+.replay-time,
+.replay-tools,
+.replay-transport,
+.replay-jumps,
+.replay-options-host {
+  display: flex;
+  align-items: center;
+  gap: var(--tool-gap);
+}
+.replay-time {
+  height: var(--time-height);
+  gap: 13px;
+  line-height: 1;
+  font-weight: 500;
+}
+.replay-time input.player-progress {
+  --track: 4px;
+  --thumb: 12px;
+  --blue: #becaff;
+  min-width: 24px;
+  flex: 1;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  border-radius: 4px;
+}
+.replay-time input.player-progress::-webkit-slider-thumb {
+  mask: none;
+  background: white;
+  box-shadow: 0 1px 5px #0e17375e;
+}
+.replay-time input.player-progress::-moz-range-thumb {
+  background: white;
+}
+.replay-actions {
+  height: var(--row-height);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+}
+.replay-actions :is(button, summary, .replay-speed) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+.replay-actions :is(button, summary):disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.replay-actions .mv-play,
+.replay-tools > button,
+.replay-options-host > button,
+.replay-transport button,
+.replay-jumps button,
+.replay-actions .player-volume button {
+  width: var(--action-size);
+  height: var(--action-size);
+  flex: none;
+}
+.replay-actions .mv-play svg,
+.replay-tools > button svg,
+.replay-options-host > button svg,
+.replay-transport svg,
+.replay-actions .player-volume svg,
+.replay-jumps svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.85;
+}
+.replay-start {
+  margin-left: -8px;
+}
+.replay-end {
+  justify-content: flex-end;
+  margin-right: -8px;
+}
+.replay-start .player-volume {
+  gap: 0;
+}
+.replay-actions .player-volume input[type='range'] {
+  appearance: none;
+  width: clamp(70px, 8cqw, 96px);
+  padding: 0;
+  border: none;
+  background:
+    linear-gradient(white, white) left center/var(--gain) 3px no-repeat,
+    linear-gradient(#ffffff52, #ffffff52) left center/100% 3px no-repeat;
+}
+.replay-actions .player-volume input::-webkit-slider-thumb {
+  appearance: none;
+  border-radius: 50%;
+  background: white;
+  width: 10px;
+  height: 10px;
+}
+.replay-actions .player-volume input::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 50%;
+  background: white;
+}
+.replay-actions .replay-play {
+  width: var(--row-height);
+  height: var(--row-height);
+  background: #fff;
+  color: #202843;
+  box-shadow: 0 3px 12px #070e2e28;
+}
+.replay-actions .replay-play svg {
+  width: 19px;
+  height: 19px;
+}
+.replay-play .lucide-play,
+.mv-play .lucide-play {
+  transform: translateX(1px);
+}
+@media (hover: hover) {
+  .replay-actions :is(button:enabled, .replay-speed, summary):hover {
+    background-color: #ffffff1c;
+  }
+  .replay-actions button.replay-play:hover {
+    background-color: #e1e7ff;
+  }
+}
+
+.replay-film-surface .player-icon {
+  margin: auto;
+  width: clamp(56px, 45px + 5cqw, 96px);
+}
+.mv-screen > .mv-controls {
+  --row-height: clamp(36px, 6cqw, 44px);
+  --time-height: var(--row-height);
+  --action-size: var(--row-height);
+  --tool-gap: clamp(4px, 1.5cqw, 14px);
+  --gutter: clamp(4px, 1.25cqw, 18px);
+  position: absolute;
+  inset: auto 0 0;
+  padding: 24px max(var(--gutter), var(--player-right, 0px))
+    max(clamp(5px, 1.1cqw, 12px), var(--player-bottom, 0px)) max(var(--gutter), var(--player-left, 0px));
+  color: white;
+  font-size: clamp(12px, 1.6cqw, 14px);
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(transparent, rgb(5 10 29 / 58%) 55%, rgb(5 10 29 / 80%));
+  pointer-events: none;
+}
+.mv-controls .replay-actions {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--tool-gap);
+}
+.mv-controls .replay-time {
+  gap: clamp(5px, 1.5cqw, 14px);
+  text-shadow: 0 1px 3px #050a1dc0;
+}
+.mv-controls .player-volume {
+  gap: 0;
+}
+.mv-controls .player-volume input[type='range'] {
+  width: clamp(44px, 13cqw, 96px);
+  min-width: 0;
+}
+@container (max-width: 270px) {
+  .mv-controls .replay-time span {
+    display: none;
+  }
+}
+.mv-screen .mv-controls[data-idle='true'] {
+  translate: 0 6px;
+}
+.mv-controls[data-idle='false'] :is(button, input) {
+  pointer-events: auto;
+}
+.mv-screen .mv-controls :is(button, input):focus-visible {
+  outline: solid 2px white;
+  outline-offset: 2px;
+}
+.mv-screen:has([data-idle='true']) .mv-surface {
+  cursor: none;
+}
+.mv-concert .mv-screen > :is(.scene-loading, .mv-loading) {
+  bottom: 0;
+}
+.mv-film-player {
+  width: min(100%, max(680px, calc((100dvh - 188px) * 16 / 9)));
+  margin: auto;
+}
+.mv-film-player .mv-surface video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.mv-film-player .mv-buffering {
+  pointer-events: none;
+}
+.mv-screen .mv-controls,
+.replay-controls :is(.replay-time, .replay-actions),
+.replay-film-surface .player-icon {
+  transition:
+    opacity 200ms ease-out,
+    translate 240ms ease-out;
+}
+.mv-controls[data-idle='true'],
+.replay-controls[data-idle='true'] :is(.replay-time, .replay-actions),
+.replay-modal:has(.replay-controls[data-idle='true']) .replay-film-surface .player-icon {
+  pointer-events: none;
+  opacity: 0;
+}
+.replay-controls[data-idle='true'] :is(.replay-time, .replay-actions) {
+  translate: 0 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mv-screen .mv-controls,
+  .replay-controls :is(.replay-time, .replay-actions),
+  .replay-film-surface .player-icon {
+    transition: none;
+    translate: none;
+  }
+}

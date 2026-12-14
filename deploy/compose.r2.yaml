@@ -1,10 +1,10 @@
-name: idoly-r2-updater
+name: hoshimi-r2-updater
 services:
   updater:
     build:
       context: ..
       dockerfile: docker/Dockerfile.updater
-    image: idoly-r2-updater:local
+    image: hoshimi-r2-updater:local
     platform: linux/amd64
     restart: unless-stopped
     init: true
@@ -14,6 +14,12 @@ services:
       PYTHONUNBUFFERED: "1"
     volumes:
       - runtime:/runtime
+      - type: bind
+        source: ./replay-inputs
+        target: /runtime/replay-inputs
+        read_only: true
+        bind:
+          create_host_path: false
     logging:
       driver: json-file
       options:

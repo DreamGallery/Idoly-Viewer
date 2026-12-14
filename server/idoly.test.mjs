@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {readFile,mkdtemp} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
-import {validateCsvAgainstScript} from './validate-csv.mjs';import {startLocal} from './local.mjs';
+import {readFile,mkdtemp,writeFile} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {mergeIdolyScript} from './idoly-script.mjs';
+import {validateCsvAgainstScript} from './validate-csv.mjs';import {createLocalRepo,startLocal} from './local.mjs';
 const id='adv_bond_ai_01_01',path='story/human/bond/ai/'+id+'.csv',origin='http://127.0.0.1:5173';
 test('real Idoly CSV accepts valid source, rejects tampered hashes, names, IDs and newline count',async()=>{const raw=await readFile('../Hoshimi-Adv/Resource/'+id+'.txt','utf8'),csv=await readFile('../Idoly-localify-translations/story/ai/bond/ai/'+id+'.csv','utf8');assert.equal(validateCsvAgainstScript(csv,raw).id,id);assert.throws(()=>validateCsvAgainstScript(csv,raw+'\n'),/版本/);assert.throws(()=>validateCsvAgainstScript(csv.replace('11:text:1','999:text:1'),raw),/不匹配/);assert.throws(()=>validateCsvAgainstScript(csv.replace('11:text:1,小美山愛','11:text:1,别人'),raw),/不匹配/)});
 test('local collaboration persists commits, denies CSRF, rejects stale baselines and never contacts GitHub',async t=>{
@@ -19,4 +20,28 @@ test('local collaboration persists commits, denies CSRF, rejects stale baselines
  const disk=JSON.parse(await readFile(join(directory,'repository.json'),'utf8'));assert.equal(disk.files[path],source.csv);assert.equal(Object.keys(disk.files).length,1);
  // Issue stale-body protection uses the inherited Campus endpoint.
  const issues=await(await post('github/read',{kind:'findIssue',scriptId:id})).json(),issue=issues[0];const claim={number:issue.number,expectedUpdatedAt:issue.updated_at,expectedBody:issue.body,body:issue.body.replace('tr::待认领','tr:tester:进行中'),state:'open',assignees:['tester']};assert.equal((await post('github/issue',claim)).status,200);assert.equal((await post('github/issue',claim)).status,409);
+});
+
+test('local task numbers follow saved story IDs across an index update', async () => {
+ const directory = await mkdtemp(join(tmpdir(), 'idoly-reindex-'));
+ const catalogPath = join(directory, 'catalog.json');
+ const issues = {1:{number:1,title:'old'},3:{number:3,title:'removed'}};
+ await writeFile(join(directory,'repository.json'), JSON.stringify({files:{},issues}));
+ await writeFile(catalogPath, JSON.stringify({stories:['new','old','last'].map(id=>({id,path:id+'.csv'}))}));
+ const {byId,remoteFetch} = await createLocalRepo({directory,catalogPath});
+ assert.deepEqual([...byId.values()].map(s=>s.number), [2,1,4]);
+ const get = n=>remoteFetch('https://api.github.com/repos/DreamGallery/Idoly-localify-translations/issues/'+n);
+ assert.equal((await (await get(1)).json()).title,'old');
+ assert.equal((await (await get(2)).json()).title,'new');
+ assert.equal((await get(3)).status,404);
+});
+
+test('love script glossary keeps the identity key while translating text', () => {
+ const raw='[message text=愛 name=愛]';
+ const rows=[{id:'1:text:1',text:'愛',name:'愛',trans:''}];
+ const names={'愛':'爱'};
+ const expected='[message text=爱 name=愛]';
+ assert.equal(mergeIdolyScript(raw,rows,names,{scriptId:'adv_love_2305_01_01'}),expected);
+ assert.equal(mergeIdolyScript(raw,[...rows,{id:'info',name:'adv_love_2305_01_01.txt'}],names),expected);
+ assert.equal(mergeIdolyScript(raw,rows,names,{scriptId:'adv_main_01_01_01'}),'[message text=爱 name=爱]');
 });

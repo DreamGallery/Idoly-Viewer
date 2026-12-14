@@ -1,0 +1,822 @@
+/* The top layer belongs to the player, independently of the chapter editor. */
+.replay-modal[open] {
+  --edge: clamp(12px, 2vw, 32px);
+  --pad-top: max(20px, env(safe-area-inset-top));
+  --pad-bottom: max(14px, env(safe-area-inset-bottom));
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: var(--pad-top) max(var(--edge), env(safe-area-inset-right)) var(--pad-bottom)
+    max(var(--edge), env(safe-area-inset-left));
+  background: transparent;
+  border: 0;
+  color: #fff;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.replay-modal::backdrop {
+  background: rgb(9 14 33 / 76%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.replay-modal:has(.story-opening[data-leaving='false'])::backdrop {
+  background: rgb(14 20 42 / 63%);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  backdrop-filter: blur(18px) saturate(1.15);
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.replay-modal[data-picker-dialog][open]::backdrop {
+    transition-property: opacity, backdrop-filter, background-color;
+    transition-duration: 240ms, 400ms, 400ms;
+    transition-timing-function: ease-out;
+  }
+  dialog.replay-modal[data-picker-dialog][inert]::backdrop {
+    transition-duration: 180ms;
+  }
+}
+.replay-modal .replay-close {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(clamp(16px, 4vw, 54px), env(safe-area-inset-right));
+  z-index: 12;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #ffffff38;
+  background: rgb(25 31 53 / 52%);
+  color: #fff;
+  backdrop-filter: blur(12px);
+  transition:
+    background 160ms ease,
+    transform 180ms ease;
+}
+.replay-modal .replay-close:hover {
+  background: rgb(25 31 53 / 82%);
+}
+.replay-modal .replay-close:active {
+  transform: scale(0.94);
+}
+.replay-modal :is(button, summary, select, input):focus-visible {
+  outline: 2px solid #d7e1ff;
+  outline-offset: 2px;
+}
+.replay-content {
+  --time-height: 30px;
+  --row-height: 44px;
+  --controls-gap: 8px;
+  --reserved: calc(var(--time-height) + var(--row-height) + var(--controls-gap));
+  --wide-length: min(100cqw, 1350px, (100cqh - var(--reserved)) * 16 / 9);
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  justify-content: center;
+  align-items: center;
+  gap: var(--controls-gap);
+}
+.replay-modal .replay-stage {
+  --stage-ratio: 16 / 9;
+  flex: none;
+  min-height: 0;
+  max-width: 100%;
+  width: auto;
+  height: min(100cqh - var(--reserved), min(100cqw, 1350px) / (var(--stage-ratio)));
+  aspect-ratio: var(--stage-ratio);
+}
+.replay-modal .replay-stage.love {
+  --stage-ratio: 9 / 16;
+}
+.replay-modal .replay-stage.love[data-resolution='test'] {
+  --stage-ratio: 1344 / 2992;
+}
+.replay-content[inert] > * {
+  opacity: 0;
+}
+.replay-content[inert]:has(+ [data-leaving='true']) > .replay-stage {
+  opacity: 1;
+}
+.replay-modal .story-opening {
+  background: transparent;
+}
+.replay-modal .story-opening > .opening-card[data-theme] {
+  box-shadow: 0 2px 72px #080b253b;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .replay-content:has(> .love) + .story-opening[data-leaving='true'] {
+    animation: replay-handoff 300ms ease both;
+  }
+  .replay-content[inert]:has(+ [data-leaving='true']) > .replay-stage.love {
+    animation: replay-reveal 300ms cubic-bezier(0.22, 0.8, 0.22, 1) both;
+  }
+  .story-opening[data-leaving='true'] .op-copy {
+    animation: replay-title-out 145ms ease-out both;
+  }
+  .replay-content:not([inert]) > .replay-controls:not([data-menu-hidden]) {
+    animation: replay-controls-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@keyframes replay-handoff {
+  0%,
+  14% {
+    opacity: 1;
+  }
+  88%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes replay-title-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes replay-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes replay-controls-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.replay-controls {
+  --action-size: 38px;
+  --tool-gap: 6px;
+  position: relative;
+  flex: none;
+  width: min(100%, max(304px, var(--wide-length)));
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.replay-stage.love + .replay-controls {
+  width: min(100%, 700px);
+}
+.replay-actions .replay-speed {
+  position: relative;
+  min-width: 56px;
+  padding-inline: 6px;
+  height: var(--action-size);
+  margin-left: 8px;
+  border-radius: 14px;
+  gap: 3px;
+}
+.replay-speed svg {
+  width: 14px;
+  height: 14px;
+}
+.replay-modal .replay-controls .replay-speed select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  min-height: 0;
+  padding: 0;
+}
+.replay-speed:has(:focus-visible) {
+  outline: 2px solid #d7e1ff;
+}
+.replay-actions .replay-speed:has(select:open) {
+  background-color: #ffffff1c;
+}
+.replay-actions .replay-jumps button {
+  width: auto;
+  min-width: var(--action-size);
+  padding-inline: 6px;
+  gap: 6px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+.replay-transport {
+  gap: clamp(8px, 1.6cqw, 20px);
+}
+.replay-actions .replay-auto {
+  width: auto;
+  padding-inline: 8px;
+  gap: 6px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  border-radius: 12px;
+}
+.replay-auto::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff5c;
+}
+.replay-auto[aria-pressed='true']::before {
+  background: #96ffc9;
+}
+.replay-actions button[aria-expanded='true'] {
+  background: #ffffff25;
+}
+.replay-popover {
+  position: absolute;
+  bottom: calc(var(--row-height) + 32px);
+  right: 0;
+  width: min(338px, 100%);
+  /* The player is centered. On a portrait phone the landscape video
+     occupies only part of the height, so leave the space above the X free. */
+  max-height: min(
+    100cqh - var(--reserved) - 54px,
+    50cqh + 28.125cqw - var(--reserved) - 19px
+  );
+  padding: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background: rgb(24 30 51 / 94%);
+  color: white;
+  border: 1px solid #ffffff24;
+  border-radius: 18px;
+  box-shadow: 0 18px 48px #060c2938;
+  backdrop-filter: blur(16px);
+  line-height: 1.45;
+  text-align: start;
+}
+.replay-popover > strong {
+  display: block;
+  font-size: 15px;
+  margin: 2px 6px 9px;
+}
+.replay-popover p {
+  margin: -2px 6px 6px;
+  color: #c0c8de;
+  font-size: 12px;
+  text-wrap: pretty;
+}
+.replay-actions .replay-popover :is(.replay-mode, .replay-setting, summary) {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 6px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-radius: 10px;
+  line-height: 1.35;
+  text-align: start;
+  font-weight: 500;
+}
+.replay-actions .replay-popover .replay-mode {
+  padding-inline: 12px;
+}
+.replay-actions .replay-popover .replay-mode[aria-pressed='true'] {
+  background: #a7baff30;
+  color: #e0e7ff;
+}
+.replay-mode + .inline-reveal .replay-setting {
+  margin-top: 8px;
+}
+.replay-modal .replay-popover :is(select, .replay-player-name) {
+  flex: none;
+  width: min(58%, 168px);
+  height: 36px;
+  min-height: 36px;
+  padding-block: 0;
+  padding-inline-start: 10px;
+  border-radius: 11px;
+  border: 1px solid #ffffff26;
+  color: white;
+  background-color: #ffffff12;
+  font: inherit;
+  font-weight: 500;
+}
+/* Both the speed picker and the settings pickers sit on the dark player,
+   even when the page underneath uses the light theme. */
+.replay-modal .replay-controls select {
+  color-scheme: dark;
+  --card: #222942;
+  --foreground: #f5f7ff;
+  --primary: #c6d4ff;
+  --muted-foreground: #a3adc6;
+  --border: #ffffff24;
+  --ring: #b6c8ff;
+  --option-active: #38415e;
+}
+.replay-modal .replay-controls .replay-popover select {
+  padding-inline-end: 30px;
+  background-position: right 10px center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+.replay-modal .replay-controls .replay-popover select:is(:hover, :focus-visible, :open) {
+  background-color: #ffffff24;
+  border-color: #ffffff50;
+}
+.replay-modal .replay-controls option {
+  color: var(--foreground);
+  background-color: var(--card);
+}
+.replay-focus i {
+  display: flex;
+  padding: 3px;
+  width: 36px;
+  border-radius: 20px;
+  background: #ffffff38;
+}
+.replay-focus i::before {
+  content: '';
+  width: 15px;
+  height: 15px;
+  background: #fff;
+  border-radius: 50%;
+}
+.replay-focus[aria-checked='true'] i {
+  background: #526bff;
+}
+.replay-focus[aria-checked='true'] i::before {
+  transform: translateX(15px);
+}
+.replay-inspector {
+  border-top: 1px solid #ffffff24;
+  margin-top: 12px;
+  padding-top: 6px;
+}
+.replay-inspector summary {
+  list-style: none;
+}
+.replay-inspector summary::-webkit-details-marker {
+  display: none;
+}
+.replay-inspector[open] summary svg {
+  transform: rotate(180deg);
+}
+.replay-frames,
+.replay-recording,
+.replay-inspector label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.replay-frames,
+.replay-recording {
+  flex-wrap: wrap;
+}
+.replay-frames button,
+.replay-recording button {
+  width: 34px;
+  height: 34px;
+}
+.replay-inspector svg {
+  width: 16px;
+  height: 16px;
+}
+.replay-inspector label {
+  color: #c0c8de;
+  border-radius: 10px;
+  padding: 6px 10px;
+  background: #ffffff17;
+}
+.replay-inspector input[type='number'] {
+  appearance: textfield;
+  width: 6ch;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: white;
+  font: inherit;
+  text-align: center;
+}
+.replay-inspector input::-webkit-inner-spin-button,
+.replay-inspector input::-webkit-outer-spin-button {
+  appearance: none;
+}
+.replay-modal .replay-popover .replay-recording select {
+  width: min(110px, 38%);
+}
+.replay-timing {
+  /* Keep the final paragraph margin inside the animated details height. */
+  display: flow-root;
+}
+.replay-actions .replay-timing button {
+  gap: 8px;
+  border-radius: 10px;
+  margin-block: 2px 8px;
+  min-height: 36px;
+  padding: 0 6px;
+  color: #d0dbff;
+}
+.replay-timing :is([role='status'], [role='alert']) {
+  display: block;
+  margin: 0 6px 8px;
+}
+.replay-timing [role='alert'] {
+  color: #ffc8c8;
+}
+.replay-modal .replay-actions .replay-popover :is(.replay-mobile-audio, .replay-mobile-restart) {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .replay-focus i,
+  .replay-focus i::before,
+  .replay-inspector summary svg {
+    transition:
+      transform 180ms ease-out,
+      background-color 180ms ease-out;
+  }
+  .replay-popover {
+    animation: replay-controls-in 175ms ease-out;
+  }
+}
+@media (max-width: 640px) {
+  .replay-modal[open] {
+    --edge: 10px;
+  }
+  .replay-content {
+    --controls-gap: 6px;
+  }
+  .replay-time {
+    gap: 9px;
+    font-size: 12px;
+  }
+  .replay-actions .replay-speed select,
+  .replay-modal .replay-controls .replay-popover select {
+    font-size: 16px;
+  }
+}
+@media (max-height: 520px) {
+  .replay-modal[open] {
+    --edge: 12px;
+    --pad-top: max(6px, env(safe-area-inset-top));
+    --pad-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .replay-content {
+    --time-height: 23px;
+    --row-height: 38px;
+    --controls-gap: 2px;
+  }
+  .replay-modal .replay-close {
+    top: max(9px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+  }
+}
+/* Scope breakpoints to the player, which can be narrower than the browser, especially on tall stories. */
+.replay-controls {
+  container: toolbar / inline-size;
+}
+@container toolbar (max-width: 950px) {
+  .replay-jumps button span {
+    display: none;
+  }
+  .replay-controls .replay-actions .replay-restart {
+    display: none;
+  }
+  .replay-modal .replay-actions .replay-popover .replay-mobile-restart {
+    display: flex;
+  }
+}
+@container toolbar (max-width: 750px) {
+  .replay-start > .player-volume input {
+    display: none;
+  }
+  .replay-modal .replay-actions .replay-popover .replay-mobile-audio {
+    display: flex;
+  }
+  .replay-popover .player-volume input[type='range'] {
+    width: 104px;
+  }
+  .replay-actions {
+    --tool-gap: 2px;
+  }
+  .replay-actions .replay-speed {
+    margin-left: 0;
+  }
+  .replay-transport {
+    gap: 6px;
+  }
+}
+@container toolbar (max-width: 575px) {
+  .replay-actions {
+    --action-size: 36px;
+    --tool-gap: 0px;
+  }
+  .replay-actions .replay-auto {
+    padding-inline: 4px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .replay-transport {
+    gap: 2px;
+  }
+  .replay-jumps:not(:empty) {
+    position: absolute;
+    bottom: calc(100% + var(--controls-gap) + 6px);
+    left: 6px;
+    padding-inline: 4px;
+    background: #080f258c;
+    border-radius: 24px;
+  }
+  .love + .replay-controls:has(.replay-jumps:not(:empty)) .replay-time {
+    padding-right: 40px;
+  }
+  .love + .replay-controls .replay-jumps:not(:empty) {
+    top: 0;
+    left: auto;
+    right: 0;
+    bottom: auto;
+    height: var(--time-height);
+    background: transparent;
+    padding: 0;
+  }
+  .replay-actions .replay-jumps button {
+    font-size: 11px;
+    gap: 4px;
+  }
+}
+/* A narrow portrait preview has room at the end of the timeline.
+   Turning to landscape restores the button next to playback settings. */
+@container toolbar (max-width: 450px) {
+  .replay-time:has(+ .replay-actions .player-fullscreen) {
+    padding-right: 36px;
+  }
+  .replay-end > .player-fullscreen {
+    position: absolute;
+    height: var(--time-height);
+    border-radius: 8px;
+    translate: 0 calc((var(--time-height) + var(--row-height)) / -2);
+  }
+}
+@container toolbar (max-width: 350px) {
+  .replay-actions {
+    --action-size: 32px;
+  }
+  .replay-actions .replay-auto {
+    font-size: 10px;
+    gap: 2px;
+    padding-inline: 2px;
+  }
+  .replay-speed svg {
+    display: none;
+  }
+  .replay-actions .replay-speed {
+    min-width: 38px;
+    padding-inline: 1px;
+    font-size: 12px;
+  }
+  .replay-transport {
+    gap: 0;
+  }
+  .replay-actions .replay-play {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* Keep the authored aspect ratio while the playback bar floats over the picture. */
+.player-viewport[data-expanded='true'] .replay-content > .replay-stage {
+  height: min(100cqh, 100cqw / (var(--stage-ratio)));
+  box-shadow: none;
+}
+.player-viewport[data-expanded='true'] .replay-controls {
+  --inset-left: max(18px, var(--player-left));
+  --inset-right: max(18px, var(--player-right));
+  position: absolute;
+  z-index: 8;
+  inset: auto 0 0;
+  width: 100%;
+  padding: 18px var(--inset-right) max(8px, var(--player-bottom)) var(--inset-left);
+  background: linear-gradient(transparent, rgb(5 10 29 / 74%));
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+.player-viewport[data-expanded='true'] .replay-controls[data-idle='false'] :is(.replay-time, .replay-actions) {
+  pointer-events: auto;
+}
+.player-viewport[data-expanded='true'] .replay-controls[data-idle='true'] {
+  opacity: 0;
+}
+.player-viewport[data-expanded='true'] .replay-content:has(> .wide) {
+  --time-height: 26px;
+  --row-height: clamp(38px, 10cqh, 44px);
+  --bar-height: calc(var(--row-height) + var(--time-height) + max(6px, var(--player-bottom)));
+}
+.player-viewport[data-expanded='true'] .wide + .replay-controls {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: max(6px, var(--player-bottom));
+  background: linear-gradient(to top, rgb(5 10 29 / 80%), transparent calc(var(--bar-height) + 54px));
+}
+.player-viewport[data-expanded='true'] .wide + .replay-controls .replay-time {
+  translate: none;
+}
+.player-viewport[data-expanded='true'] .wide + .replay-controls .replay-popover {
+  bottom: calc(var(--bar-height) + 8px);
+  right: var(--inset-right);
+  max-width: calc(100% - var(--inset-left) - var(--inset-right));
+  max-height: calc(100cqh - var(--bar-height) - 20px - var(--player-top));
+}
+.player-viewport[data-expanded='true'] .wide + .replay-controls .replay-jumps:not(:empty) {
+  bottom: calc(var(--bar-height) + 4px);
+  left: var(--inset-left);
+}
+/* The name ends about 5% above the bottom of the 16:9 image. Allow for
+   black bars and lift both DOM and atlas subtitles only by the overlap. */
+.player-viewport[data-expanded='true'] .wide:has(+ .replay-controls[data-idle='false'])
+  :is(.replay-caption, .replay-translation) {
+  translate: 0 min(0px, 50cqh - 100cqw * 9 / 16 * 0.45 - var(--bar-height));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .player-viewport[data-expanded='true'] .wide :is(.replay-caption, .replay-translation) {
+    transition: translate 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .player-viewport[data-expanded='true'] .replay-controls {
+    transition: none;
+  }
+}
+
+/* Keep the picture still when the menu reveals the normal web controls. */
+.replay-controls[data-menu-hidden],
+.replay-modal:has(.replay-content:not([inert]) > [data-menu-hidden]) > .replay-close {
+  visibility: hidden;
+  pointer-events: none;
+}
+.replay-stage.love + .replay-controls .replay-popover {
+  max-height: calc(100cqh - var(--reserved) - 16px);
+}
+/* On portrait phones the menu floats in from the bottom. Neither the
+   closed menu nor the close button occupies a row of the opening card. */
+@media (max-width: 960px) and (orientation: portrait) {
+  .replay-modal .story-opening:has(.opening-card:is([data-theme='love'], [data-theme='extra'])) {
+    --card-height: 100cqh;
+  }
+  .replay-modal[open]:has(.love-actions) {
+    --edge: 0px;
+    --pad-top: env(safe-area-inset-top);
+    --pad-bottom: env(safe-area-inset-bottom);
+  }
+  .replay-content:has(> .love .love-actions) {
+    --reserved: 0px;
+    --time-height: 24px;
+    --row-height: 38px;
+    --bar-height: calc(var(--time-height) + var(--row-height) + 6px);
+    position: relative;
+  }
+  .replay-stage.love + .replay-controls {
+    position: absolute;
+    isolation: isolate;
+    bottom: 0;
+    width: min(100%, 720px);
+    padding: 0 10px 6px;
+  }
+  .replay-stage.love + .replay-controls::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -22px 0 0;
+    background: linear-gradient(to top, rgb(5 10 29 / 84%), rgb(5 10 29 / 55%) 64%, transparent);
+    pointer-events: none;
+  }
+  .replay-stage.love + .replay-controls .replay-popover {
+    bottom: calc(var(--bar-height) + 8px);
+    right: 10px;
+    max-width: calc(100% - 20px);
+    max-height: calc(100cqh - var(--bar-height) - 76px);
+  }
+  /* Take the letterbox into account. Only lift dialogue on short screens
+     where the web toolbar would otherwise overlap the in-game buttons. */
+  .replay-stage.love:has(+ .replay-controls:not([data-menu-hidden])) :is(.love-actions, .replay-caption) {
+    translate: 0 min(0px, 50cqh - 50cqw / (var(--stage-ratio)) + 19.25926cqw - var(--bar-height) - 8px);
+  }
+}
+.replay-modal .replay-controls .replay-setting select {
+  width: min(69%, 176px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.replay-content:has(> .love-history[open]) > .love :is(.replay-caption, .love-actions, .replay-options) {
+  visibility: hidden;
+}
+.replay-stage[data-resolution='test'] ~ .love-history {
+  --history-ratio: 1344 / 2992;
+}
+.love-history[open] {
+  position: fixed;
+  inset: var(--pad-top) 0 calc(var(--pad-bottom) + var(--reserved));
+  margin: auto;
+  width: min(100cqw, (100cqh - var(--reserved)) * (var(--history-ratio, 9 / 16)));
+  height: min(100cqh - var(--reserved), 100cqw / (var(--history-ratio, 9 / 16)));
+  max-width: none;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  gap: 7%;
+  border: none;
+  background: #bc5f78c9;
+  container-type: inline-size;
+  color: #fff;
+}
+.love-history::backdrop {
+  background: #18051938;
+}
+.love-history ol {
+  list-style: none;
+  margin: 0;
+  width: 100%;
+  padding: 0 2cqw;
+  height: 67%;
+  margin-top: 24cqw;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.love-history li {
+  padding: 3cqw 11.5cqw 7.5cqw;
+}
+.love-history .love .replay-caption {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  left: auto;
+  bottom: auto;
+  min-height: 0;
+  padding: 1.85cqw 4.2cqw;
+  font-size: 3.33cqw;
+  line-height: 1.36;
+  border-radius: 8cqw 8cqw 8cqw 0;
+}
+.love-history .love .replay-caption[data-speaker='player'] {
+  margin-left: auto;
+  border-radius: 8cqw 8cqw 0 8cqw;
+}
+.love-history .love .replay-caption::before,
+.love-history .love .replay-caption::after {
+  display: none;
+}
+.love-history .love .replay-caption b {
+  background: transparent !important;
+  font-size: 3cqw;
+  top: 100%;
+  left: 0;
+  max-width: 100%;
+  padding: 0;
+}
+.love-history .love .replay-caption b img {
+  position: absolute;
+  bottom: 100%;
+  left: -11cqw;
+  height: 9cqw;
+  width: 9cqw;
+}
+.love-history .love .replay-caption[data-speaker='player'] b {
+  left: auto;
+  right: 0;
+}
+.love-history .love .replay-caption[data-speaker='player'] b::after {
+  content: attr(data-initial);
+  display: grid;
+  place-items: center;
+  position: absolute;
+  bottom: 100%;
+  right: -11cqw;
+  height: 9cqw;
+  width: 9cqw;
+  border-radius: 50%;
+  color: white;
+  background: var(--love-notice, #ff799d);
+  font-size: 5cqw;
+}
+.love-history > button {
+  display: grid;
+  place-items: center;
+  width: max(36px, 11.11cqw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--love-notice, #ff799d);
+  color: white;
+  padding: 0;
+  border: none;
+}

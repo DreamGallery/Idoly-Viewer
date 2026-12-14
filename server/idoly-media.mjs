@@ -4,6 +4,7 @@ import {createReadStream} from 'node:fs';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {resolve} from 'node:path';
+import {voiceBank} from './voice-bank.mjs';
 const exec=promisify(execFile);
 export function parseRange(header,size){
  if(!header)return null;
@@ -19,11 +20,14 @@ export async function localMediaHandler(root){
  const pending=new Map();let running=0;const queue=[];
  const limit=async job=>{if(running>=3)await new Promise(r=>queue.push(r));running++;try{return await job()}finally{running--;queue.shift()?.()}};
  const python=process.env.IDOLY_PYTHON||'python3';
+ const playVoice=voiceBank(root,plan,python,limit,parseRange);
  return async(req,res)=>{
   const pathname=new URL(req.url,'http://localhost').pathname;
   if(!pathname.startsWith('/api/media/'))return false;
   try{
    if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);res.end();return true}
+   const segment=/^\/api\/media\/voice\/(sud_vo_[\w-]+)\.ogg$/.exec(pathname);
+   if(segment){await playVoice(req,res,segment[1]);return true}
    const match=/^\/api\/media\/(image|voice|video)\/([A-Za-z0-9_.-]+)\.(webp|wav|flac|mp4)$/.exec(pathname);
    if(!match)throw Object.assign(Error('Invalid media path'),{status:404});
    const [,kind,name,ext]=match;
@@ -31,8 +35,7 @@ export async function localMediaHandler(root){
    if(!bank)throw Object.assign(Error('Media not indexed'),{status:404});
    const item=plan.assets[bank],file=resolve(root,'.local/media',item.md5,name+'.'+(kind==='voice'?'flac':ext));
    try{await access(file)}catch{
-    // Audio extraction writes the whole bank; image variants are separate outputs.
-    const job=kind==='voice'?bank:kind+':'+name;
+    const job=kind+':'+name;
     if(!pending.has(job))pending.set(job,limit(()=>exec(python,['-m','index.media',kind,name],{cwd:root,timeout:180000,maxBuffer:1024*1024})).finally(()=>pending.delete(job)));
     await pending.get(job);
    }

@@ -33,3 +33,67 @@ test('browser pins nested media and later data/source requests while preserving 
  t.mock.method(globalThis,'fetch',async url=>{calls++;return Response.json({url:String(url)},{headers:{'X-Idoly-Release':calls===1?'second':'first'}})});
  const retried=await client.resourceJson('/data/catalog.json');assert.equal(calls,2);assert.equal(retried.url,'/data/catalog.json?release=first');
 });
+
+test('only a complete replay index for the pinned generation enables production players', async t => {
+  const {outputFiles} = await build({
+    stdin: {
+      contents: "export * from './src/shared/replay-assets'; export * from './src/shared/resource-snapshot';",
+      resolveDir: process.cwd(),
+    },
+    bundle: true, platform: 'node', format: 'esm', write: false,
+  });
+  const load = id => import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64') + '#' + id);
+  let manifest = {};
+  let release = 'r1';
+  t.mock.method(globalThis, 'fetch', async () => Response.json(manifest, {headers: {'X-Idoly-Release': release}}));
+  const legacy = await load(1);
+  await legacy.resourceJson('/data/roster.json');
+  assert.equal(legacy.replayBase, '');
+  const current = await load(2);
+  manifest = {replay: {schema: 1, url: 'https://other.example.test/'}};
+  await current.resourceJson('/data/directory.json');
+  assert.equal(current.replayBase, '');
+  await current.resourceJson('/data/catalog.json?schema=test');
+  assert.equal(current.replayAsset('Build/Replay.loader.js'), '/catalog/releases/r1/replay/Build/Replay.loader.js');
+  await legacy.resourceJson('/data/catalog.json');
+  assert.equal(legacy.replayBase, '');
+  release = 'r2';
+  await assert.rejects(() => current.resourceJson('/data/roster.json'), /版本/);
+  assert.equal(current.replayBase, '/catalog/releases/r1/replay/');
+  release = '../bad';
+  const invalid = await load(3);
+  await invalid.resourceJson('/data/roster.json');
+  assert.equal(invalid.replayBase, '');
+
+  const text = [{id:'demo', body:'A story'}];
+  const doc = {text, icons: ['/images/demo.png', 'https://example.org/other.png']};
+  const pinned = current.snapshotJson(doc);
+  assert.equal(pinned.text, text);
+  assert.equal(pinned.icons[0], '/images/demo.png?release=r1');
+  assert.equal(doc.icons[0], '/images/demo.png');
+});
+
+test('release media lookup stays lazy and ignores attempts to rewrite the executable origin', async t => {
+  const {outputFiles} = await build({entryPoints:['src/shared/replay-assets.ts'], bundle:true, platform:'node', format:'esm', write:false});
+  const client = await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+  const site = '/catalog/releases/new/replay/', media = 'https://assets.example.test/site/media/';
+  const digest = '3'.repeat(64);
+  client.configureReplay('new', {replay:{schema:1}});
+  let calls = 0;
+  t.mock.method(globalThis,'fetch', async url => {
+    if (url === site + 'movies/index.json') return Response.json({});
+    assert.equal(url, site + 'files.json');
+    calls++;
+    return Response.json({schema:1,media,files:{
+      'models/texture.ktx':digest, 'mv/sample/screen.mp4':digest, 'Build/Replay.loader.js':digest, 'bad.ktx':'../test',
+    }});
+  });
+  await client.readReplay('movies/index.json');
+  assert.equal(calls, 0);
+  await Promise.all([client.prepareReplayAssets(), client.prepareReplayAssets()]);
+  assert.equal(calls, 1);
+  assert.equal(client.replayAsset('models/texture.ktx'), media + digest + '/replay.ktx.gz');
+  assert.equal(client.replayAsset('mv/sample/screen.mp4'), media + digest + '/replay.mp4');
+  assert.equal(client.replayAsset('Build/Replay.loader.js'), site+'Build/Replay.loader.js');
+  assert.throws(() => client.replayAsset('bad.ktx'));
+});

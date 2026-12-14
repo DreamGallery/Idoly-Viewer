@@ -7,6 +7,17 @@ const jsonResponse = (request, value, release, immutable=true) => {
 };
 const validRelease = value => /^[A-Za-z0-9_-]{1,80}$/.test(value);
 const validCatalog = path => /^(?:manifest\.json|chapters\/[\w-]{1,200}\.json|builds\/[\w-]{1,80}\/(?:updates\.json|lists\/[\w-]{1,80}\.json|chapters\/[\w-]{1,200}\.json))$/.test(path);
+// Only host code and small, versioned UI assets are served from the catalog.
+// Runtime data use public immutable hashes. Never expose arbitrary local paths,
+// source plans, extraction manifests, or executable files through /media/.
+const validReplay = path => (
+  /^replay\/(?:files\.json|Build\/Replay\.(?:loader\.js|framework\.js|wasm|data))$/.test(path) ||
+  /^replay\/(?:players\/[a-z0-9]+\.png|sd\/(?:(?:common|index)\.json|[a-z]+-[a-z]+-\d\d\.(?:png|json))|fitting\/img_(?:(?:cos|hair)_thumb_[\w-]+|ornament_hair_thumb_default)\.png)$/.test(path) ||
+  /^replay\/movies\/(?:index\.json|img_banner_l_[\w-]+\.webp)$/.test(path) ||
+  /^replay\/ui\/(?:intro\/adv_[\w-]+\.json|(?:wide|love)\.woff2|(?:(?:Love)?ADVAtlas\/\w+|idolypride_repeat|loading_ip|talk_selection|love_(?:bg|tts|loading_logo|loading_heart)|extra_(?:load_icon|load_logo|background_icon))\.png)$/.test(path)
+);
+const hashedAsset = /^\/media\/[a-f0-9]{64}\/(?:voice(?:-large)?\.bin|replay\.(?:ktx|bundle|bin|json)\.gz)$/;
+
 export function resources(env, options={}) {
   const prefix = safe(env.IDOLY_R2_PREFIX || env.CAMPUS_R2_PREFIX || 'idoly-v1');
   const objects = resourceCache(env, prefix, options);
@@ -42,6 +53,7 @@ export function resources(env, options={}) {
     if(!validRelease(release))throw error(400);
     const map=await loadMap('releases/'+release+'/file-map.json',maps,8*1024*1024,true,scope);
     if(!map){
+      if (logical.startsWith('web/catalog/replay/')) throw error(404);
       // Legacy releases have no map. A real catalog (or the current pointer)
       // must confirm the release before falling back to direct object paths.
       if((await current(scope))?.release!==release){
@@ -147,7 +159,7 @@ export function resources(env, options={}) {
       return stream(request,'downloads/'+name,true,false,scope);
     }
     if(path.startsWith('/media/')) {
-      if(!/^\/media\/[a-f0-9]{64}\/[^/]{1,240}\.(?:webp|png|jpe?g|svg|wav|flac|ogg|mp3|m4a|mp4|webm)$/.test(path)) throw error(404);
+      if (!hashedAsset.test(path) && !/^\/media\/[a-f0-9]{64}\/[^/]{1,240}\.(?:webp|png|jpe?g|svg|wav|flac|ogg|mp3|m4a|mp4|webm)$/.test(path)) throw error(404);
       return stream(request,path.slice(1),false,true,scope);
     }
     if(path.startsWith('/api/media/')) {
@@ -174,12 +186,12 @@ export function resources(env, options={}) {
       return jsonResponse(request,JSON.parse(story),info.release,Boolean(pinned));
     }
     if(path.startsWith('/data/') || (path.startsWith('/catalog/') && !path.startsWith('/catalog/releases/'))) {
-      if(path.startsWith('/data/')?!/^\/data\/(?:(?:catalog|directory|roster|updates|music|messages|glossary)\.json|(?:media|messages)\/[\w-]{1,200}\.json)$/.test(path):!validCatalog(path.slice('/catalog/'.length)))throw error(404);
+      if(path.startsWith('/data/')?!/^\/data\/(?:(?:catalog|directory|roster|updates|music|messages|glossary|voice-codecs)\.json|(?:media|messages)\/[\w-]{1,200}\.json)$/.test(path):!validCatalog(path.slice('/catalog/'.length)))throw error(404);
       const info=await snapshot();
       return stream(request,'releases/'+safe(info.release)+'/web/'+safe(path.slice(1)),false,Boolean(pinned),scope);
     }
     const match=/^\/catalog\/releases\/([^/]+)\/(.+)$/.exec(path);
-    if(!match || !validRelease(match[1]) || !validCatalog(match[2])) throw error(404);
+    if (!match || !validRelease(match[1]) || !(validCatalog(match[2]) || validReplay(match[2]))) throw error(404);
     return stream(request,'releases/'+safe(match[1])+'/web/catalog/'+safe(match[2]),false,true,scope);
   }
   return {route,sourceRoots,sourceCsv,readFile,status};

@@ -79,10 +79,8 @@ def phone_cues(path):
 
 
 def message_index(messages, groups, telephones, characters, assets, translations, *,
-                  catalog=None, voice_extension='.flac', character_motif='idol-00'):
+                  catalog=None, character_motif='idol-00'):
     """Only original dialogue/subtitles enter this public snapshot."""
-    if voice_extension not in ('.flac', '.mp3', '.m4a'):
-        raise ValueError('Unsupported voice extension')
     safe_id(character_motif)
     catalog = catalog or {}
     images, voices, image_sources = set(), {}, {}
@@ -139,12 +137,12 @@ def message_index(messages, groups, telephones, characters, assets, translations
         audio = None
         if bank in assets and assets[bank].get('state') != 4:
             voices[bank] = bank
-            audio = '/api/media/voice/' + bank + voice_extension
+            audio = '/api/media/voice/' + bank + '.ogg'
         cues = phone_cues(translations / 'phone/orig' / character / (asset + '.json'))
         phones[tid] = {'id': tid, 'assetId': asset, 'title': telephone.get('name') or tid,
                        'characterId': character_id, 'audioUrl': audio, 'cues': cues,
                        'sourceSha256': fingerprint({'asset': asset, 'audioMd5': assets.get(bank, {}).get('md5'),
-                                                    'voiceExtension': voice_extension, 'cues': cues})}
+                                                    'cues': cues})}
         condition = telephone.get('unlockConditionId', '')
         if condition.startswith('cd-ms-read-'):
             unlocked_by.setdefault(condition.removeprefix('cd-ms-read-'), []).append(tid)
@@ -201,13 +199,12 @@ def message_index(messages, groups, telephones, characters, assets, translations
     return result, threads, media
 
 
-def write_message_snapshot(master, translations, output, manifest, *, voice_extension='.flac'):
+def write_message_snapshot(master, translations, output, manifest):
     tables = {name: read(master / (name + '.json')) for name in ('Message', 'MessageGroup', 'Telephone', 'Character', 'Setting')}
     assets = {item['name']: item for item in manifest['assetBundleList']}
     catalog = read(output / 'catalog.json') if (output / 'catalog.json').exists() else {}
     index, threads, media = message_index(tables['Message'], tables['MessageGroup'], tables['Telephone'],
                                          tables['Character'], assets, translations, catalog=catalog,
-                                         voice_extension=voice_extension,
                                          character_motif=tables['Setting'][0]['characterMotifAssetId'])
     index['uiImages'] = {
         path.name: '/images/message-ui/' + path.name

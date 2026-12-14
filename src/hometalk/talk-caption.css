@@ -1,0 +1,152 @@
+/* HomeTalkScreen's 1080-unit portrait canvas. Positions are relative to
+   the bottom of the viewport, independent of the text language. */
+.ht .ht-caption,
+.ht .ht-choice {
+  position: absolute;
+  z-index: 1;
+  padding: 0;
+  border: none;
+  width: 83.33333cqw;
+  left: 8.33333cqw;
+  text-align: start;
+  color: #222;
+  font: 600 4.44444cqw/1.32 'IBM Plex Sans JP', 'Hiragino Sans', sans-serif;
+  background: rgb(255 255 255 / 96.86%);
+  border-radius: 2.593cqw;
+  height: 29.62963cqw;
+  bottom: 16.66667cqw;
+}
+.ht .ht-speaker {
+  position: absolute;
+  bottom: 31.11cqw;
+  left: 0;
+  padding-inline: 2.963cqw;
+  border-radius: 99px;
+  background: var(--actor-color);
+  color: var(--actor-ink);
+  font-size: 3.7037cqw;
+  height: 5.37cqw;
+  line-height: 5.37cqw;
+  white-space: nowrap;
+}
+/* Both names use one line box. Plex JP has a taller ascent and descent
+   than Plex SC, so its glyphs must not resize or shift that baseline. */
+.ht .ht-speaker > span {
+  line-height: 0;
+}
+.ht-copy {
+  display: block;
+  position: absolute;
+  inset: 3.52cqw 4.63cqw 2.6cqw;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-break: strict;
+}
+/* Let only the lines that reach the bouncing cue wrap around it. */
+.ht-caption .ht-copy::before {
+  content: '';
+  float: right;
+  width: 4.65cqw;
+  height: 100%;
+  shape-outside: inset(70% 0 0);
+}
+.ht-copy:lang(zh),
+.ht-speaker {
+  font-family: 'IBM Plex Sans SC', 'IBM Plex Sans JP', 'PingFang SC', sans-serif;
+}
+.ht-caption .ht-copy:lang(zh)[data-paired='false'] {
+  font-size: 3.889cqw;
+  line-height: 1.45;
+}
+.ht-copy[data-paired='true'] {
+  font-size: 0.9em;
+  line-height: 1.16;
+}
+.ht-pair,
+.ht-pair small {
+  display: block;
+}
+.ht-speaker:lang(ja) > span,
+.ht-pair small {
+  font-family: 'IBM Plex Sans JP', 'Hiragino Sans', sans-serif;
+}
+.ht-pair small {
+  font-size: 0.63em;
+  font-weight: 600;
+  opacity: 0.76;
+}
+.ht-cue {
+  position: absolute;
+  width: 5.1852cqw;
+  height: 5.1852cqw;
+  right: 3.426cqw;
+  bottom: 2.4cqw;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ht-cue {
+    animation: ht-bounce 0.3s cubic-bezier(0.215, 0.61, 0.355, 1) 0.1s infinite alternate;
+  }
+  @keyframes ht-bounce {
+    to {
+      transform: translateY(-0.92593cqw);
+    }
+  }
+  .ht .ht-caption {
+    animation: ht-rise 0.2s 0.1s ease-out both;
+  }
+  .ht .ht-choice {
+    animation: ht-rise 0.2s ease-out both;
+  }
+  .ht-caption .ht-copy {
+    animation: ht-line 0.2s ease-out;
+  }
+  @keyframes ht-rise {
+    from {
+      opacity: 0;
+      transform: translateY(5cqw);
+    }
+  }
+  @keyframes ht-line {
+    from {
+      opacity: 0;
+      transform: translateX(4.63cqw);
+    }
+  }
+}
+.ht .ht-choice {
+  height: 25cqw;
+  bottom: 45.55cqw;
+  border-radius: 0;
+  color: #fff;
+  font-size: 3.7037cqw;
+  background: transparent;
+  border-image: var(--replay-talk-selection) 0 142 fill / 0 13.15cqw stretch;
+}
+.ht-choice .ht-copy {
+  /* Keep short replies at the game's 520-unit column. Longer lines can
+     extend to 660 units, still inside both slanted edges of the sprite. */
+  inset: 1.39cqw 11.11cqw 5.09cqw;
+  width: fit-content;
+  min-width: 48.15cqw;
+  max-width: 61.11cqw;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.ht-choice .ht-copy[data-paired='true'] {
+  line-height: 1.14;
+}
+.ht-choice:active {
+  filter: brightness(1.28);
+}
+.ht .ht-caption:disabled,
+.ht .ht-choice:disabled {
+  opacity: 1;
+}
+.ht .replay-scene::after {
+  display: none;
+}

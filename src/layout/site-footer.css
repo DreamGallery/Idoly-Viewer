@@ -1,0 +1,64 @@
+/* Keep short pages bottom-aligned. The media panels already have their own
+   viewport-sized layout with independent scrolling above the footer. */
+.workspace:not(.panel-page-shell, .mv-page-shell) > .content {
+  display: flex;
+  flex-direction: column;
+  min-height: inherit;
+}
+main.editor-shell {
+  padding-bottom: 0;
+}
+.site-footer {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: var(--footer-gap, clamp(20px, 2vw, 28px));
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+.site-credit {
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  text-wrap: balance;
+}
+.site-credit a {
+  display: inline-block;
+}
+.site-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+}
+.site-info a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.site-footer a {
+  border-radius: 4px;
+}
+.site-footer a:hover {
+  color: var(--primary);
+}
+.site-footer a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.site-info-version {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.site-info-divider {
+  opacity: 0.5;
+}

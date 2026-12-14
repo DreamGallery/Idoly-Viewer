@@ -4,6 +4,7 @@ import { WheelGesturesPlugin } from 'embla-carousel-wheel-gestures';
 import { ArrowLeft, ArrowRight, ChevronDown, LayoutGrid, X } from 'lucide-react';
 import type { Character, RosterGroup } from '../shared/idoly-types';
 import { t } from '../i18n';
+import { usePickerDialog } from '../motion/usePickerDialog';
 import './group-picker.css';
 import './group-deck.css';
 
@@ -160,33 +161,29 @@ function GroupDeck({ groups, members, current, onSelect }: PickerProps) {
 type GroupPickerProps = PickerProps & { openedGroup: string | null; onOpenGroup: (id: string | null) => void };
 
 export default function RosterGroupPicker({ groups, members, current, onSelect, openedGroup, onOpenGroup }: GroupPickerProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { dialogProps, show, close } = usePickerDialog(() => onOpenGroup(null));
   const heading = useId();
   const active = groups.find(group => group.id === current);
 
-  function show() {
+  function openPicker() {
     onOpenGroup(current);
-    dialog.current?.showModal();
+    show();
   }
   function choose(id: string) {
-    if (!dialog.current?.open) return;
-    if (id !== current) onSelect(id);
-    dialog.current.close();
+    if (close() && id !== current) onSelect(id);
   }
 
   return <>
-    <button className="roster-choose-group" type="button" aria-haspopup="dialog" aria-expanded={openedGroup !== null} onClick={show}>
+    <button className="roster-choose-group" type="button" aria-haspopup="dialog" aria-expanded={openedGroup !== null} onClick={openPicker}>
       <LayoutGrid size={17} aria-hidden="true"/>
       <span>{t('选择组合')}</span>
       {active && <strong lang="ja">{active.name}</strong>}
       <ChevronDown size={15} aria-hidden="true"/>
     </button>
-    <dialog ref={dialog} className="roster-group-dialog" aria-labelledby={heading}
-      onClose={event => {if (!event.currentTarget.open) onOpenGroup(null);}}
-      onClick={event => {if (event.target === event.currentTarget) dialog.current?.close();}}>
+    <dialog {...dialogProps} className="roster-group-dialog" aria-labelledby={heading}>
       <section className="roster-group-panel">
         <header><h2 id={heading}>{t('选择组合')}</h2>
-          <button type="button" aria-label={t('关闭组合选择')} onClick={() => dialog.current?.close()}><X size={20}/></button>
+          <button type="button" aria-label={t('关闭组合选择')} onClick={close}><X size={20}/></button>
         </header>
         {openedGroup !== null && groups.length > 0 && <GroupDeck groups={groups} members={members}
           current={openedGroup} onSelect={choose}/>}

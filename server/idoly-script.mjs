@@ -52,6 +52,10 @@ export function mergeIdolyScript(raw, rows, nameGlossary = {}, validation = {}) 
     }
     add(f, value);
   });
-  for (const f of allFields.filter(f => f.key === 'name')) add(f, nameGlossary[f.text]);
+  // Love scripts use the original speaker key to select the portrait and nameplate.
+  const scriptId = validation.scriptId ?? rows.find(row => row.id === 'info')?.name ?? '';
+  if (!scriptId.startsWith('adv_love_')) {
+    for (const f of allFields.filter(f => f.key === 'name')) add(f, nameGlossary[f.text]);
+  }
   return changes.sort((a, b) => b.start - a.start).reduce((text, c) => text.slice(0, c.start) + c.trans + text.slice(c.end), raw);
 }

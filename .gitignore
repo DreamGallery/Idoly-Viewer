@@ -97,6 +97,8 @@ blob-report/
 .prototype/
 .local/
 .agent-local/
+replay-inputs/
+replay-inputs*.tar*
 public/data/
 public/catalog/
 public/images/characters/
