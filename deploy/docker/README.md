@@ -1,6 +1,6 @@
 # 使用 Docker 运行资源更新器
 
-镜像 `dreamgallery/hoshimi-r2-updater:cf2` 适用于 `linux/amd64`。容器无需开放端口。
+镜像 `dreamgallery/hoshimi-r2-updater:cf3` 适用于 `linux/amd64`。
 
 1. 将本目录的 `docker-compose.yaml` 放入部署目录。将[配置模板](../.env.r2.example)复制为同目录的 `.env.r2.local`，按[部署教程](../../docs/cloudflare-deployment.md)填写。
 2. 在部署目录解压可信的 [WebGL 输入包](../../docs/indexer.md#webgl-输入)，确认 `replay-inputs/kit.json` 可读。Compose 会以只读方式挂载此目录。

@@ -96,7 +96,7 @@ docker compose -f deploy/compose.r2.yaml logs -f --tail=100 updater
 
 也可使用 [预编译镜像](../deploy/docker/README.md)，架构为 `linux/amd64`。修改配置后重新创建容器，单独 `restart` 不会载入新的环境变量。
 
-首次运行下载和处理资源，之后默认每六小时检查更新。`IDOLY_UPDATE_INTERVAL`、`IDOLY_DOWNLOAD_WORKERS`、`IDOLY_UPLOAD_WORKERS` 分别控制间隔、下载及上传并发。临时下载错误额外重试最多三次。整轮失败后最多等待十五分钟重试。下载／解包和 R2 上传分别输出进度。
+首次运行下载和处理资源，之后默认每六小时检查更新。`IDOLY_UPDATE_INTERVAL`、`IDOLY_DOWNLOAD_WORKERS`、`IDOLY_UPLOAD_WORKERS` 分别控制检查间隔、下载并发和上传并发。普通文件和大文件分片共用上传并发上限。临时下载错误额外重试最多三次。整轮失败后最多等待十五分钟重试。下载／解包和 R2 上传分别输出进度。
 
 [语音按索引读取原包片段](voice-index.md)。歌曲、封面、影片和 3D 素材自动加入资源更新。
 
