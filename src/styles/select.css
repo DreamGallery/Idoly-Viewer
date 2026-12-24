@@ -5,18 +5,71 @@
   html[data-pointer-input] .replay-speed:focus-within {
     outline: none !important;
   }
-  html[data-pointer-input] select:focus {
-    box-shadow: none !important;
-  }
 }
 
-/* The fitting list and native option panels share a palette and row size.
-   Their triggers, icons and selection behaviour stay local to each page. */
 :root {
+  --select-bg: var(--card);
+  --select-ink: #465570;
+  --select-arrow: #7684a3;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237684a3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --select-shadow: 0 2px 5px #23345905;
+  --select-border: #dce2ef;
+  --select-hover-bg: #fafbff;
+  --select-hover-border: #aeb9db;
   --picker-radius: 14px;
   --picker-shadow: 0 8px 26px #15295926;
   --option-height: 42px;
   --option-active: color-mix(in srgb, var(--primary) 9%, var(--card));
+}
+:root[data-theme='dark'] {
+  --select-bg: var(--night-raised);
+  --select-ink: var(--foreground);
+  --select-arrow: var(--muted-foreground);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23c1cadd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --select-border: #4c5d7a;
+  --select-hover-bg: #494b57;
+  --select-hover-border: #8295bd;
+}
+
+/* Hover previews an available choice. Selection remains visible until it changes. */
+@media (hover: hover) {
+  html:not([data-pointer-input='touch'])
+    :is(.header-theme, .site-tiers, .event-switch, .updates-tabs, .lightbox-stages,
+        .mv-filters, .mv-fx, .roster-outfits, .model-shots)
+    button:enabled[aria-pressed='false']:hover {
+    color: var(--accent-foreground);
+    background-color: color-mix(in srgb, var(--primary) 5%, var(--secondary));
+    border-color: var(--select-hover-border);
+  }
+  html:not([data-pointer-input='touch'])
+    :is(.message-contact-tabs, .message-editor-tabs, .panel-navigation)
+    button:enabled:not([aria-pressed='true'], [aria-current='page']):hover {
+    color: var(--primary);
+  }
+}
+
+/* The translucent playback bar has its own contrast and keyboard treatment. */
+:is(select:not(:where([multiple], [size], .replay-controls select)),
+    .fitting-select, .mv-character .model-picker-trigger, .roster-choose-group) {
+  @media (prefers-reduced-motion: no-preference) {
+    transition: border-color 160ms ease, background-color 160ms ease;
+  }
+  @media (hover: hover) {
+    html:not([data-pointer-input='touch']) &:enabled:hover {
+      border-color: var(--select-hover-border);
+      background-color: var(--select-hover-bg);
+    }
+  }
+  html:root &:enabled:is(:open, [aria-expanded='true']) {
+    border-color: var(--ring);
+    background-color: var(--select-bg);
+  }
+  html:not([data-pointer-input]) &:enabled:focus-visible {
+    border-color: var(--ring);
+    background-color: var(--select-bg);
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 @supports (appearance: base-select) {
@@ -75,17 +128,15 @@
     }
     select:not([multiple], [size]) option:checked {
       color: var(--primary);
+      background: var(--option-active);
       font-weight: 600;
     }
     select:not([multiple], [size]) option:focus-visible {
       outline: 2px solid var(--ring);
       outline-offset: -2px;
     }
-    /* The keyboard focus ring can stay visible while the pointer explores another row. */
-    select:not([multiple], [size]) option:enabled:hover,
-    select:not([multiple], [size]):not(:has(option:enabled:hover)) option:enabled:focus-visible,
-    select:not([multiple], [size]):not(:has(option:is(:hover, :focus-visible))) option:checked {
-      background: var(--option-active);
+    select:not([multiple], [size]) option:enabled:not(:checked):hover {
+      background: var(--secondary);
     }
     select:not([multiple], [size]) option:disabled {
       cursor: not-allowed;

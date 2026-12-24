@@ -37,7 +37,7 @@
 }
 .roster-group-deck[data-compact] .roster-group-card {--deck-spread: 0%}
 .roster-group-deck:focus-visible .roster-group-slot .roster-group-card {
-  outline: 3px solid color-mix(in srgb, var(--roster-accent) calc(100% * var(--focus-strength)), transparent);
+  outline: 3px solid color-mix(in srgb, var(--ring) calc(100% * var(--focus-strength)), transparent);
   outline-offset: 3px;
 }
 .roster-group-key {

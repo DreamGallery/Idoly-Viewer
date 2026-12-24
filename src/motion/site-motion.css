@@ -226,8 +226,18 @@ html:root .lightbox-stages button[aria-pressed='true'] {
     transition-duration: 0.22s, 0.52s;
     transition-timing-function: ease-out, var(--site-ease);
   }
-  html:root
-    :is(.message-edit-lines, .message-history-list, .message-contact-list) {
+  .message-workspace {
+    --message-switch-time: 360ms;
+  }
+  .message-contacts-panel > :is(.message-contact-list, .message-history-list),
+  .message-editor-scroll > :is(.message-edit-lines, .phone-editor) {
+    animation: site-in var(--message-switch-time) var(--site-ease);
+  }
+  .message-contacts-panel .message-history-list > button[aria-current='true'],
+  :is(.message-contact-tabs, .message-editor-tabs) button[aria-pressed='true'] {
+    transition: background-color 280ms ease-out, border-color 280ms ease-out, color 280ms ease-out;
+  }
+  .message-history-sheet .message-history-list {
     animation: site-in 0.26s var(--site-ease);
   }
   html:root .music-dialog[open]:not([data-state='closing']) {
@@ -244,12 +254,12 @@ html:root .lightbox-stages button[aria-pressed='true'] {
   }
 }
 @media (prefers-reduced-motion: no-preference) and (max-width: 960px) {
-  html:root
-    :is(
-      .message-contacts-panel,
-      .message-preview-slot,
-      .message-editor-panel
-    ) {
+  /* The lists and editor content already animate on their own. */
+  .message-contacts-panel > :is(.message-contacts-heading, .message-contact-search, .message-contact-tabs),
+  .message-editor-panel > :not(.message-editor-scroll) {
+    animation: site-in var(--message-switch-time) var(--site-ease);
+  }
+  .message-preview-slot {
     animation: site-in 0.24s var(--site-ease);
   }
 }

@@ -32,6 +32,14 @@ html:has(.panel-page-shell) {
   flex-direction: column;
   padding: 16px var(--panel-gutter) 0;
 }
+@media (hover: hover) {
+  html:not([data-pointer-input='touch'])
+    :is(.message-contacts-panel > .message-contact-list, .message-contacts-panel > .message-history-list, .ht > aside .ht-list)
+    > button:enabled:not([aria-current='true'], [aria-pressed='true']):hover {
+    background-color: var(--secondary);
+    color: var(--accent-foreground);
+  }
+}
 .panel-navigation {
   display: none;
   font-size: 16px;

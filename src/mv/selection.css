@@ -95,21 +95,23 @@
   display: flex;
   align-items: center;
 }
-.mv-teaser button {
+.mv-picker .mv-teaser button {
   position: absolute;
   bottom: 16px;
   left: 16px;
   gap: 6px;
-  padding: 8px 12px;
+  min-height: 36px;
+  padding: 8px 14px;
   font-weight: 600;
   font-size: 13px;
-  border-radius: 24px;
+  line-height: 1.4;
+  white-space: nowrap;
+  border-radius: 999px;
   color: #fff;
-  background: #0b122491;
-  backdrop-filter: blur(12px);
+  background: #1c2333;
 }
-.mv-teaser button:hover {
-  background: #0b1224bb;
+.mv-picker .mv-teaser button:focus-visible {
+  outline-color: #fff;
 }
 .mv-metadata {
   justify-content: space-between;
@@ -222,8 +224,10 @@
   min-height: 24px;
   color: var(--secondary-foreground);
 }
-.mv-picker .mv-edit-cast:hover {
-  color: var(--mv-accent);
+@media (hover: hover) {
+  .mv-picker .mv-edit-cast:enabled:hover {
+    color: var(--mv-accent);
+  }
 }
 .mv-portraits {
   --portrait-size: clamp(40px, 5.6svh, 54px);
@@ -249,10 +253,6 @@
   display: block;
   object-fit: cover;
 }
-.mv-portraits button:hover {
-  outline: 2px solid var(--mv-accent);
-  outline-offset: 2px;
-}
 .mv-actions {
   gap: 12px;
 }
@@ -272,10 +272,12 @@
   border: 1px solid var(--border);
   background: var(--card);
 }
-.mv-picker .mv-actions .mv-config:hover,
-.mv-picker .mv-dialog-actions button:first-child:hover {
-  background: var(--secondary);
-  color: var(--mv-accent);
+@media (hover: hover) {
+  .mv-picker .mv-actions .mv-config:enabled:hover,
+  .mv-picker .mv-dialog-actions button:first-child:enabled:hover {
+    background: var(--secondary);
+    color: var(--mv-accent);
+  }
 }
 .mv-picker .mv-actions .mv-confirm,
 .mv-picker .mv-dialog-actions .mv-done {
@@ -285,9 +287,11 @@
 .mv-picker .mv-actions .mv-confirm {
   flex: 1;
 }
-.mv-picker .mv-actions .mv-confirm:hover,
-.mv-picker .mv-dialog-actions .mv-done:hover {
-  filter: brightness(1.14);
+@media (hover: hover) {
+  .mv-picker .mv-actions .mv-confirm:enabled:hover,
+  .mv-picker .mv-dialog-actions .mv-done:enabled:hover {
+    filter: brightness(1.14);
+  }
 }
 .mv-songs {
   --jacket: clamp(128px, min(21.5svh, 18vw), 204px);
@@ -311,9 +315,11 @@
 .mv-arrow svg {
   width: 21px;
 }
-.mv-picker .mv-arrow:enabled:hover {
-  color: var(--mv-accent);
-  border-color: currentColor;
+@media (hover: hover) {
+  .mv-picker .mv-arrow:enabled:hover {
+    color: var(--mv-accent);
+    border-color: currentColor;
+  }
 }
 .mv-covers {
   --slide-gap: calc(0.1 * var(--jacket));
@@ -434,9 +440,11 @@
   gap: 8px;
   min-height: 34px;
 }
-.mv-library-trigger:hover,
-.mv-library header button:hover {
-  color: var(--mv-accent);
+@media (hover: hover) {
+  .mv-library-trigger:hover,
+  .mv-library header button:hover {
+    color: var(--mv-accent);
+  }
 }
 .mv-library {
   width: min(620px, 94vw);
@@ -530,8 +538,10 @@
 .mv-filters button:focus-visible {
   outline-offset: -3px;
 }
-.mv-results button:hover {
-  background: var(--secondary);
+@media (hover: hover) {
+  .mv-results button[aria-pressed='false']:hover {
+    background: var(--secondary);
+  }
 }
 .mv-results button[aria-pressed='true'] {
   background: var(--accent);
@@ -646,9 +656,10 @@
     --jacket: min(22vw, 139px);
     gap: 3vw;
   }
-  .mv-teaser button {
+  .mv-picker .mv-teaser button {
     bottom: 12px;
     left: 12px;
+    min-height: 40px;
   }
 }
 @media (min-width: 620px) and (max-width: 830px) {

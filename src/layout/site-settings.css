@@ -136,22 +136,25 @@
   letter-spacing: -.025em;
   font-feature-settings: 'halt';
 }
-.site-intro .site-row, .site-quality { align-items: flex-start; }
-.site-language {
-  position: relative;
+.site-intro .site-row { align-items: flex-start; }
+.site-language, .site-tiers {
   flex: none;
-  width: min(158px, 48%);
+  width: min(192px, 56%);
   margin-left: auto;
 }
+.site-settings:lang(en) :is(.site-language, .site-tiers) {
+  max-width: max(50%, 100% - 11.5em);
+}
+.site-language { position: relative; }
 .site-language select {
   width: 100%;
   appearance: none;
   min-height: 42px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--select-border);
   border-radius: 10px;
   padding: 7px 32px 7px 12px;
-  background: var(--card);
-  color: inherit;
+  background: var(--select-bg);
+  color: var(--select-ink);
   text-overflow: ellipsis;
   font: inherit;
   cursor: pointer;
@@ -160,7 +163,7 @@
   position: absolute;
   right: 12px;
   top: calc(50% - 8px);
-  color: var(--secondary-foreground);
+  color: var(--select-arrow);
   pointer-events: none;
 }
 .site-row button[role='switch'] {
@@ -189,16 +192,16 @@
 }
 .site-row [aria-checked='true']::before { background: #243bfa; }
 .site-row [aria-checked='true'] span { transform: translateX(18px); }
-.site-quality > div { flex: 1; min-width: 0; }
 .site-tiers {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0,1fr));
+  grid-auto-flow: column;
   background: var(--secondary);
-  border-radius: 12px;
+  border-radius: 10px;
   padding: 3px;
-  margin-top: 10px;
 }
 .site-tiers button {
+  min-height: 36px;
+  border-radius: 7px;
   background: transparent;
   font-size: 13px;
   color: var(--secondary-foreground);
@@ -213,7 +216,6 @@
 .site-settings footer button:last-child { color: #fff; background: #1e34fa; }
 @media (max-width: 420px) {
   .site-row { gap: 10px; }
-  .site-quality:lang(en) .site-tiers { margin-left: -46px; }
   .site-settings footer button { padding-inline: 12px; }
   .site-settings footer { gap: 8px; }
 }
@@ -229,7 +231,7 @@
   .site-intro p { line-height: 1.4; }
 }
 @media (hover: hover) {
-  .site-settings :is(header, footer) button:hover, .site-tiers button:hover { color: var(--primary); background: var(--accent); }
+  .site-settings :is(header, footer) button:hover { color: var(--primary); background: var(--accent); }
   .site-settings footer button:last-child:hover { background: #1022df; color: white; }
 }
 @media (prefers-reduced-motion: no-preference) {

@@ -2,7 +2,7 @@
 .work-editor header,.work-page header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .work-login,.work-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.work-toolbar{margin:14px 0}.work-login{font-size:.85rem}
 .work-editor button,.work-button,.work-page button{border:1px solid var(--input);border-radius:8px;padding:8px 12px;background:transparent;color:inherit;font:inherit;cursor:pointer;text-decoration:none;display:inline-block}
-.work-editor button:hover,.work-button:hover,.work-page button:hover{background:var(--accent)}.work-editor button:disabled{opacity:.4;cursor:not-allowed}.work-editor button[aria-pressed=true],.work-page button[aria-pressed=true],.work-editor .work-primary{border-color:var(--primary);background:var(--accent)}
+.work-editor button:disabled{opacity:.4;cursor:not-allowed}.work-editor button[aria-pressed=true],.work-page button[aria-pressed=true],.work-editor .work-primary{border-color:var(--primary);background:var(--accent)}
 .work-collaboration{background:var(--secondary);border:1px solid var(--border);border-radius:12px;padding:2px 16px}.work-collaboration p{font-size:.85rem}
 .work-toolbar span{font-size:13px;opacity:.75}
 .work-editor-search{flex:0 1 22rem;min-width:0;max-width:100%}

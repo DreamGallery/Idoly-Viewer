@@ -103,8 +103,14 @@
   cursor: default;
   opacity: 0.45;
 }
-.model-panel button:not(:disabled):hover {
-  border-color: var(--roster-accent);
+@media (hover: hover) {
+  .model-panel .model-playback:enabled:hover {
+    filter: brightness(1.14);
+  }
+  .model-idol button:enabled:not([aria-expanded='true']):hover {
+    border-color: var(--select-hover-border);
+    background: var(--select-hover-bg);
+  }
 }
 .model-idol {
   gap: 8px;
@@ -195,10 +201,6 @@
   border: 0;
   min-height: 36px;
   font-weight: 600;
-}
-.model-shots button[aria-pressed='false']:hover {
-  color: var(--roster-accent);
-  text-decoration: underline;
 }
 .model-camera label {
   display: grid;

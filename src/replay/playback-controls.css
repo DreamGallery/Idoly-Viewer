@@ -208,7 +208,7 @@ input.player-progress::-moz-range-thumb {
   transform: translateX(1px);
 }
 @media (hover: hover) {
-  .replay-actions :is(button:enabled, .replay-speed, summary):hover {
+  .replay-actions :is(button:enabled, .replay-speed, summary):hover:where(:not([aria-pressed='true'], [aria-expanded='true'])) {
     background-color: #ffffff1c;
   }
   .replay-actions button.replay-play:hover {

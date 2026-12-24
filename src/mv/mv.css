@@ -183,9 +183,14 @@
   color: var(--secondary-foreground);
   background: var(--secondary);
 }
-.mv-panel h2 button:hover {
-  background: var(--accent);
-  color: var(--primary);
+@media (hover: hover) {
+  .mv-panel h2 button:enabled:hover {
+    background: var(--accent);
+    color: var(--primary);
+  }
+  .mv-panel .mv-effects-toggle[aria-expanded='false']:hover {
+    color: var(--primary);
+  }
 }
 .mv-panel h2:not(:first-child) {
   border-top: 1px solid var(--border);
@@ -221,11 +226,10 @@
   padding: 5px 13px 5px 8px;
   font-size: 13px;
   border-radius: 14px;
-  border: 1px solid var(--border);
-  background: var(--card);
-}
-.mv-character .model-picker-trigger:hover {
-  border-color: var(--primary);
+  border: 1px solid var(--select-border);
+  background: var(--select-bg);
+  color: var(--select-ink);
+  box-shadow: var(--select-shadow);
 }
 .mv-character .model-picker-trigger strong {
   font-weight: 500;
@@ -238,7 +242,7 @@
 }
 .mv-character .model-picker-trigger svg {
   margin-left: auto;
-  color: var(--muted-foreground);
+  color: var(--select-arrow);
 }
 /* Align closed labels to the chevron. */
 .mv-panel select {
@@ -254,7 +258,7 @@
   display: grid;
   grid-template-columns: repeat(6, minmax(0, var(--portrait-size, 1fr)));
   align-items: center;
-  gap: 7px;
+  gap: 9px;
 }
 .mv-fx button,
 .mv-slots button {
@@ -335,8 +339,27 @@
   aspect-ratio: 1;
   object-fit: cover;
 }
-.mv-slots button[aria-pressed='true'] {
+/* Keep the portrait ring separate from the button's keyboard focus outline. */
+.mv-slots button[aria-pressed='true'] img {
   outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .mv-portraits button:enabled:hover img,
+  .mv-slots button[aria-pressed='false']:hover img {
+    outline: 2px solid var(--select-hover-border);
+    outline-offset: 2px;
+  }
+}
+.mv-slots button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.mv-slots button[aria-pressed='true']:focus-visible {
+  outline-offset: 5px;
+}
+@media (forced-colors: active) {
+  .mv-slots button[aria-pressed='true'] img { outline-color: Highlight; }
 }
 .mv-slots button[aria-pressed='true'] b {
   background: var(--primary);

@@ -54,10 +54,6 @@
   color: var(--primary);
   border-color: var(--primary);
 }
-.ht :is(.ht-list, .ht-transport) button:enabled:not([aria-pressed='true']):hover {
-  background: var(--secondary);
-  color: var(--secondary-foreground);
-}
 .ht-list button:focus-visible {
   outline-offset: -4px;
 }
@@ -219,7 +215,17 @@
 .ht-settings summary::-webkit-details-marker {
   display: none;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .ht-settings summary {
+    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+  }
+}
+.ht-settings summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
 .ht-settings[open] summary {
+  border-color: var(--primary);
   color: var(--primary);
 }
 .ht-settings > div {

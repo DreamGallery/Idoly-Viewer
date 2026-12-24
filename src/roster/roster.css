@@ -7,8 +7,8 @@
   --roster-muted: #586179;
   --roster-surface: #fff;
   --roster-rule: #d6dbe7;
-  --roster-wash: color-mix(in srgb, var(--idol-color) 11%, #fff);
-  --roster-accent: color-mix(in srgb, var(--idol-color) 30%, #182359);
+  --roster-wash: var(--accent);
+  --roster-accent: var(--primary);
   width: 100%;
   color: var(--roster-ink);
 }
@@ -43,13 +43,19 @@
 .flare-a {top:25%;left:56%}.flare-b {right:7%;top:28%;width:18px;animation-delay:-2s}.flare-c {right:14%;bottom:22%;width:8px;animation-delay:-1s}
 .roster-sweep {transform:translateX(75%);background:linear-gradient(117deg,transparent 45%,#ffffff8f 52%,transparent 59%);animation:roster-light-pass .9s cubic-bezier(.22,.7,.22,1) both}
 .roster-visual {position:absolute;z-index:-1;top:0;bottom:0;right:0;width:54%;overflow:hidden}
-.roster-visual:focus-visible {outline:3px solid var(--roster-accent);outline-offset:-5px}
+.roster-visual:focus-visible {outline:3px solid var(--ring);outline-offset:-5px}
 .roster-visual-portrait .roster-portrait {position:absolute;right:8%;top:4%;height:191%;width:86%;object-fit:contain;object-position:center top;filter:drop-shadow(8px 12px 5px color-mix(in srgb,var(--idol-color) 20%,transparent))}
 .roster-visual-sprite .roster-portrait {position:absolute;left:50%;top:5%;height:180%;width:auto;max-width:none;transform:translate(-50%,-10%);object-fit:contain}
 .roster-visual-card {width:56%;mask-image:linear-gradient(90deg,transparent,#000 23%)}
 .roster-visual-card .roster-portrait {width:100%;height:100%;object-fit:cover;object-position:center}
 .roster-visual-avatar {display:grid;align-items:center;justify-items:center}
 .roster-visual-avatar .roster-portrait {width:min(49%,230px);height:auto;filter:drop-shadow(0 10px 16px #34466d38)}
+.roster-identity-stack, .roster-voices, .roster-mini-settings, .roster-stage-navigation {
+  --roster-accent: color-mix(in srgb, var(--idol-color) 30%, #182359);
+}
+[data-theme=dark] :is(.roster-identity-stack, .roster-voices, .roster-mini-settings, .roster-stage-navigation) {
+  --roster-accent: color-mix(in srgb, var(--idol-color) 45%, #eef2ff);
+}
 .roster-identity-stack {z-index:1;width:51%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(5,auto)}
 .roster-profile-text {display:grid;grid-area:1 / 1 / -1 / -1;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid;align-items:start}
 .roster-profile-text[aria-hidden=true] {opacity:0;visibility:hidden;pointer-events:none}
@@ -71,7 +77,7 @@
 .roster-voice-buttons {display:flex;gap:3px}
 .roster-voice-buttons button {display:grid;place-items:center;min-width:34px;min-height:32px;padding:0 6px;border:1px solid color-mix(in srgb,var(--roster-accent) 30%,transparent);border-radius:8px;background:color-mix(in srgb,var(--roster-surface) 85%,transparent);color:inherit;font-size:13px;line-height:1;font-weight:650;font-variant-numeric:tabular-nums;cursor:pointer}
 .roster-voice-buttons button[aria-pressed=true] {color:var(--roster-surface);border-color:var(--roster-accent);background:var(--roster-accent)}
-@media(hover:hover){.roster-voice-buttons button:not(:disabled):hover {border-color:var(--roster-accent)}}
+@media(hover:hover){.roster-voice-buttons button:enabled[aria-pressed=false]:hover {border-color:var(--primary);background:var(--accent)}}
 .roster-voice-error {position:absolute;top:100%;left:0;white-space:nowrap;font-size:13px}
 .roster-voice-error a {color:inherit;text-decoration:underline}
 .roster-stage-foot {position:absolute;pointer-events:none;bottom:22px;left:5.5%;right:22px;align-items:flex-end;justify-content:space-between;gap:10px}
@@ -84,8 +90,27 @@
 .roster-outfits button[aria-pressed=true] {color:white;background:#293451}
 .roster-stage-frame {position:relative}
 .roster-stage-navigation {position:absolute;z-index:2;inset:50% -18px auto;display:flex;align-items:center;justify-content:space-between;transform:translateY(-50%);pointer-events:none}
-.roster-stage-step {display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--roster-rule);border-radius:50%;color:var(--roster-ink);background:color-mix(in srgb,var(--roster-surface) 95%,transparent);box-shadow:0 3px 12px #16223b14;pointer-events:auto;cursor:pointer}
-@media(hover:hover){.roster-stage-step:hover {background:var(--roster-wash);border-color:var(--roster-accent)}}
+.roster-stage-step {
+  display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;
+  color:var(--roster-accent);
+  border:1px solid color-mix(in srgb,currentColor 30%,var(--roster-surface));
+  background:color-mix(in srgb,var(--roster-surface) 95%,transparent);
+  box-shadow:0 3px 12px #16223b14;pointer-events:auto;cursor:pointer;
+}
+.character-roster .roster-stage-step:focus-visible {outline-color:currentColor}
+@media (prefers-reduced-motion:no-preference) {
+  .roster-stage-step {transition:background-color 180ms ease,border-color 180ms ease}
+}
+@media (hover: hover) {
+  .roster-stage-step:enabled:hover {
+    background-color:color-mix(in srgb,var(--idol-color) 14%,var(--roster-surface));
+    border-color:currentColor;
+  }
+  :is(.roster-group-step, .roster-group-panel>header button):enabled:hover {
+    background: var(--roster-wash);
+    border-color: var(--select-hover-border);
+  }
+}
 .roster-biography h2 {font-size:clamp(17px,1.45vw,22px);font-weight:650;margin:0;letter-spacing:-.035em}
 .roster-details {
   --profile-gap:clamp(22px,3vw,40px);
@@ -97,7 +122,7 @@
 .roster-facts>div {border-bottom:1px solid var(--roster-rule);padding:2px 0 12px}
 .roster-facts dt {font-size:13px;color:var(--roster-muted);margin-bottom:5px}
 .roster-facts dd {margin:0;font-size:15px;font-weight:600;overflow-wrap:anywhere}
-[data-theme=dark] .character-roster {--roster-ink:#f1f2f9;--roster-muted:var(--muted-foreground);--roster-rule:#50535d;--roster-surface:#34353b;--roster-wash:color-mix(in srgb,var(--idol-color) 17%,#30313a);--roster-accent:color-mix(in srgb,var(--idol-color) 45%,#eef2ff)}
+[data-theme=dark] .character-roster {--roster-ink:#f1f2f9;--roster-muted:var(--muted-foreground);--roster-rule:#50535d;--roster-surface:#34353b}
 [data-theme=dark] .roster-stage {background:#232a3b;color:#f4f5ff;border-color:color-mix(in srgb,var(--idol-color) 30%,#414552)}
 [data-theme=dark] .roster-scenery {background:linear-gradient(117deg,#222535 6%,color-mix(in srgb,var(--idol-color) 15%,#25293b) 45%,color-mix(in srgb,var(--idol-color) 46%,#242a44) 100%)}
 [data-theme=dark] .roster-ensemble {opacity:.23}

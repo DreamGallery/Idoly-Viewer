@@ -1,10 +1,8 @@
 /* Shared controls use the current IDOLY blue/violet palette. */
 :root{--primary:#1428ff;--secondary:#f2f4fb;--secondary-foreground:#4b5878;--accent:#edf0ff;--accent-foreground:#293eb0;--border:#dfe4ef;--input:#dfe4ef;--ring:#1428ff;--muted-foreground:#5e6c84}
 .header-theme button{cursor:pointer}
-.header-theme button:hover{background:#e9edfb;color:#1428ff}
 :root[data-theme=dark]{
  color-scheme:dark;
- --select-hover-border:#8295bd;--select-hover-bg:#494b57;--select-focus-border:var(--ring);--select-focus-shadow:#a5b3ff26;
  --background:#4e4e4e;--foreground:#e8e8ed;--card:#363638;--card-foreground:#e8e8ed;
  --popover:#404044;--popover-foreground:#e8e8ed;--primary:#a5b3ff;--secondary:#424248;
  --secondary-foreground:#dce3ff;--muted:#252f43;--muted-foreground:#c1cadd;
@@ -20,7 +18,6 @@
 [data-theme=dark] .header-theme{background:#202939}
 [data-theme=dark] .header-theme button{color:#a6b3c9}
 [data-theme=dark] .header-theme button[aria-pressed=true]{background:#354264;color:#dde4ff;box-shadow:none}
-[data-theme=dark] .header-theme button:hover{background:#2a3550}
 [data-theme=dark] .header-resource{color:var(--night-muted)}
 [data-theme=dark] .header-resource-panel{background:var(--night-panel);color:var(--foreground)}
 [data-theme=dark] .story-menu{background:#3a3a3e}
@@ -29,7 +26,7 @@
 [data-theme=dark] :is(.directory-toggle,.directory-story,.work-row textarea,.work-login input){color:var(--foreground)}
 [data-theme=dark] input::placeholder,[data-theme=dark] textarea::placeholder{color:var(--muted-foreground);opacity:1}
 [data-theme=dark] :is(.directory-group-body,.directory-story,.updates-chapters,.updates-chapters li,.character-group-options,.card-trait-filters,.work-row,.work-rows,.work-editor-actions){border-color:var(--border)}
-[data-theme=dark] :is(.directory-toggle:hover,.directory-story:hover,.updates-card summary:hover,.filter-cycle:hover,.character-group-options button:hover,.chibi-character:hover,.card-trait-icon:hover,.work-editor button:hover,.work-page button:hover){background:#29344b;color:var(--foreground)}
+@media(hover:hover){[data-theme=dark] :is(.directory-toggle,.directory-story,.updates-card summary,.filter-cycle):hover:where(:not(:disabled,[aria-current=true])){background:#29344b;color:var(--foreground)}}
 [data-theme=dark] :is(.directory-kicker,.updates-category,.directory-chevron,.card-trait-reset,.updates-links a,.updates-intro a){color:var(--night-accent)}
 [data-theme=dark] :is(.list-heading h2 small,.directory-story-title small,.directory-story-number,.directory-story-meta,.directory-story-meta>span:first-child,.updates-results,.updates-meta,.updates-card summary time,.updates-chapter-link small,.updates-intro,.updates-select,.card-trait-label,.character-group-options button,.chibi-character,.story-id,.empty,.site-footer){color:var(--night-muted)}
 [data-theme=dark] .event-switch{background:#202b40}
@@ -58,14 +55,13 @@
 [data-theme=dark] :is(.work-tasks a,.work-task-option){border-color:var(--border)!important}
 [data-theme=dark] :is(.work-editor button,.work-page button,.work-button,.work-login input,.translation-ruby input){border-color:#4c5d7a}
 [data-theme=dark] :is(.work-editor .work-primary,.work-editor button[aria-pressed=true],.work-page button[aria-pressed=true]){background:#2b3c60;color:#d4dfff;border-color:#8da4db}
-[data-theme=dark] :is(.work-notice,.work-original .work-speaker small,.back-link){color:#a5c4f3}
+[data-theme=dark] :is(.work-notice,.work-original .work-speaker small){color:#a5c4f3}
 [data-theme=dark] .work-speaker-avatar{background:var(--accent);border-color:var(--border);color:var(--primary)}
 [data-theme=dark] .work-error{color:#ffb8bd;background:#5d30384d}
 [data-theme=dark] .work-row .row-validation{color:#ffafb7}
 [data-theme=dark] .work-voice small{color:#dfba80}
 [data-theme=dark] .completion-table :is(th,td){border-color:var(--border)}
 [data-theme=dark] .card-lightbox::backdrop{background:#030711d9}
-[data-theme=dark] :is(.filterbar,.work-page,.work-editor,.message-editor-scroll,.model-fields,.ht,.mv-picker,.mv-panel) select{background-color:var(--night-raised);color:var(--foreground);border-color:#4c5d7a}
 [data-theme=dark] select option{background:var(--night-panel);color:var(--foreground)}
 [data-theme=dark] .updates-tabs button{background:var(--night-panel);color:var(--night-muted);border-color:var(--border)}
 [data-theme=dark] .updates-tabs button[aria-pressed=true]{background:#344364;color:#e2e8ff;border-color:#8598d4}

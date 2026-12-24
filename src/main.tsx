@@ -18,8 +18,14 @@ document.addEventListener('pointerdown', event => {
   const kind = event.pointerType === 'mouse' ? 'mouse' : 'touch';
   if (root.dataset.pointerInput !== kind) root.dataset.pointerInput = kind;
 }, true);
+// A laptop may switch back to a mouse without a click after a touch.
+document.addEventListener('pointerover', event => {
+  if (event.pointerType === 'mouse' && root.dataset.pointerInput === 'touch' && matchMedia('(hover: hover)').matches) {
+    root.dataset.pointerInput = 'mouse';
+  }
+}, true);
 document.addEventListener('keydown', event => {
-  if (!event.metaKey && !event.altKey && !event.ctrlKey) delete root.dataset.pointerInput;
+  if (event.key === 'Tab' || (!event.metaKey && !event.altKey && !event.ctrlKey)) delete root.dataset.pointerInput;
 }, true);
 
 createRoot(document.getElementById("root")!).render(

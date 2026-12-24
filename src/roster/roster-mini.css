@@ -290,9 +290,9 @@
   cursor: default;
 }
 @media (hover: hover) {
-  .roster-mini-tools button:hover,
+  .roster-mini-tools button:enabled:not([aria-expanded='true']):hover,
   .roster-mini-step:enabled:hover,
-  .roster-mini-clothes button:hover::before {
+  .roster-mini-clothes button[aria-pressed='false']:hover::before {
     background: var(--roster-wash);
   }
 }

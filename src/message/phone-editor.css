@@ -1,9 +1,11 @@
 .phone-editor{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;overflow:hidden;container:phone-editor / size;color:var(--foreground);font-size:12px}
 .phone-editor button,.phone-editor input,.phone-editor textarea{font:inherit;color:inherit}
 .phone-editor button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:5px 9px;border:1px solid var(--border);border-radius:6px;background:var(--card);line-height:1.3}
-.phone-editor button:hover:not(:disabled){background:var(--accent);color:var(--primary);border-color:color-mix(in srgb,var(--primary) 30%,var(--border))}
-.phone-editor button[aria-pressed=true]{color:var(--primary);background:var(--accent)}
+@media(hover:hover){
+  .phone-editor button:enabled:hover:where(:not([aria-pressed=true],.is-selected .phone-region-body)){background:var(--accent);color:var(--primary);border-color:var(--select-hover-border)}
+}
 .phone-editor .phone-icon-button{width:30px;height:30px;padding:5px;background:transparent;border-color:transparent;flex-shrink:0}
+.phone-editor button[aria-pressed=true]{color:var(--primary);background:var(--accent);border-color:var(--primary)}
 .phone-editor :is(input,textarea):focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .phone-audio-panel{flex:none;padding:15px 16px 12px;border-bottom:1px solid var(--border);background:var(--secondary)}
 .phone-asr-notice{display:flex;align-items:flex-start;gap:6px;margin:0 0 10px;color:var(--muted-foreground);font-size:11px;line-height:1.6}
@@ -26,7 +28,6 @@
 .phone-regions{position:relative;height:39px;margin:0 4px;background:linear-gradient(90deg,var(--border) 1px,transparent 1px);border-bottom:1px solid var(--border)}
 .phone-region{position:absolute;top:2px;height:29px;min-width:2px;background:color-mix(in srgb,var(--primary) 13%,var(--card));border:1px solid color-mix(in srgb,var(--primary) 24%,var(--border));border-radius:3px;touch-action:pan-x pinch-zoom}
 .phone-editor .phone-region-body{display:block;width:100%;height:100%;min-height:0;overflow:hidden;text-overflow:clip;border:0;border-radius:2px;background:none;padding:0;color:var(--muted-foreground);font-size:9px;touch-action:pan-x pinch-zoom;cursor:grab}
-.phone-editor .phone-region-body:hover:not(:disabled){background:var(--accent)}
 .phone-region.is-selected{z-index:2;border-color:var(--primary);background:var(--accent)}
 .phone-region.is-playing{background:color-mix(in srgb,var(--primary) 30%,var(--card))}
 .phone-region.has-error{border-color:#c86170}

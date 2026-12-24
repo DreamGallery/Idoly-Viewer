@@ -27,6 +27,11 @@ function MoviePreview({ song, paused }: { song: Song; paused: boolean }) {
   const [missing, fail] = useState(false);
   const [ready, setReady] = useState(false);
   useEffect(() => {
+    // A manual play changes enabled. Only tear down playback when leaving this song.
+    const player = ref.current;
+    return () => player?.pause();
+  }, []);
+  useEffect(() => {
     const player = ref.current;
     if (!player || missing) return;
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -36,7 +41,7 @@ function MoviePreview({ song, paused }: { song: Song; paused: boolean }) {
       window.clearTimeout(timer);
       if (!enabled || paused || document.hidden) player.pause();
       // Let a fling settle before requesting the selected song's video.
-      else timer = window.setTimeout(() => void player.play().catch(() => {}), 240);
+      else if (player.paused) timer = window.setTimeout(() => void player.play().catch(() => {}), 240);
     };
     sync();
     motion.addEventListener('change', change);
@@ -45,7 +50,6 @@ function MoviePreview({ song, paused }: { song: Song; paused: boolean }) {
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', sync);
       motion.removeEventListener('change', change);
-      player.pause();
     };
   }, [enabled, paused, missing]);
   if (missing) return null;

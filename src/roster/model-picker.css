@@ -71,8 +71,10 @@
   object-fit: cover;
   background: var(--secondary);
 }
-.model-picker button:hover {
-  background: var(--secondary);
+@media (hover: hover) {
+  .model-picker button:not([aria-pressed='true']):hover {
+    background: var(--secondary);
+  }
 }
 .model-picker-list button[aria-pressed='true'] {
   color: var(--primary);

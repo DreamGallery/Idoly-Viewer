@@ -176,7 +176,7 @@
 .chapter-return { display: none; }
 .chapter-picker :is(button, .chapter-scroll):focus-visible { outline: 2px solid var(--ring); outline-offset: -3px; }
 @media (hover: hover) {
-  .chapter-picker :is(.directory-story, nav button, .chapter-dismiss, .chapter-return):hover {
+  .chapter-picker :is(.directory-story, nav button, .chapter-dismiss, .chapter-return):enabled:not([aria-pressed=true], [aria-current=true]):hover {
     background: var(--secondary);
     color: var(--primary);
   }

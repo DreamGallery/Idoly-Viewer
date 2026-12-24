@@ -8,7 +8,7 @@ import { tiers, useSite, type SiteSettings } from '../shared/site-settings';
 import './site-settings.css';
 
 const noticeKey = 'idoly.site.welcome.v1';
-const qualityNames = { low: '低', medium: '中', high: '高', ultra: '极致' };
+const qualityNames = { low: '低', medium: '中', high: '高' };
 
 function firstVisit() {
   try {
@@ -104,14 +104,11 @@ export default function SettingsEntry({ menuOpen, closeMenu, apply, available }:
                   <button type="button" role="switch" aria-checked={draft.threeD} aria-label={t('3D 功能')}
                     onClick={() => setDraft({ ...draft, threeD: !draft.threeD })}><span /></button>
                 </div>
-                <div className="site-row site-quality">
-                  <i><Monitor /></i>
-                  <div>
-                    <strong>{t('默认画质')}</strong>
-                    <div className="site-tiers" role="group" aria-label={t('默认画质')}>
-                      {tiers.map(tier => <button type="button" key={tier} aria-pressed={draft.tier === tier}
-                        onClick={() => setDraft({ ...draft, tier })}>{t(qualityNames[tier])}</button>)}
-                    </div>
+                <div className="site-row">
+                  <i><Monitor /></i><strong id="site-quality-label">{t('默认画质')}</strong>
+                  <div className="site-tiers" role="group" aria-labelledby="site-quality-label">
+                    {tiers.map(tier => <button type="button" key={tier} aria-pressed={draft.tier === tier}
+                      onClick={() => setDraft({ ...draft, tier })}>{t(qualityNames[tier])}</button>)}
                   </div>
                 </div>
               </>}

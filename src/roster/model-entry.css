@@ -16,7 +16,7 @@
   padding: 5px 12px;
   border: 1px solid var(--roster-rule);
   border-radius: 9px;
-  color: var(--roster-accent);
+  color: var(--secondary-foreground);
   background: var(--roster-surface);
   text-decoration: none;
   font-size: 14px;
@@ -31,10 +31,12 @@
 .character-roster:not(:has(.roster-mini)) .roster-mini-visibility {
   display: none;
 }
-.roster-model-link:hover,
-.roster-mini-visibility:hover {
-  border-color: var(--roster-accent);
-  background: var(--roster-wash);
+@media (hover: hover) {
+  .roster-model-link:hover,
+  .roster-mini-visibility:hover {
+    border-color: var(--select-hover-border);
+    background: var(--accent);
+  }
 }
 .roster-mast:has(.roster-model-link) .roster-choose-group {
   min-width: 0;

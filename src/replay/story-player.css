@@ -318,6 +318,7 @@
   --muted-foreground: #a3adc6;
   --border: #ffffff24;
   --ring: #b6c8ff;
+  --secondary: #303850;
   --option-active: #38415e;
 }
 .replay-modal .replay-controls .replay-popover select {

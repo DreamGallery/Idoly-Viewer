@@ -179,6 +179,8 @@ test('the model studio matches physical display pixels and doubles both axes for
 });
 
 test('site settings require an explicit 3D opt-in and accept only supported quality tiers', () => {
+  assert.deepEqual(tiers, ['low', 'medium', 'high']);
+  assert.deepEqual(parseSettings({ threeD: true, tier: 'ultra' }, true), { threeD: true, tier: 'high' });
   assert.deepEqual(parseSettings(null, true), { threeD: false, tier: 'medium' });
   assert.deepEqual(parseSettings({ threeD: 'true', tier: '4k' }, false), { threeD: false, tier: 'high' });
   let last = 0;
