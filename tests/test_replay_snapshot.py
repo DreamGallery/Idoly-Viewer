@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 import gzip
 from pathlib import Path
 from types import SimpleNamespace
@@ -124,6 +125,7 @@ class ReplaySnapshotTests(unittest.TestCase):
             self.assertNotIn(b'private', talk)
             self.assertIn('zhTitle', read(root / 'talks.json')[0])
 
+    @patch('index.publish._batch_transfer', lambda client, workers: nullcontext(client))
     def test_upload_preserves_browser_content_type_and_compression(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'Replay.wasm.gz'
@@ -132,7 +134,7 @@ class ReplaySnapshotTests(unittest.TestCase):
             key = 'text/' + sha + '/replay.wasm.gz'
             headers = {}
             def upload(*args, **kwargs):
-                headers.update(kwargs['ExtraArgs'])
+                headers.update(kwargs['extra_args'])
             with patch('index.publish.inventory_for', return_value={key: path.stat().st_size}):
                 upload_batch(SimpleNamespace(upload_file=upload), 'storage', 'site', {key: (path, sha)}, 'test', 1, {})
             self.assertEqual(headers['ContentEncoding'], 'gzip')

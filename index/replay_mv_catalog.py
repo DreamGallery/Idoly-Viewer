@@ -1,5 +1,6 @@
 """Export all authored LIVE, 360 and movie performances from a local Octo snapshot."""
 import argparse
+from collections import Counter
 import json
 import os
 import re
@@ -7,6 +8,7 @@ import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from .progress import AssetProgress
 from .replay_mv_media import (
     audio_sources, illustration_movie, jacket, movie_duration, screen, sound,
 )
@@ -239,17 +241,19 @@ def catalogue(master, manifest, cache, output, work, *, reuse=False, ffmpeg='ffm
     music = read(master)
     showcase = master.with_name('ShowcaseMusic.json')
     filters = master.with_name('ShowcaseMusicFilter.json')
-    versions = performances(music, read(showcase) if showcase.exists() else (),
-                            read(filters) if filters.exists() else ())
+    versions = list(performances(music, read(showcase) if showcase.exists() else (),
+                                 read(filters) if filters.exists() else ()))
+    if not versions:
+        raise ValueError('No performance in Music master')
     catalog = output / 'songs.json'
     previous = {r['id']: r for r in read(catalog)} if reuse and catalog.is_file() else {}
     work.mkdir(exist_ok=True, parents=True)
     rows = []
-    with TemporaryDirectory(dir=work) as tmp:
+    with TemporaryDirectory(dir=work) as tmp, AssetProgress('Replay: LIVE performances', len(versions)) as progress:
         raw = Path(tmp)
         items, link, live = prepare_sources(read(manifest), cache, raw)
-        for row, cover, movie in versions:
-            song = row['id']
+        for row, cover, movie in progress.track(versions):
+            progress.current = song = row['id']
             folder = output / song
             folder.mkdir(exist_ok=True, parents=True)
             old = previous.get(song)
@@ -282,10 +286,12 @@ def catalogue(master, manifest, cache, output, work, *, reuse=False, ffmpeg='ffm
             if not (folder / 'cover.webp').is_file():
                 raise FileNotFoundError('Missing jacket: ' + song)
             rows.append(row)
-            print(song, round(row['duration'], 3), 's', flush=True)
-    if not rows:
-        raise ValueError('No performance in Music master')
-    write(catalog, rows)
+            if old:
+                progress.cached += 1
+        write(catalog, rows)
+        counts = Counter(row['kind'] for row in rows)
+        labels = {'live': '3D', '360': '360°', 'movie': '2D MV', 'special': 'special'}
+        progress.summary = ', '.join(f'{name}={counts[k]}' for k, name in labels.items() if counts[k])
     return rows
 
 

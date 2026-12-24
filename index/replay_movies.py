@@ -8,6 +8,7 @@ import subprocess
 from .audio import encode_flac
 from .film_supplements import add_supplements
 from .message_index import read, save
+from .progress import AssetProgress
 
 STORY = re.compile(r'adv_(?:card|group|main|event|campaign)_[a-z0-9_-]+')
 MOVIE = re.compile(r'(?:mov_adv_(?:card|group|main|event)_[a-z0-9_-]+_movie-\d+'
@@ -233,7 +234,7 @@ def prepare(manifest, media, master, stories, root, ffmpeg, jobs, index_only=Fal
             raise ValueError('Movie and directory revisions differ')
         unmatched = add_supplements(links, films, index)
         if unmatched:
-            print('Unassigned movie scripts:', ', '.join(unmatched))
+            print('Replay: unassigned movie scripts:', ', '.join(unmatched), flush=True)
     links['sequences'] = live_sequences(records, read(master / 'AdvLiveMovie.json'),
                                         read(master / 'Music.json'), published)
     if not movies:
@@ -252,19 +253,20 @@ def prepare(manifest, media, master, stories, root, ffmpeg, jobs, index_only=Fal
             return key, video_file(bundle(key), key, output, ffmpeg)
         return key, sound_file(bundle(key), key, output)
 
-    if index_only:
-        previous = read(output / 'index.json')
-        videos, banks = previous['videos'], previous['sounds']
-        if set(videos) != movies or set(banks) != sounds:
-            raise ValueError('Movie or sound references changed. Run the full export.')
-    else:
-        with ThreadPoolExecutor(jobs) as pool:
-            videos = dict(pool.map(extract, sorted(movies)))
-            banks = dict(pool.map(extract, sorted(sounds)))
-    add_covers(links['groups'], extra, published, assets, output, bundle)
-    save(output / 'index.json', dict(revision=source['revision'], videos=videos, sounds=banks, **links))
-    print(len(videos), 'videos,', len(banks), 'sound banks,', len(links['episodes']),
-          'movie episodes,', len(links['sequences']), 'LIVE sequences')
+    with AssetProgress('Replay: story movie assets', len(movies) + len(sounds)) as progress:
+        if index_only:
+            previous = read(output / 'index.json')
+            videos, banks = previous['videos'], previous['sounds']
+            if set(videos) != movies or set(banks) != sounds:
+                raise ValueError('Movie or sound references changed. Run the full export.')
+            progress.done = progress.cached = progress.total
+        else:
+            with ThreadPoolExecutor(jobs) as pool:
+                videos = dict(progress.map(pool, extract, sorted(movies)))
+                banks = dict(progress.map(pool, extract, sorted(sounds)))
+        add_covers(links['groups'], extra, published, assets, output, bundle)
+        save(output / 'index.json', dict(revision=source['revision'], videos=videos, sounds=banks, **links))
+        progress.summary = f'{len(videos)} videos, {len(banks)} sound banks'
 
 
 if __name__ == '__main__':

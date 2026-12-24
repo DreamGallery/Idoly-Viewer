@@ -7,6 +7,7 @@ import shutil
 
 from . import hometalk, replay_kit
 from .message_index import fingerprint, read, save
+from .progress import asset_label
 
 
 def identity(data, manifest, master_info, kit_id, scripts):
@@ -57,7 +58,7 @@ def home(master, manifest, manifest_path, media, output):
     from . import replay_home, replay_environment as env
     rooms = env.preview_bundles(output, manifest_path, media)
     env.export_reflections(rooms, output)
-    env.prepare({key: rooms[key] for key in env.PREVIEW_SCENES}, output, merge=True)
+    env.prepare({key: rooms[key] for key in env.PREVIEW_SCENES}, output, merge=True, label='model preview')
     talks, fields, plan = hometalk.convert(read(master / 'HomeTalk.json'), read(master / 'HomeTalkCallPattern.json'),
                                            {}, manifest, read(master / 'Character.json'))
     missing = {line['voice'] for talk in talks for line in talk['lines'] if line['voice']} - plan['voices'].keys()
@@ -118,17 +119,21 @@ def convert(master, data, manifest_path, manifest, media, output, inputs, worker
     replay_kit.verify(inputs, replay_kit.dependencies(stories, manifest), output)
     failures, missing = local_resources.sync(manifest, media, fetch=fetch, workers=workers)
     if failures or missing:
-        raise ValueError(f'Octo cache incomplete ({len(failures)} invalid, {len(missing)} missing)')
-    print('Replay: converting ADV cast, scenes, outfits, motions and effects', flush=True)
+        name = next(iter(failures)) if failures else missing[0][1]['name']
+        reason = failures.get(name, 'missing')
+        if reason not in ('missing', 'Length mismatch', 'Checksum mismatch', 'Unexpected symlink in media cache'):
+            reason = 'read or download failed'
+        first = f"first asset: {asset_label(name) or 'unknown'} ({reason})"
+        raise ValueError(f'Octo cache incomplete ({len(failures)} failed, {len(missing)} missing), {first}')
+    print('Replay: preparing characters and scenes', flush=True)
     replay_story_assets.prepare(stories, manifest_path, media, output)
     cast(master, manifest, media, output)
     replay_story.build(stories, manifest_path, media, output)
     home(master, manifest, manifest_path, media, output)
     ui(master, data, manifest, media, output, read(inputs / 'kit.json').get('loveEndings'))
     sd(master, data, manifest, media, output, workers)
-    print('Replay: extracting original movies, music and sound effects', flush=True)
     replay_movies.prepare(manifest_path, media, master, stories, output, ffmpeg, workers)
-    print(replay_audio.prepare_all(data, manifest_path, media, output, jobs=workers), flush=True)
+    replay_audio.prepare_all(data, manifest_path, media, output, jobs=workers)
     replay_mv_catalog.catalogue(master / 'Music.json', manifest_path, media, output / 'mv', work, ffmpeg=ffmpeg)
     replay_mv_stages.catalogue(master / 'Stage.json', manifest_path, media, output / 'mv', work)
     story_concerts(master, manifest_path, media, output, work)

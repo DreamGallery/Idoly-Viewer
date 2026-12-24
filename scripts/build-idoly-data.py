@@ -44,6 +44,7 @@ def main():
     parser.add_argument('--output', type=Path, default=ROOT/'public/data')
     parser.add_argument('--report', type=Path, default=ROOT/'reports/data-validation.json')
     parser.add_argument('--original-only', action='store_true', help='Publish original dialogue only; keep public catalog metadata and completion counts')
+    parser.add_argument('--quiet', action='store_true', help='Write the validation report without printing the JSON summary')
     args = parser.parse_args()
     public = args.output.parent
     spec = importlib.util.spec_from_file_location('toolkit_adv', args.toolkit/'src/adv_csv.py')
@@ -172,6 +173,7 @@ def main():
         for stale in folder.glob('*.json'):
             if stale.stem.endswith('_short') or stale.stem in excluded:
                 stale.unlink()
-    print(json.dumps({'stories': len(index), 'rows': sum(x['lines'] for x in index), 'masterMatched': sum(bool(x['masterId']) for x in index), 'warnings':len(failures), 'mismatches':len(mismatches)}, ensure_ascii=False))
+    if not args.quiet:
+        print(json.dumps({'stories': len(index), 'rows': sum(x['lines'] for x in index), 'masterMatched': sum(bool(x['masterId']) for x in index), 'warnings':len(failures), 'mismatches':len(mismatches)}, ensure_ascii=False))
 
 if __name__ == '__main__': main()

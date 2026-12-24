@@ -1,4 +1,5 @@
 import csv
+from contextlib import redirect_stdout
 import hashlib
 import io
 import importlib.util
@@ -190,11 +191,17 @@ class OriginalRuntimeTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True);path.write_text(body)
             def data_build(args, **kwargs):
                 self.assertIn('--original-only', args)
+                self.assertIn('--quiet', args)
                 for logical, value in {'data-validation.json': {'warnings': []}, 'web/data/catalog.json': {'stories': [{'id': 'adv_test', 'path': 'card/adv_test.csv'}]},
                                        'web/catalog/chapters/adv_test.json': {'csv_path': 'card/adv_test.csv'}, 'web/catalog/manifest.json': {}}.items():
                     path = stage/logical;path.parent.mkdir(parents=True, exist_ok=True);path.write_text(json.dumps(value))
-            with patch('index.runtime.seed_images'), patch('index.runtime.subprocess.run', side_effect=data_build), patch('index.runtime.build'), patch('index.runtime.add_music_snapshot'):
+            stats = {'stories': 1, 'groups': 1, 'images': 2, 'voiceLines': 3}
+            with patch('index.runtime.seed_images'), patch('index.runtime.subprocess.run', side_effect=data_build), \
+                 patch('index.runtime.build', return_value=stats), patch('index.runtime.add_music_snapshot'), \
+                 redirect_stdout(io.StringIO()) as messages:
                 build_snapshot(root, stage, root/'master', root/'toolkit', source, translations, {}, with_media=False)
+            self.assertIn('story index |', messages.getvalue())
+            self.assertIn('2 images, 3 voiced lines', messages.getvalue())
             self.assertNotIn('PRIVATE_', (stage/'story/card/adv_test.csv').read_text())
             self.assertIn('原文,引用', (stage/'story/card/adv_test.csv').read_text())
             self.assertEqual((stage/'adv/adv_test.txt').read_text(), 'raw original')

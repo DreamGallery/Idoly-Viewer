@@ -6,6 +6,7 @@ import re
 import shutil
 
 from .message_index import read, save
+from .progress import AssetProgress
 from .publish import digest
 from .replay_kit import BAKED, BUILD, UI, atlas, file_at
 
@@ -315,8 +316,11 @@ def texture_batches(owners, table, jobs, target):
         return batch, dest, digest(dest)
 
     target.mkdir(parents=True, exist_ok=True)
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        for batch, path, sha in pool.map(write, batches()):
+    packages = list(batches())
+    if not packages:
+        return
+    with AssetProgress('Replay: texture packs', len(packages)) as progress, ThreadPoolExecutor(max_workers=3) as pool:
+        for batch, path, sha in progress.map(pool, write, packages):
             for key, _, offset, size in batch:
                 del jobs[key]
                 for name in aliases[key.split('/')[1]]:
@@ -332,8 +336,9 @@ def publication(stage, base, urls, files, jobs):
         raise ValueError('Invalid replay root')
     target = stage / 'public-export/replay'
     owners = {}
-    static, heavy = referenced(root, stage / 'web/data/stories', owners)
-    print(f'Replay: {len(static)} UI and {len(heavy)} playback files', flush=True)
+    with AssetProgress('Replay: checking dependencies') as progress:
+        static, heavy = referenced(root, stage / 'web/data/stories', owners)
+        progress.summary = f'{len(static)} UI files, {len(heavy)} playback files'
     known = {}
     for key in jobs:
         if re.fullmatch(r'media/[a-f0-9]{64}/sud_music_short_[\w-]+\.flac', key, re.ASCII):
@@ -357,8 +362,8 @@ def publication(stage, base, urls, files, jobs):
         return name, path, sha, key or 'media/' + sha + '/replay' + suffix
 
     table, aliases = {}, {}
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        for name, path, sha, key in pool.map(pack, sorted(heavy)):
+    with AssetProgress('Replay: pack playback files', len(heavy)) as progress, ThreadPoolExecutor(max_workers=3) as pool:
+        for name, path, sha, key in progress.map(pool, pack, sorted(heavy)):
             table[name] = sha
             if sha in known:
                 aliases[sha] = key.rsplit('/', 1)[-1]

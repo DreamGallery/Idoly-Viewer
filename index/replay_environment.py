@@ -6,6 +6,7 @@ import re
 
 from UnityPy.enums import TextureFormat
 
+from .progress import AssetProgress
 from .octo_source import decrypt_bundle
 from .replay_models import asset_name
 from .unity import load_bundle
@@ -174,7 +175,6 @@ def export_reflections(bundles, output):
         temp = path.with_suffix('.bin.tmp')
         temp.write_bytes(data)
         temp.replace(path)
-        print(name, '->', path, len(data), 'bytes')
 
     bundle = bundles.get(EYE_SPHERE)
     if not bundle:
@@ -192,39 +192,40 @@ def export_reflections(bundles, output):
     temp = path.with_suffix('.png.tmp')
     sphere.image.save(temp, format='PNG')
     temp.replace(path)
-    print(EYE_SPHERE, '->', path)
 
 
-def prepare(scenes, output, *, merge=False):
+def prepare(scenes, output, *, merge=False, label='scene'):
     lighting = output / 'lighting.json'
     result = json.loads(lighting.read_text()) if merge and lighting.is_file() else {}
     count = 0
-    for name, source in sorted(scenes.items()):
-        env = load_bundle(decrypt_bundle(source.read_bytes(), name))
-        profiles = list(scene_profiles(env))
-        if any(profile['active'] for _, _, _, profile in profiles):
-            result[name] = compose(profiles)
-            count += 1
-            if name.startswith('env_adv_2d_'):
-                # A few scenes reuse a single texture with a different time
-                # suffix (e.g. chnroom noon uses the morning texture).
-                textures = [obj.read() for obj in env.objects if obj.type.name == 'Texture2D']
-                matches = [tex for tex in textures if tex.m_Name == name] or textures
-                if len(matches) == 1:
-                    tex = matches[0]
-                    path = output / 'models' / (asset_name(name) + '.png')
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    temp = path.with_suffix('.png.tmp')
-                    tex.image.save(temp, format='PNG', compress_level=3)
-                    temp.replace(path)
-                    result[name]['backdrop'] = True
-    if not count:
-        raise ValueError('No active scene volume profiles found')
-    output.mkdir(parents=True, exist_ok=True)
-    temp = lighting.with_suffix('.json.tmp')
-    temp.write_text(json.dumps(result, separators=(',', ':'), allow_nan=False))
-    temp.replace(lighting)
-    print(f'{count}/{len(scenes)} scenes with volume settings')
+    with AssetProgress(f'Replay: {label} lighting', len(scenes)) as progress:
+        for name in progress.track(sorted(scenes)):
+            source = scenes[name]
+            env = load_bundle(decrypt_bundle(source.read_bytes(), name))
+            profiles = list(scene_profiles(env))
+            if any(profile['active'] for _, _, _, profile in profiles):
+                result[name] = compose(profiles)
+                count += 1
+                if name.startswith('env_adv_2d_'):
+                    # A few scenes reuse a single texture with a different time
+                    # suffix (e.g. chnroom noon uses the morning texture).
+                    textures = [obj.read() for obj in env.objects if obj.type.name == 'Texture2D']
+                    matches = [tex for tex in textures if tex.m_Name == name] or textures
+                    if len(matches) == 1:
+                        tex = matches[0]
+                        path = output / 'models' / (asset_name(name) + '.png')
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        temp = path.with_suffix('.png.tmp')
+                        tex.image.save(temp, format='PNG', compress_level=3)
+                        temp.replace(path)
+                        result[name]['backdrop'] = True
+        if not count:
+            raise ValueError('No active scene volume profiles found')
+        output.mkdir(parents=True, exist_ok=True)
+        temp = lighting.with_suffix('.json.tmp')
+        temp.write_text(json.dumps(result, separators=(',', ':'), allow_nan=False))
+        temp.replace(lighting)
+        progress.summary = f'{count} scenes with lighting profiles'
 
 
 if __name__ == '__main__':

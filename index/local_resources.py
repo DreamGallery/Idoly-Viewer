@@ -11,6 +11,8 @@ import threading
 import requests
 
 from .game_archive import download_raw, safe_name
+from .progress import AssetProgress, size_text
+from .publish import Progress
 
 
 def objects(manifest):
@@ -57,19 +59,22 @@ def sync(manifest, cache, *, fetch=False, workers=6, exclude=(), first=()):
     order = {name: i for i, name in enumerate(first)}
     targets = [row for key, row in rows.items() if key not in reserved]
     targets.sort(key=lambda pair: order.get(pair[1]['name'], len(order)))
-    for kind, item in targets:
-        try:
-            if check(cache / item['md5'] / 'source.bundle', item):
-                existing += 1
-            else:
-                missing.append((kind, item))
-        except (ValueError, OSError) as error:
-            failures[item['name']] = str(error)
-    need = sum(row['size'] for _, row in missing)
-    print(f"revision={manifest['revision']} unique={len(rows)} verified={existing} "
-          f"excluded={len(rows)-len(targets)} missing={len(missing)} bytes={need} invalid={len(failures)}",
-          flush=True)
-    if not fetch:
+    with AssetProgress(f"Assets: cache check r{manifest['revision']}", len(targets)) as progress:
+        for kind, item in progress.track(targets):
+            try:
+                if check(cache / item['md5'] / 'source.bundle', item):
+                    existing += 1
+                else:
+                    missing.append((kind, item))
+            except (ValueError, OSError) as error:
+                failures[item['name']] = str(error)
+        need = sum(row['size'] for _, row in missing)
+        progress.summary = 'all verified'
+        if missing or failures:
+            progress.summary = f"{existing} verified, {len(missing)} missing ({size_text(need)}), {len(failures)} invalid"
+        if len(targets) < len(rows):
+            progress.summary += f", {len(rows)-len(targets)} excluded"
+    if not fetch or not missing:
         return failures, missing
     if shutil.disk_usage(cache).free < need:
         raise RuntimeError('Insufficient disk space for missing objects')
@@ -80,21 +85,19 @@ def sync(manifest, cache, *, fetch=False, workers=6, exclude=(), first=()):
             local.session = requests.Session()
             clients.append(local.session)
         try:
-            download_raw(manifest, kind, item, cache, session=local.session)
+            download_raw(manifest, kind, item, cache, on_download=progress.transfer, session=local.session)
         except (RuntimeError, ValueError, OSError) as e:
+            progress.finish('failed')
             return item, str(e)
+        progress.finish('completed')
         return item, None
 
-    transferred = 0
     try:
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            for n, (item, error) in enumerate(pool.map(transfer, missing), 1):
+        with Progress('Assets: download', len(missing), mode='download') as progress, \
+                ThreadPoolExecutor(max_workers=workers) as pool:
+            for item, error in pool.map(transfer, missing):
                 if error:
                     failures[item['name']] = error
-                else:
-                    transferred += item['size']
-                if n % 200 == 0 or n == len(missing) or n == 1:
-                    print(f"{n}/{len(missing)} bytes={transferred} errors={len(failures)}", flush=True)
     finally:
         for client in clients:
             client.close()

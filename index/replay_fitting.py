@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 import re
 
+from .progress import AssetProgress
 from .message_index import read, save
 
 
@@ -19,14 +20,17 @@ def prepare_motions(root, catalog, assets, bundle):
     library = fitting_motion_names(assets, catalog)
     library.update(r['motion'] for room in catalog.values() for r in room['reactions'])
     target = root / 'motions'
-    for name in sorted(library):
-        path = target / (name + '.json')
-        if not path.is_file():
-            tracks = motion_tracks(bundle(name))
-            required = 'face' if '_facial-' in name else 'body'
-            if not tracks.get(required, {}).get('frames'):
-                raise ValueError(f'Missing {required} track for {name}')
-            save(path, tracks)
+    with AssetProgress('Replay: fitting room motions', len(library)) as progress:
+        for name in progress.track(sorted(library)):
+            path = target / (name + '.json')
+            if not path.is_file():
+                tracks = motion_tracks(bundle(name))
+                required = 'face' if '_facial-' in name else 'body'
+                if not tracks.get(required, {}).get('frames'):
+                    raise ValueError(f'Missing {required} track for {name}')
+                save(path, tracks)
+            else:
+                progress.cached += 1
     for character, room in catalog.items():
         # Several ADV idle poses are identical copies of the home pose.
         home = f'mot_all_chr_{character}_idle-001_pose'
@@ -166,21 +170,25 @@ def convert(master, manifest, media, root, *, local_voices=False):
 
     target = root/'fitting'
     target.mkdir(exist_ok=True)
-    for name in sorted(icons):
-        path = target / (name + '.png')
-        if not path.exists():
-            env = bundle(name)
-            # Some decoration bundles contain two exports under one name.
-            texture = next(o.read() for key, o in env.container.items()
-                           if key == name and o.type.name == 'Texture2D')
-            texture.image.save(path)
-    print(len(icons), 'thumbnails', flush=True)
+    with AssetProgress('Replay: fitting room thumbnails', len(icons)) as progress:
+        for name in progress.track(sorted(icons)):
+            path = target / (name + '.png')
+            if not path.exists():
+                env = bundle(name)
+                # Some decoration bundles contain two exports under one name.
+                texture = next(o.read() for key, o in env.container.items()
+                               if key == name and o.type.name == 'Texture2D')
+                texture.image.save(path)
+            else:
+                progress.cached += 1
     shaders = shader_names(media, path=source('actor-shader'))
-    for name in sorted(needed):
-        if not (root/'models'/(name+'.json')).is_file():
-            export(source(name), root/'models', shaders, name=name)
-    total = prepare_motions(root, catalog, assets, bundle)
-    print(total, 'character clips', flush=True)
+    with AssetProgress('Replay: fitting room model parts', len(needed)) as progress:
+        for name in progress.track(sorted(needed)):
+            if not (root/'models'/(name+'.json')).is_file():
+                export(source(name), root/'models', shaders, name=name)
+            else:
+                progress.cached += 1
+    prepare_motions(root, catalog, assets, bundle)
     # Voice maps reference original compressed blocks. Do not create per-line audio.
     plan = root/'fitting-voices.json'
     save(plan, dict(assets={key: assets[key] for key in voices}, voices=voices))
@@ -190,7 +198,7 @@ def convert(master, manifest, media, root, *, local_voices=False):
             raise ValueError('Incomplete fitting room voices')
     save(root/'models.json', sorted(set(read(root/'models.json')) | needed))
     save(root/'fitting.json', catalog)
-    print(len(catalog), 'players', len(needed), 'parts', len(reactions), 'gestures', len(voices), 'voices')
+    print(f'Replay: fitting room | {len(catalog)} characters, {len(reactions)} gestures, {len(voices)} voices', flush=True)
 
 
 if __name__ == '__main__':

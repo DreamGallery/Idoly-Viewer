@@ -2,13 +2,13 @@
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import re
-import threading
-import time
+
+from .progress import PeriodicProgress
 
 
 PAGE_SIZE = 1000
 MAX_WORKERS = 4
-LOG_INTERVAL = 10
+LOG_INTERVAL = 30
 HEX = '0123456789abcdef'
 HASH_DEPTH = 2
 CONTENT_KEY = re.compile(r'^(media|text)/([a-f0-9]{64})/[^/]+$')
@@ -84,19 +84,16 @@ def verification_prefixes(jobs, inventory):
     return result
 
 
-class ListingProgress:
+class ListingProgress(PeriodicProgress):
     def __init__(self, label, total):
-        self.label, self.total = label, total
-        self.pages = self.objects = self.matched = self.retries = self.done = 0
-        self.lock = threading.Lock()
-        self.stop = threading.Event()
-        self.started = time.monotonic()
+        super().__init__(label, total)
+        self.interval = LOG_INTERVAL
+        self.pages = self.objects = self.matched = self.retries = 0
 
-    def report(self, state='reading'):
-        with self.lock:
-            print(f'{self.label}: {state} | prefixes={self.done}/{self.total} pages={self.pages} '
-                  f'objects={self.objects} matched={self.matched} retries={self.retries} | '
-                  f'{time.monotonic() - self.started:.0f}s', flush=True)
+    def fields(self, state):
+        yield state
+        yield f'prefixes={self.done}/{self.total} pages={self.pages}'
+        yield f'objects={self.objects} matched={self.matched} retries={self.retries}'
 
     def page(self, objects, matched, retries):
         with self.lock:
@@ -104,27 +101,10 @@ class ListingProgress:
             self.objects += objects
             self.matched += matched
             self.retries += retries
-            first = self.pages == 1
-        if first:
-            self.report()
 
     def finish(self):
         with self.lock:
             self.done += 1
-
-    def __enter__(self):
-        self.report()
-        def heartbeat():
-            while not self.stop.wait(LOG_INTERVAL):
-                self.report()
-        self.thread = threading.Thread(target=heartbeat, daemon=True)
-        self.thread.start()
-        return self
-
-    def __exit__(self, error_type, *_):
-        self.stop.set()
-        self.thread.join()
-        self.report('failed' if error_type else 'complete')
 
 
 def inventory_for(s3, bucket, prefix, jobs, *, workers=4, prefixes=None, phase='listing'):

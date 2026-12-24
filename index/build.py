@@ -448,7 +448,7 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
     save(output/'roster.json', character_roster(roster_catalog, tables['Character'], portraits,
                                                speakers, story_media, octo['revision'], roster_groups, signatures))
     save(report,{'stories':len(catalog['stories']),'groups':len(active),'images':len(used_images),'voiceAssets':len(voice_plan),'videoAssets':len(used_videos),'stats':dict(counts)})
-    print(json.dumps({'stories':len(catalog['stories']),'groups':len(active),'images':len(used_images),**counts}))
+    return {'stories':len(catalog['stories']),'groups':len(active),'images':len(used_images),**counts}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -463,6 +463,6 @@ def main():
     shared = ROOT/'.local/OctoManifest.json'
     if not args.manifest and args.toolkit == WORK/'HoshimiToolkit' and shared.is_file():
         args.manifest = shared
-    build(**vars(args))
+    print(json.dumps(build(**vars(args))))
 
 if __name__=='__main__':main()

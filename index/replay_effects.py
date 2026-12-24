@@ -83,7 +83,8 @@ def export_flares(flares, ready, read):
             'DynamicEdgeBoost','DynamicEdgeBrightness','DynamicEdgeRange',
             'occlusionScaleSpeed','occlusionBrightnessSpeed','Elements')}
     write_json(ready/'proflare.json',index)
-    print('Flares',len(index),'elements',sum(len(f['Elements']) for f in index.values()),texture.image.size)
+    elements = sum(len(flare['Elements']) for flare in index.values())
+    print(f'Replay: lighting effects | {len(index)} flares, {elements} elements', flush=True)
 
 
 def prepare(stories, manifest, media, out, destination, project, unity, editor_sources=None, prepare_only=False):

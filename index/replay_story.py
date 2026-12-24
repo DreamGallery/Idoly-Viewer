@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import tempfile
 
+from .progress import AssetProgress
 from .local_resources import check
 from .octo_source import decrypt_bundle
 from .replay_environment import prepare
@@ -119,23 +120,32 @@ def build(stories, manifest, cache, output, *, rebuild=False, images_only=False)
             shared = {n for n in bundles if n.startswith('m_sky_') or n == 'environment-shader'}
             for name in sorted(scenes | shared):
                 (root / name).symlink_to(source(name).resolve())
-            for name in sorted(scenes):
-                if not name.startswith('env_adv_2d_') and (rebuild or not scene_ready(models / (name + '.json'))):
-                    export(root / name, models)
-            prepare({n: root / n for n in scenes}, output, merge=True)
+            rooms = sorted(n for n in scenes if not n.startswith('env_adv_2d_'))
+            with AssetProgress('Replay: 3D story scenes', len(rooms)) as progress:
+                for name in progress.track(rooms):
+                    if rebuild or not scene_ready(models / (name + '.json')):
+                        export(root / name, models)
+                    else:
+                        progress.cached += 1
+            prepare({n: root / n for n in scenes}, output, merge=True, label='story')
     layouts = {}
-    for name in sorted(overlays | {n for n in scenes if n.startswith('env_adv_2d_')}):
-        target = models / (name + '.png')
-        path = source(name)
-        if name.startswith('fgd_2d_adv_'):
-            layouts[name] = foreground(name, path)
-        if (rebuild and (images_only or name in overlays)) or not png_ready(target):
-            texture(name, path, target)
-            print(name, target.stat().st_size, flush=True)
+    images = sorted(overlays | {n for n in scenes if n.startswith('env_adv_2d_')})
+    with AssetProgress('Replay: story images', len(images)) as progress:
+        for name in progress.track(images):
+            target = models / (name + '.png')
+            path = source(name)
+            if name.startswith('fgd_2d_adv_'):
+                layouts[name] = foreground(name, path)
+            if (rebuild and (images_only or name in overlays)) or not png_ready(target):
+                texture(name, path, target)
+                progress.written += target.stat().st_size
+            else:
+                progress.cached += 1
+        if overlays:
+            progress.summary = f'{len(overlays)} overlays'
     layout_file = output / 'effects/foreground.json'
     layout_file.parent.mkdir(exist_ok=True)
     layout_file.write_text(json.dumps(layouts, separators=(',', ':')), encoding='utf-8')
-    print(len(scenes), 'backgrounds,', len(overlays), 'overlays')
 
 
 if __name__ == '__main__':

@@ -424,7 +424,7 @@ def screens(meshes):
                        'boundsMin': list(map(min, axes)), 'boundsMax': list(map(max, axes))}
 
 
-def export(source, output, shared=None):
+def export(source, output, shared=None, *, verbose=False):
     name = asset_name(source.name)
     env = bundle(source)
     stage = Stage(env)
@@ -441,9 +441,10 @@ def export(source, output, shared=None):
     write_json(output / 'lighting.json', compose(scene_profiles(env)))
     write_json(output / 'equipment.json', equipment)
     write_json(output / (name + '.json'), dict(data, meshes=meshes))
-    print(name, len(meshes), 'meshes', sum(len(m['groups']) for m in meshes), 'groups',
-          len(textures.names), 'maps', len(equipment['screens']), 'screens',
-          len(equipment['lights']), 'lights', len(equipment['lasers']), 'lasers')
+    if verbose:
+        print(name, len(meshes), 'meshes', sum(len(m['groups']) for m in meshes), 'groups',
+              len(textures.names), 'maps', len(equipment['screens']), 'screens',
+              len(equipment['lights']), 'lights', len(equipment['lasers']), 'lasers')
 
 
 if __name__ == '__main__':
@@ -452,4 +453,4 @@ if __name__ == '__main__':
     parser.add_argument('--shared', type=Path, help='environment-shader bundle (default: beside the stage)')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    export(args.source, args.output, args.shared)
+    export(args.source, args.output, args.shared, verbose=True)

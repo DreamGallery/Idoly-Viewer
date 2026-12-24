@@ -21,6 +21,7 @@ from .media import materialize
 from .message_index import add_phone_durations
 from .music_index import music_index
 from .octo_source import update_manifest
+from .progress import AssetProgress
 from .publish import connect, digest, read_current, publish, Progress, public_media_base, snapshot_plan
 from .public_text import original_csv
 from .downloads import download_bytes
@@ -137,7 +138,7 @@ def materialize_snapshot(root,stage,manifest,workers):
     jobs=[('image',name,[name]) for name in plan['images']]
     jobs += [('voice',names[0],names) for names in voices.values()]
     jobs += [('video',name,[name]) for name in plan['videos']]
-    with Progress('Website media download/extract',len(jobs),mode='download') as progress:
+    with Progress('Assets: website media',len(jobs),mode='download') as progress:
         def process(job):
             kind,name,names=job
             try:
@@ -192,7 +193,7 @@ def add_music_snapshot(stage,master,translations,manifest):
     plan['images']=sorted(set(plan['images'])|set(music['images']))
     save(web/'data/media-plan.json',plan)
     save(web/'data/music.json',catalog)
-    print(f"Updater: indexed {len(catalog['tracks'])} songs with game jackets; audio uses verified FLAC 8",flush=True)
+    print(f"Updater: music | {len(catalog['tracks'])} songs with covers | FLAC 8", flush=True)
 
 
 def build_snapshot(root,stage,master,toolkit,source,translations,manifest,workers=2,with_media=True,*,replay=None):
@@ -201,10 +202,16 @@ def build_snapshot(root,stage,master,toolkit,source,translations,manifest,worker
     subprocess.run([sys.executable,str(ROOT/'scripts/build-idoly-data.py'),
         '--master',str(master),'--toolkit',str(toolkit),'--source',str(source),
         '--translations',str(translations),'--output',str(web/'data'),
-        '--report',str(stage/'data-validation.json'),'--original-only'],check=True)
-    if load(stage/'data-validation.json')['warnings']:
-        raise ValueError('Translated script validation failed; inspect this release data-validation.json before publication')
-    build(master,toolkit,source,translations,web/'data',report=stage/'index-report.json',history_cache=None)
+        '--report',str(stage/'data-validation.json'),'--original-only','--quiet'],check=True)
+    validation = load(stage/'data-validation.json')
+    if validation['warnings']:
+        raise ValueError(f"Translated script validation failed ({len(validation['warnings'])} warnings). "
+                         "Inspect data-validation.json before publication")
+    if validation.get('mismatches'):
+        print(f"Updater: {len(validation['mismatches'])} translation mismatches | see data-validation.json", flush=True)
+    stats = build(master,toolkit,source,translations,web/'data',report=stage/'index-report.json',history_cache=None)
+    print(f"Updater: story index | {stats['stories']} stories in {stats['groups']} groups, "
+          f"{stats['images']} images, {stats.get('voiceLines', 0)} voiced lines", flush=True)
     add_music_snapshot(stage,master,translations,manifest)
     if with_media:
         if replay:
@@ -266,16 +273,15 @@ def cleanup_local_releases(root,current):
         return
     if not obsolete:return
     removed=failed=0
-    print('Updater: local release cleanup: keeping '+', '.join(sorted(retained-{None})),flush=True)
-    for number,path in enumerate(obsolete,1):
-        print(f'Updater: local release cleanup: removing {number}/{len(obsolete)} {path.name}',flush=True)
-        try:
-            shutil.rmtree(path)
-            removed+=1
-        except OSError as error:
-            failed+=1
-            print(f'Updater: local release cleanup deferred for {path.name} ({type(error).__name__})',flush=True)
-    print(f'Updater: local release cleanup: removed={removed} deferred={failed}',flush=True)
+    with AssetProgress('Updater: local release cleanup', len(obsolete)) as progress:
+        for path in progress.track(obsolete):
+            try:
+                shutil.rmtree(path)
+                removed += 1
+            except OSError as error:
+                failed += 1
+                print(f'Updater: local release cleanup deferred for {path.name} ({type(error).__name__})', flush=True)
+        progress.summary = f'removed={removed} deferred={failed}'
 
 
 def run_once(root,env=os.environ,prepare_only=False):
@@ -289,7 +295,6 @@ def run_once(root,env=os.environ,prepare_only=False):
         raise ValueError('Remote release exists but local updater baseline is missing; restore its runtime volume or use a fresh R2 prefix')
     kit = Path(env.get('IDOLY_REPLAY_INPUTS') or root / 'replay-inputs')
     kit_id = replay_kit.verify(kit)
-    print('Updater: original voice banks with indexed ranges; music: FLAC 8',flush=True)
     print('Updater: syncing text repositories',flush=True)
     source,source_commit=sync_repo(root/'repos','source',env.get('IDOLY_SOURCE_REPO','DreamGallery/Hoshimi-Adv'),env.get('IDOLY_SOURCE_BRANCH','main'),token)
     translations,translation_commit=sync_repo(root/'repos','translations',env.get('IDOLY_TRANSLATION_REPO','DreamGallery/Idoly-localify-translations'),env.get('IDOLY_TRANSLATION_BRANCH','main'),token)

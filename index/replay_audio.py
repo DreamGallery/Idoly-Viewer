@@ -12,6 +12,7 @@ from .audio import encode_flac
 from .build import load, save
 from .media import select_voice_clips
 from .octo_source import decrypt_bundle
+from .progress import AssetProgress
 from .replay_movies import SOUND, cached
 from .unity import load_bundle
 
@@ -164,8 +165,11 @@ def prepare_all(data, manifest, media, root, *, movies=None, jobs=2, verify=Fals
         else:
             write_clips(bundle(item), pending[key], output)
 
-    with ThreadPoolExecutor(jobs) as pool:
-        list(pool.map(convert, pending))
+    with AssetProgress('Replay: story audio bundles', len(pending)) as progress, ThreadPoolExecutor(jobs) as pool:
+        list(progress.map(pool, convert, pending))
+        tracks = sum(map(len, pending.values()))
+        progress.summary = (f'{tracks} audio clips converted, '
+                            f'{sum(map(len, banks.values()))} voice cues in original banks')
     if verify:
         verify_banks(media, assets, banks)
         flacs = [output / (name + '.flac') for name in needed]

@@ -139,7 +139,7 @@ def export_titles(master, translations, data, output, endings=None):
             raise ValueError('Unexpected script ID')
         save(folder / (key + '.json'), info)
         count += 1
-    print(count, 'story title cards')
+    print(f'Replay: {count} story title cards', flush=True)
 
 
 if __name__ == '__main__':

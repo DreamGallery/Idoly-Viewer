@@ -470,7 +470,7 @@ def material_groups(groups, materials):
             for (key, reflection), indices in groups.items()]
 
 
-def export(source, output):
+def export(source, output, *, verbose=False):
     env = load_bundle(decrypt_bundle(source.read_bytes(), source.name))
     # Some archives include a separate illustration shoot. Object and lightmap
     # indices are local to each scene and cannot be mixed.
@@ -623,9 +623,10 @@ def export(source, output):
     temp.write_text(json.dumps({'meshes': meshes, **sky},
                                separators=(',', ':'), allow_nan=False))
     temp.replace(path)
-    print(source.name, len(meshes), 'meshes', original_count, 'batched renderers',
-          len(instances), 'baked instances', len(set(textures.values())), 'textures',
-          len(lightmaps), 'lightmaps', sky.get('SkyMap', ''), flush=True)
+    if verbose:
+        print(source.name, len(meshes), 'meshes', original_count, 'batched renderers',
+              len(instances), 'baked instances', len(set(textures.values())), 'textures',
+              len(lightmaps), 'lightmaps', sky.get('SkyMap', ''), flush=True)
 
 
 if __name__ == '__main__':
@@ -635,4 +636,4 @@ if __name__ == '__main__':
     args = parser.parse_args()
     args.output.mkdir(exist_ok=True, parents=True)
     for scene in sorted(args.source.glob('env_adv_3d_*')):
-        export(scene, args.output)
+        export(scene, args.output, verbose=True)

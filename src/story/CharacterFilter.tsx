@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { useMemo } from 'react';
 import { Users } from 'lucide-react';
-import birthdayCake from '../assets/birthday-cake.svg';
+import birthdayGift from '../assets/birthday-gift.svg';
 import { attributeOptions, roleOptions, defaultCardFilters, type CardFilters } from './card-filters';
 import type { Catalog } from '../shared/idoly-types';
 import type { Directory } from './StoryDirectory';
@@ -46,8 +46,8 @@ export default function CharacterFilter({ data, directory, group, character, onG
    <button className="card-trait-icon card-sp-filter" aria-label={t('含 SP 技能')} aria-pressed={cardFilters.spOnly} onClick={()=>onCardFiltersChange({...cardFilters,spOnly:!cardFilters.spOnly})}><GameFilterIcon src={imageUrl('/images/card-filters/icon_sp.png')}/></button>
    <div className="card-trait-options" role="group" aria-label={t('特殊卡牌')}>
     <span className="card-trait-label">{t('特殊')}</span>
+    <button className="card-trait-icon" aria-label={t('生日卡牌')} aria-pressed={cardFilters.special==='birthday'} onClick={()=>onCardFiltersChange({...cardFilters,special:cardFilters.special==='birthday'?'all':'birthday'})}><img className="game-filter-image" src={birthdayGift} alt=""/></button>
     <button className="card-trait-icon" aria-label={t('可觉醒卡牌')} aria-pressed={cardFilters.special==='evolution'} onClick={()=>onCardFiltersChange({...cardFilters,special:cardFilters.special==='evolution'?'all':'evolution'})}><img className="game-filter-image" src={imageUrl('/images/card-filters/icon_after_evolution.png')} alt=""/></button>
-    <button className="card-trait-icon" aria-label={t('生日卡牌')} aria-pressed={cardFilters.special==='birthday'} onClick={()=>onCardFiltersChange({...cardFilters,special:cardFilters.special==='birthday'?'all':'birthday'})}><img className="game-filter-image" src={birthdayCake} alt=""/></button>
    </div>
    {active&&<button className="card-trait-reset" onClick={()=>onCardFiltersChange(defaultCardFilters)}>{t('重置卡牌筛选')}</button>}
   </div>

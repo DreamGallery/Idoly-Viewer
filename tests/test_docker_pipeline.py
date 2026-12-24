@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 import gzip
 import hashlib
 import io
@@ -150,6 +151,7 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(s3.operation,'list_objects_v2')
         self.assertEqual(s3.prefix,'prefix/media/')
 
+    @patch('index.publish._batch_transfer', lambda client, workers: nullcontext(client))
     def test_upload_checks_use_bulk_listings_without_head_requests(self):
         class S3:
             def __init__(self):self.objects={};self.listings=0;self.uploads=0;self.headers={}
@@ -160,8 +162,8 @@ class PublicationTests(unittest.TestCase):
                 return [{'Contents':[{'Key':k,'Size':v} for k,v in self.objects.items() if k.startswith(kwargs['Prefix'])]}]
             def upload_file(self,path,bucket,key,**kwargs):
                 self.objects[key]=Path(path).stat().st_size;self.uploads+=1
-                self.headers[key]=kwargs['ExtraArgs']
-                kwargs['Callback'](self.objects[key])
+                self.headers[key]=kwargs['extra_args']
+                kwargs['callback'](self.objects[key])
             def head_object(self,**kwargs):raise AssertionError('Per-file HEAD forbidden')
         with tempfile.TemporaryDirectory() as temp:
             stage=self.fixture(temp);_,jobs=snapshot_plan(stage);s3=S3()

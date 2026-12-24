@@ -9,6 +9,7 @@ from zlib import crc32
 
 import UnityPy
 
+from .progress import AssetProgress
 from .local_resources import check
 from .message_index import read, save
 from .replay_apk import read_asset
@@ -125,9 +126,10 @@ def generate(master, manifest, cache, output, times, models=None):
                 item = assets[dep]
                 if item['name'] == 'environment-shader' or item['name'].startswith('m_sky_'):
                     source(item, directory)
-        for scene in scenes.values():
-            export(scene, target)
-        prepare(scenes, output, merge=True)
+        with AssetProgress('Replay: HomeTalk rooms', len(scenes)) as progress:
+            for name in progress.track(scenes):
+                export(scenes[name], target)
+        prepare(scenes, output, merge=True, label='HomeTalk')
     save(output / 'home-camera.json', lens)
 
 

@@ -1,17 +1,17 @@
 """Content-addressed R2 publication, with progress and an atomic final pointer."""
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from itertools import islice
 import hashlib
 import json
 import mimetypes
 import os
 from pathlib import Path
 import re
-import threading
 import time
 from urllib.parse import quote, urlsplit
 
 from .build import save
+from .progress import PeriodicProgress, elapsed, size_text
 from .voice_snapshot import MAX_CACHED_BANK, published_voices
 from .public_text import original_csv, original_story
 from .r2_inventory import inventory_for, verification_prefixes
@@ -80,36 +80,38 @@ def read_current(s3, bucket, prefix):
     return value, response['ETag']
 
 
-class Progress:
-    """Heartbeat stays alive during large uploads, retries, and remote checks."""
+class Progress(PeriodicProgress):
+    """Count finished files and transferred bytes separately, including retries."""
+    interval = 30
+
     def __init__(self, label, total, *, mode='upload'):
-        self.label, self.total = label, total
+        super().__init__(label, total)
         self.mode = mode
-        self.done = self.uploaded = self.skipped = self.failed = self.bytes = 0
+        self.uploaded = self.skipped = self.failed = self.bytes = 0
         self.completed = self.cached = 0
-        self.lock = threading.Lock()
-        self.stop = threading.Event()
-        self.started = time.monotonic()
+
     def transfer(self, amount):
-        with self.lock: self.bytes += amount
+        with self.lock:
+            self.bytes += amount
+
     def finish(self, status):
         with self.lock:
             self.done += 1
-            setattr(self, status, getattr(self,status)+1)
-    def log(self):
-        with self.lock:
-            counts = (f'completed={self.completed} cached={self.cached}' if self.mode=='download'
-                      else f'uploaded={self.uploaded} skipped={self.skipped}')
-            direction = 'downloaded' if self.mode=='download' else 'uploaded'
-            print(f'{self.label}: {self.done}/{self.total} | {counts} failed={self.failed} | '
-                  f'{direction}={self.bytes/1048576:.2f} MiB | {time.monotonic()-self.started:.0f}s', flush=True)
-    def __enter__(self):
-        def loop():
-            while not self.stop.wait(10): self.log()
-        self.thread = threading.Thread(target=loop,daemon=True); self.thread.start(); self.log()
-        return self
-    def __exit__(self, *args):
-        self.stop.set(); self.thread.join(); self.log()
+            setattr(self, status, getattr(self, status) + 1)
+
+    def fields(self, state):
+        if state == 'failed':
+            yield 'failed'
+        elif not self.total:
+            return
+        unit = 'file' if self.total == 1 else 'files'
+        yield f'{self.done}/{self.total} {unit}'
+        if self.mode == 'download':
+            yield f'completed={self.completed} cached={self.cached} failed={self.failed}'
+            yield 'downloaded=' + size_text(self.bytes)
+        else:
+            yield f'uploaded={self.uploaded} skipped={self.skipped} failed={self.failed}'
+            yield 'transferred=' + size_text(self.bytes)
 
 
 def snapshot_plan(stage, *, public_base='', prefix='idoly-v1'):
@@ -118,12 +120,15 @@ def snapshot_plan(stage, *, public_base='', prefix='idoly-v1'):
         raise ValueError('Invalid public resource prefix')
     files, jobs = {}, {}
     paths, media_urls = [], {}
-    scanned=0;last_log=time.monotonic()
+    scanned = 0
+    started = last_log = time.monotonic()
     def progress():
         nonlocal scanned, last_log
-        scanned+=1
-        if time.monotonic()-last_log>=10:
-            print(f'R2: prepared {scanned} snapshot files',flush=True);last_log=time.monotonic()
+        scanned += 1
+        now = time.monotonic()
+        if now - last_log >= 60 or scanned == len(paths):
+            print(f'R2: website files | {scanned}/{len(paths)} | elapsed {elapsed(now - started)}', flush=True)
+            last_log = now
     for folder in ('web','story','adv','media'):
         for path in sorted((stage/folder).rglob('*')):
             if path.is_symlink():
@@ -219,50 +224,89 @@ def snapshot_plan(stage, *, public_base='', prefix='idoly-v1'):
     return files,jobs
 
 
-def upload_batch(s3,bucket,prefix,jobs,label,workers=4,inventory=None):
+_CONTENT_TYPES = {
+    '.bank': 'application/octet-stream',
+    '.webp': 'image/webp',
+    '.wasm': 'application/wasm',
+    '.js': 'text/javascript; charset=utf-8',
+    '.flac': 'audio/flac',
+    '.csv': 'text/csv; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.txt': 'text/plain; charset=utf-8',
+}
+
+
+def _upload_args(path, key, sha):
+    mime = _CONTENT_TYPES.get(path.suffix) or mimetypes.guess_type(path.name)[0] or 'application/octet-stream'
+    if path.name.endswith('.tar.gz'):
+        mime = 'application/gzip'
+    cache_control = 'no-store' if key.startswith('downloads/') else 'public, max-age=31536000, immutable'
+    compressed = re.fullmatch(r'(?:text|media)/[a-f0-9]{64}/replay\.(\w+)\.gz', key)
+    if compressed or path.suffix == '.bank':
+        cache_control += ', no-transform'
+    args = {'ContentType': mime, 'CacheControl': cache_control, 'Metadata': {'sha256': sha}}
+    if compressed:
+        args['ContentEncoding'] = 'gzip'
+        args['ContentType'] = {'js': 'text/javascript; charset=utf-8', 'wasm': 'application/wasm',
+                               'json': 'application/json; charset=utf-8', 'ktx': 'image/ktx'}.get(
+                                   compressed[1], 'application/octet-stream')
+    return args
+
+
+def _batch_transfer(s3, workers):
+    from boto3.s3.transfer import S3Transfer, TransferConfig
+
+    # Client.upload_file creates a new transfer manager per file. Share one
+    # request pool across PutObject, multipart setup, parts and completion.
+    config = TransferConfig(max_concurrency=workers, preferred_transfer_client='classic')
+    return S3Transfer(client=s3, config=config)
+
+
+def upload_batch(s3, bucket, prefix, jobs, label, workers=4, inventory=None):
     # Only ListObjectsV2 pagination; never one HEAD request per file. Hash keys
     # are immutable and owned by this publisher; size detects truncated objects.
-    if not jobs:return
-    existing=inventory if inventory is not None else inventory_for(s3,bucket,prefix,jobs,workers=workers)
-    uploaded=[]
-    with Progress(label,len(jobs)) as progress:
-        def upload(job):
-            key,(path,sha)=job
+    if not jobs:
+        return
+    existing = inventory if inventory is not None else inventory_for(s3, bucket, prefix, jobs, workers=workers)
+    pending = {}
+    with Progress(label, len(jobs)) as progress:
+        for key, (path, sha) in jobs.items():
+            if key not in existing:
+                pending[key] = (path, sha)
+            elif existing[key] == path.stat().st_size:
+                progress.finish('skipped')
+            else:
+                progress.finish('failed')
+                raise ValueError('R2 immutable object size conflict: ' + key)
+        if not pending:
+            return
+
+        def upload(key):
+            path, sha = pending[key]
             try:
-                if key in existing:
-                    if existing[key]!=path.stat().st_size:raise ValueError('R2 immutable object size conflict: '+key)
-                    progress.finish('skipped');return
-                mime=mimetypes.guess_type(path.name)[0] or 'application/octet-stream'
-                if path.suffix=='.bank':mime='application/octet-stream'
-                elif path.suffix=='.webp':mime='image/webp'
-                elif path.suffix=='.wasm':mime='application/wasm'
-                elif path.suffix=='.js':mime='text/javascript; charset=utf-8'
-                elif path.suffix=='.flac':mime='audio/flac'
-                elif path.suffix=='.csv':mime='text/csv; charset=utf-8'
-                elif path.suffix=='.json':mime='application/json; charset=utf-8'
-                elif path.suffix=='.txt':mime='text/plain; charset=utf-8'
-                elif path.name.endswith('.tar.gz'):mime='application/gzip'
-                cache_control='no-store' if key.startswith('downloads/') else 'public, max-age=31536000, immutable'
-                encoding = {}
-                compressed = re.fullmatch(r'(?:text|media)/[a-f0-9]{64}/replay\.(\w+)\.gz', key)
-                if compressed:
-                    mime = {'js': 'text/javascript; charset=utf-8', 'wasm': 'application/wasm',
-                            'json': 'application/json; charset=utf-8', 'ktx': 'image/ktx'}.get(
-                                compressed[1], 'application/octet-stream')
-                    encoding = {'ContentEncoding': 'gzip'}
-                if compressed or path.suffix == '.bank':
-                    cache_control += ', no-transform'
-                s3.upload_file(str(path),bucket,prefix+'/'+key,ExtraArgs={'ContentType':mime,
-                    'CacheControl':cache_control,'Metadata':{'sha256':sha},**encoding},Callback=progress.transfer)
-                uploaded.append(key);progress.finish('uploaded')
-            except Exception:progress.finish('failed');raise
-        with ThreadPoolExecutor(max_workers=workers) as pool:list(pool.map(upload,jobs.items()))
-    if uploaded:
-        pending={key:jobs[key] for key in uploaded}
-        checked=inventory_for(s3,bucket,prefix,pending,workers=workers,
-            prefixes=verification_prefixes(pending,existing),phase='verification')
-        for key in uploaded:
-            if checked.get(key)!=jobs[key][0].stat().st_size:raise ValueError('R2 upload size verification failed: '+key)
+                transfer.upload_file(str(path), bucket, prefix + '/' + key,
+                                     extra_args=_upload_args(path, key, sha), callback=progress.transfer)
+            except Exception:
+                progress.finish('failed')
+                raise
+            progress.finish('uploaded')
+
+        # Each caller waits for one file. Keep the queue bounded so a failed
+        # upload drains only the other active files, not the entire snapshot.
+        with _batch_transfer(s3, workers) as transfer, ThreadPoolExecutor(max_workers=workers) as callers:
+            keys = iter(pending)
+            active = {callers.submit(upload, key) for key in islice(keys, workers)}
+            while active:
+                done, active = wait(active, return_when=FIRST_COMPLETED)
+                for future in done:
+                    future.result()
+                active.update(callers.submit(upload, key) for key in islice(keys, len(done)))
+
+    checked = inventory_for(s3, bucket, prefix, pending, workers=workers,
+                            prefixes=verification_prefixes(pending, existing), phase='verification')
+    for key, (path, _) in pending.items():
+        if checked.get(key) != path.stat().st_size:
+            raise ValueError('R2 upload size verification failed: ' + key)
 
 
 def publish(s3,bucket,prefix,stage,versions,expected_etag,download_root,workers=4,*,public_base=''):

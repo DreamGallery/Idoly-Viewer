@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 
 from .octo_source import decrypt_bundle
+from .progress import AssetProgress
 from .unity import load_bundle
 
 
@@ -164,19 +165,21 @@ def prepare(source, output, *, files=None, catalog=None, jobs=1):
             if not data['animations'].get('loop_idle'):
                 raise ValueError('Missing idle')
         except (FileNotFoundError, KeyError, ValueError) as error:
-            print(f'Skipping {name}: {error}')
+            print(f'Replay: skipping SD costume {name} ({error})', flush=True)
             return None
         image.save(output / (name + '.png'), compress_level=3)
         write_json(output / (name + '.json'), {'data': data, 'regions': atlas})
         return actor, costume
 
-    with ThreadPoolExecutor(jobs) as pool:
-        for result in pool.map(convert, paths):
+    with AssetProgress('Replay: SD costumes', len(paths)) as progress, ThreadPoolExecutor(jobs) as pool:
+        for result in progress.map(pool, convert, paths):
             if result:
                 actor, costume = result
                 index[actor].append(costume)
-    if not index:
-        raise ValueError('No compatible SD costumes')
+        if not index:
+            raise ValueError('No compatible SD costumes')
+        saved = sum(map(len, index.values()))
+        progress.summary = f'{len(index)} characters, {saved} saved, {len(paths) - saved} skipped'
     write_json(output / 'common.json', common)
     if catalog is not None:
         for actor, costumes in index.items():
@@ -188,7 +191,6 @@ def prepare(source, output, *, files=None, catalog=None, jobs=1):
         write_json(output / 'index.json', {actor: catalog[actor] for actor in index})
     else:
         write_json(output / 'index.json', index)
-    print(len(index), 'actors,', sum(map(len, index.values())), 'costumes')
 
 
 if __name__ == '__main__':

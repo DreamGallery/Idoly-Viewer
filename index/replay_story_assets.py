@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 from zlib import crc32
 
+from .progress import AssetProgress
 from .local_resources import check
 from .message_index import read, save
 from .octo_source import decrypt_bundle
@@ -103,35 +104,39 @@ def prepare(stories, manifest, media, root, *, force=False):
     clips.mkdir(parents=True, exist_ok=True)
     shaders = None
     changed = [0, 0]
-    for name in sorted(models):
-        path = parts / (name + '.json')
-        if path.is_file() and not force:
-            if not name.startswith('mdl_chr_mng-') or b'"ghost":true' in path.read_bytes():
-                continue
-        if shaders is None:
-            shaders = shader_names(parts, path=source('actor-shader'))
-        export(source(name), parts, shaders, name=name)
-        changed[0] += 1
-    for name in sorted(motions):
-        path = clips / (name + '.json')
-        if path.is_file() and not force:
-            # Upgrade only clips produced by the old left-hand-only exporter.
-            data = path.read_bytes()
-            if b'"hand":' not in data or b'"handRight":' in data:
-                continue
-        env = load_bundle(decrypt_bundle(source(name).read_bytes(), name))
-        if name.endswith('_cam'):
-            data = transform_track(env, camera=True)
-        elif name.startswith('mot_adv_env_'):
-            data = transform_track(env)
-        elif name.startswith('mot_adv_oth_'):
-            model = 'mdl_oth_' + name.split('_')[3] + '-normal-00.json'
-            rest = {v['name']: v for v in read(parts / model)['nodes']}
-            data = transform_track(env, rest=rest)
-        else:
-            data = motion_tracks(env)
-        save(path, data)
-        changed[1] += 1
+    with AssetProgress('Replay: story models and props', len(models)) as progress:
+        for name in progress.track(sorted(models)):
+            path = parts / (name + '.json')
+            if path.is_file() and not force:
+                if not name.startswith('mdl_chr_mng-') or b'"ghost":true' in path.read_bytes():
+                    progress.cached += 1
+                    continue
+            if shaders is None:
+                shaders = shader_names(parts, path=source('actor-shader'))
+            export(source(name), parts, shaders, name=name)
+            changed[0] += 1
+    with AssetProgress('Replay: story motions', len(motions)) as progress:
+        for name in progress.track(sorted(motions)):
+            path = clips / (name + '.json')
+            if path.is_file() and not force:
+                # Upgrade only clips produced by the old left-hand-only exporter.
+                data = path.read_bytes()
+                if b'"hand":' not in data or b'"handRight":' in data:
+                    progress.cached += 1
+                    continue
+            env = load_bundle(decrypt_bundle(source(name).read_bytes(), name))
+            if name.endswith('_cam'):
+                data = transform_track(env, camera=True)
+            elif name.startswith('mot_adv_env_'):
+                data = transform_track(env)
+            elif name.startswith('mot_adv_oth_'):
+                model = 'mdl_oth_' + name.split('_')[3] + '-normal-00.json'
+                rest = {v['name']: v for v in read(parts / model)['nodes']}
+                data = transform_track(env, rest=rest)
+            else:
+                data = motion_tracks(env)
+            save(path, data)
+            changed[1] += 1
     # Preserve the fitting-room and HomeTalk inventories when exporting ADV.
     existing = root / 'models.json'
     previous = set(read(existing)) if existing.is_file() else set()

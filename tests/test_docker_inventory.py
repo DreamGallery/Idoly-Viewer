@@ -1,5 +1,5 @@
 from collections import Counter
-from contextlib import redirect_stdout
+from contextlib import nullcontext, redirect_stdout
 import io
 from pathlib import Path
 import tempfile
@@ -47,7 +47,7 @@ class FakeS3:
         with self.lock:
             self.objects[key] = Path(path).stat().st_size
             self.uploads.append(key)
-        kwargs['Callback'](Path(path).stat().st_size)
+        kwargs['callback'](Path(path).stat().st_size)
 
     def head_object(self, **kwargs):
         raise AssertionError('Per-file HEAD forbidden')
@@ -98,6 +98,7 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(s3.returned, len(jobs))
         self.assertEqual(result.counts['media/'], len(jobs))
 
+    @patch('index.publish._batch_transfer', lambda client, workers: nullcontext(client))
     def test_sparse_uploads_only_rescan_relevant_hash_prefixes(self):
         old = {'prefix/' + media_key(n): 12 for n in range(16384)}
         s3 = FakeS3(old)
@@ -174,6 +175,7 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(inventory_for(s3, 'bucket', 'prefix', {}), {})
         self.assertFalse(s3.listings)
 
+    @patch('index.publish._batch_transfer', lambda client, workers: nullcontext(client))
     def test_missing_or_truncated_upload_never_switches_current_pointer(self):
         for mode in ('missing', 'truncated'):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temp:

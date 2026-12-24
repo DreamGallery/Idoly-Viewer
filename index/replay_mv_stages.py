@@ -7,6 +7,7 @@ import re
 from tempfile import TemporaryDirectory
 
 from .local_resources import check
+from .progress import AssetProgress
 from .replay_models import asset_name
 from .replay_motion import bundle
 from .replay_mv_stage import export, write_json
@@ -91,22 +92,24 @@ def catalogue(master, manifest, cache, output, work, *, reuse=False):
     dependencies = {key for venue, _ in rows for key in items[venue['environment']]['dependencie']}
     required.update(n for n, item in items.items() if n.startswith('m_sky_') and item['id'] in dependencies)
     work.mkdir(exist_ok=True, parents=True)
-    with TemporaryDirectory(dir=work) as tmp:
+    with TemporaryDirectory(dir=work) as tmp, AssetProgress('Replay: LIVE stages', len(rows)) as progress:
         raw = Path(tmp)
         for name in sorted(required):
             link_source(cache, raw, items[name])
-        for venue, cover in rows:
-            name = venue['environment']
+        for venue, cover in progress.track(rows):
+            progress.current = name = venue['environment']
             directory = output / venue['path'].removeprefix('mv/')
             # Do not replace the original hall used by older replay clients.
             if not ((reuse or venue['id'] == 'hall-00') and (directory / (name + '.json')).exists()):
                 export(raw / name, directory)
+            else:
+                progress.cached += 1
             venue['screen'] = check_scene(directory, name)
             scene, shared = scene_files(raw / name)
             venue['profiles'] = [profile(scene, shared, k) for k, _ in scene.of('Volume', 'LightVolume')]
             thumbnail(raw / cover, output / venue['thumbnail'].removeprefix('mv/'))
-    write_json(output / 'stages.json', [venue for venue, _ in rows])
-    print(len(rows), 'venues,', sum(len(venue['stageIds']) for venue, _ in rows), 'stage IDs')
+        write_json(output / 'stages.json', [venue for venue, _ in rows])
+        progress.summary = f"{sum(len(venue['stageIds']) for venue, _ in rows)} stage IDs"
 
 
 if __name__ == '__main__':
