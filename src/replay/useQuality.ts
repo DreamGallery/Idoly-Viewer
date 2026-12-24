@@ -1,38 +1,40 @@
 import { useState } from 'react';
+import { presets, useSite, type Tier } from '../shared/site-settings';
 import { modelFilters, modelResolutions, storyQuality, type ModelQuality, type StoryQuality } from './viewport';
 
-function useStoredQuality<T>(key: string, read: (saved?: T) => T) {
-  const [quality, setQuality] = useState<T>(() => {
+// Per-player choices are scoped to the active site preset. Old independent
+// preferences must not silently override a new global selection.
+function useStoredQuality<T>(key: string, read: (preset: Tier, saved?: T) => T) {
+  const { tier } = useSite();
+  const [custom, setCustom] = useState(() => {
     try {
-      return read(JSON.parse(localStorage.getItem(key) || 'null'));
+      const saved = JSON.parse(localStorage.getItem(key) || 'null');
+      return { tier, value: read(tier, saved?.tier === tier ? saved.value : undefined) };
     } catch {
-      // Storage may be unavailable in a private tab.
-      return read();
+      return { tier, value: read(tier) };
     }
   });
-  function update(next: T) {
-    setQuality(next);
+  function update(value: T) {
+    const next = { tier, value };
+    setCustom(next);
     try {
       localStorage.setItem(key, JSON.stringify(next));
     } catch {
       // Keep the live setting for this session.
     }
   }
-  return [quality, update] as const;
+  return [custom.tier === tier ? custom.value : read(tier), update] as const;
 }
 
 export function useQuality(key: string) {
-  return useStoredQuality<ModelQuality>(key, (saved) => {
+  return useStoredQuality<ModelQuality>(key, (tier, saved) => {
     if (saved && modelResolutions.includes(saved.resolution) && modelFilters.includes(saved.aa)) return saved;
-    return { resolution: 'auto', aa: 'ssaa' };
+    return { resolution: presets[tier].model, aa: presets[tier].modelAA };
   });
 }
 
 export function useStoryQuality() {
-  const [quality, update] = useStoredQuality<StoryQuality>('idoly.replay.quality.v1', (saved) => {
-    const phone =
-      window.innerWidth <= 640 || window.matchMedia('(pointer: coarse) and (max-height: 640px)').matches;
-    return storyQuality(saved, phone ? 720 : 1080);
-  });
+  const [quality, update] = useStoredQuality<StoryQuality>('idoly.replay.quality.v1', (tier, saved) =>
+    storyQuality(saved ?? { resolution: presets[tier].story, aa: presets[tier].aa }));
   return [quality, (patch: Partial<StoryQuality>) => update(storyQuality({ ...quality, ...patch }))] as const;
 }

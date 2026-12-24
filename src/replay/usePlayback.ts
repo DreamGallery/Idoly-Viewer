@@ -4,7 +4,7 @@ export function usePlayerVolume(player: 'mv' | 'story') {
   const key = 'idoly.' + player + '.volume';
   const [gain, setGain] = useState(() => {
     try {
-      const value = localStorage.getItem(key);
+      const value = player === 'story' && localStorage.getItem(key);
       if (value && +value > 0 && +value <= 1) return +value;
     } catch {
       // Storage may be disabled.
@@ -13,19 +13,20 @@ export function usePlayerVolume(player: 'mv' | 'story') {
   });
   const [muted, mute] = useState(() => {
     try {
-      return localStorage.getItem(key + '.muted') === 'true';
+      return player === 'story' && localStorage.getItem(key + '.muted') === 'true';
     } catch {
       return false;
     }
   });
   useEffect(() => {
+    if (player === 'mv') return;
     try {
       localStorage.setItem(key, String(gain));
       localStorage.setItem(key + '.muted', String(muted));
     } catch {
       // Keep the setting for this session.
     }
-  }, [key, gain, muted]);
+  }, [key, gain, muted, player]);
   return {
     gain,
     muted,
@@ -56,7 +57,8 @@ export function usePlaybackIdle(host: RefObject<HTMLElement>, playing: boolean, 
       if (pressed) return;
       timer = window.setTimeout(() => {
         const focus = document.activeElement;
-        if (root?.contains(focus) && focus?.matches(':focus-visible')) return;
+        if (!document.documentElement.hasAttribute('data-pointer-input') &&
+          root?.contains(focus) && focus?.matches(':focus-visible')) return;
         if (CSS.supports('selector(:open)') && root?.querySelector('select:open')) return;
         setIdle(true);
       }, 2500);

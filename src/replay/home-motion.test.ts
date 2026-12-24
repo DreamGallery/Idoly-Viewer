@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { homePlayer, homePose, talkAction, talkPlayer } from './home-motion';
-import { bodySample, faceSample, motionHistory, type Clip } from './motion';
+import { homePlayer, homePose, talkAction } from './home-motion';
+import { bodySample, faceSample, mixLivePose, motionHistory, type Clip } from './motion';
 import type { Frame } from './timeline';
 import { availableModels, modelOptions, outfitKey, outfitLabel } from '../roster/model-library';
 import { cameraFor, constrain, fit, follow, framing, nextReaction } from '../roster/fitting';
@@ -98,6 +98,7 @@ const scene = (motion: string, id = 'ktn'): Frame => ({
   fade: 0,
   actors: [{ id, body: 'body', hair: 'hair', face: 'face', motion }],
 });
+const noMix = { [mixLivePose]: undefined };
 const run = { key: 'first', running: true };
 const close = (a: number, b: number) => assert(Math.abs(a - b) < 1e-6, a + ' vs ' + b);
 
@@ -124,27 +125,27 @@ test('costumes keep compatible hair, while an ornament replaces the matching hea
   assert.equal(fit(room, { ornament: 'bow' }).outfit.hair, 'standard');
 });
 
-test('a fitting reaction skips the previous take and returns after the voice hold', () => {
+test('a fitting reaction skips the previous take and starts returning at the last key', () => {
   const list = [{ motion: 'a' }, { motion: 'b' }];
   assert.equal(nextReaction([], undefined), undefined);
   assert.equal(nextReaction(list, undefined, () => 0.8)?.motion, 'b');
   assert.equal(nextReaction(list, 'b', () => 0.8)?.motion, 'a');
   assert.equal(nextReaction(list.slice(0, 1), 'a')?.motion, 'a');
   let ends = 0;
-  const advance = homePlayer(() => 0);
-  advance(scene(pose), idle, 0, { ...run, settled: true });
-  const action = { key: talk, running: true, transition: 0.6, hold: 2, onEnd: () => ends++ };
-  const tick = (dt: number) => advance(scene(talk), body, dt, action).actors[0];
-  tick(0);
-  assert.equal(tick(0.55).previous?.motion, pose);
-  assert.equal(tick(0.55).previous, undefined);
+  const tick = talkRig();
+  tick(pose, 0, { settled: true });
+  const action = { transition: 0.6, onEnd: () => ends++ };
+  tick(talk, 0, action);
+  tick(talk, 0.9, action);
   assert.equal(ends, 0);
-  tick(0.9);
-  tick(0.5);
+  const end = tick(talk, 0.1, action);
   assert.equal(ends, 1);
-  const again = advance(scene(pose), idle, 0.1, { ...run, settled: true }).actors[0];
-  assert.equal(again.previous?.motion, talk);
-  assert.equal(again.motion, pose);
+  tick(talk, 0.05, action);
+  assert.equal(ends, 1);
+  const home = { settled: true, transition: 0.6 };
+  close(tick(pose, 0, home).hand, end.hand);
+  close(tick(pose, 0.3, home).hand, 0.9 * 0.25 + 0.2 * 0.75);
+  close(tick(pose, 0.3, home).hand, 0.2);
 });
 
 test('orbit bounds, shortest rotation, lens range and roll are independent', () => {
@@ -258,33 +259,37 @@ test('buffering, pause and voice end preserve the body clock, idle phase and bli
   const tick = (dt: number, controls: Partial<Parameters<typeof advance>[3]> = {}) =>
     advance(scene(talk), body, dt, { ...run, ...controls });
   tick(0);
-  assert.equal(tick(0.4, { voiceTime: 0 }).time, 0);
-  assert.equal(tick(0.1, { voiceTime: 0.75 }).time, 0.75);
+  assert.equal(tick(0.4, { voiceTime: 0 }).time, 0.5);
+  close(tick(0.1, { voiceTime: 0.75 }).time!, 0.6);
+  tick(0.65);
   const hold = tick(0.3);
   assert(hold.actors[0].idleWeight! > 0);
-  assert.deepEqual(tick(5, { running: false }), hold);
+  assert.deepEqual({ ...tick(5, { running: false }).actors[0], ...noMix }, { ...hold.actors[0], ...noMix });
   tick(2.75);
   const mid = tick(0.1);
   assert(mid.actors[0].blinkPhase! > 0);
-  assert.deepEqual(tick(7, { running: false }), mid);
+  assert.deepEqual({ ...tick(7, { running: false }).actors[0], ...noMix }, { ...mid.actors[0], ...noMix });
   assert.equal(tick(0.2).actors[0].blinkPhase, undefined);
 });
 
 test('body and facial transitions use separate OutQuad fades and start poses keep their last key', () => {
   const advance = homePlayer(() => 0);
-  advance(scene(talk), body, 0, run);
-  advance(scene(talk), body, 0.25, run);
-  const tick = (dt: number) => advance(scene(start), body, dt, { ...run, settled: true });
-  tick(0);
-  const frame = tick(0.11);
-  const actor = frame.actors[0];
-  close(actor.previous!.mix, 1 - 0.78 ** 2);
-  close(actor.previous!.elapsed, 0.36);
-  const facial = faceSample(actor, frame.time, () => ({ face: body }));
-  close(facial!.weights.smile, (0.1 + 0.7 * 0.36) * 0.25 + 0.8 * 0.75);
-  assert.equal(tick(0.14).actors[0].faceCue, undefined);
-  close(tick(0).actors[0].previous!.mix, 0.75);
-  assert.equal(tick(0.26).actors[0].previous, undefined);
+  const tick = (motion: string, dt: number) => {
+    const f = advance(scene(motion), body, dt, { ...run, settled: motion === start });
+    return {
+      hand: bodySample(f.actors[0], () => ({ body }), [])!.human[97],
+      smile: faceSample(f.actors[0], f.time, () => ({ face: body }))!.weights.smile,
+    };
+  };
+  tick(talk, 0);
+  const displayed = tick(talk, 0.25);
+  close(tick(start, 0).hand, displayed.hand);
+  const mid = tick(start, 0.11);
+  close(mid.hand, 0.8 + (displayed.hand - 0.8) * 0.78 ** 2);
+  close(mid.smile, displayed.smile * 0.25 + 0.8 * 0.75);
+  close(tick(start, 0.14).smile, 0.8);
+  close(tick(start, 0).hand, displayed.hand * 0.25 + 0.8 * 0.75);
+  close(tick(start, 0.26).hand, 0.8);
 });
 
 test('an arrival keeps running through the manager line, a different actor never inherits its arms', () => {
@@ -307,12 +312,12 @@ test('only explicitly looping actions wrap and static poses stay fixed', () => {
   close(bodySample(actor, () => ({ body }), [idle])!.human[97], 0.45);
   assert.equal(actor.idleWeight, 0);
   const fixed = () => advance(scene(pose), body, 0.5, { ...run, still: true });
-  assert.deepEqual(fixed(), fixed());
+  assert.deepEqual({ ...fixed().actors[0], ...noMix }, { ...fixed().actors[0], ...noMix });
 });
 
 test('HomeTalk settles the opening rig before display and advances through manager responses', () => {
-  const advance = talkPlayer(() => 0);
-  const cue = { ...run, arrival: true, standby: pose };
+  const advance = homePlayer(() => 0);
+  const cue = { ...run, arrival: true };
   const entry = advance(scene(arrival), body, 0.1, { ...cue, running: false });
   const steps = motionHistory(entry, NaN)!(entry.actors[0], (actor) => actor.elapsed);
   assert.equal(steps?.length, 30);
@@ -329,7 +334,7 @@ test('HomeTalk settles the opening rig before display and advances through manag
 });
 
 function talkRig() {
-  const advance = talkPlayer(() => 0);
+  const advance = homePlayer(() => 0);
   const clip = (hand: number): Clip => ({ rate: 1, frames: [key(hand), key(hand)] });
   const clips = new Map([[pose, clip(0.2)], [talk, clip(0.9)], [face, clip(0.55)], [arrival, clip(0.1)]]);
   const get = (motion?: string) => ({ body: clips.get(motion!), face: clips.get(motion!) });
@@ -337,7 +342,6 @@ function talkRig() {
     const frame = advance(scene(motion), clips.get(motion)!, dt, {
       key: motion,
       running: true,
-      standby: pose,
       ...controls,
     });
     const actor = frame.actors[0];
@@ -368,7 +372,7 @@ test('HomeTalk interrupts the displayed blend, including the independent face an
   close(last.smile, 0.55);
 });
 
-test('HomeTalk buffers without jumping the rig, breathes while speaking, then eases back to the home pose', () => {
+test('HomeTalk buffers without jumping the rig, keeps the authored last pose and breathes between lines', () => {
   const tick = talkRig();
   const start = tick(talk, 0.1);
   close(tick(talk, 0.1, { voiceTime: 0 }).time, start.time);
@@ -381,14 +385,15 @@ test('HomeTalk buffers without jumping the rig, breathes while speaking, then ea
   const paused = tick(talk, 0.1, { running: false });
   close(paused.time, speaking.time);
   close(paused.neck, speaking.neck);
-  const back = tick(talk, 0.05);
-  assert.equal(back.actor.motion, pose);
-  close(back.hand, speaking.hand);
-  const mid = tick(talk, 0.1);
-  assert(mid.hand < speaking.hand && mid.hand > 0.2);
-  for (let i = 0; i < 5; i++) tick(talk, 0.1);
-  const rest = tick(talk, 0.1);
-  close(rest.hand, 0.2);
+  let rest = speaking;
+  for (let i = 0; i < 72; ++i) rest = tick(talk, 0.1);
+  assert.equal(rest.actor.motion, talk);
+  close(rest.hand, 0.9);
   close(rest.smile, speaking.smile);
-  assert.notEqual(rest.neck, tick(talk, 0.1).neck);
+  const breathing = tick(talk, 0.1);
+  assert.notEqual(rest.neck, breathing.neck);
+  const next = tick(face, 0.1);
+  close(next.neck, breathing.neck);
+  close(next.hand, rest.hand);
+  close(next.smile, rest.smile);
 });

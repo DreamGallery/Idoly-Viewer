@@ -67,13 +67,13 @@ public partial class Replay
     // Keep emissive windows and lamps above white until the final composite.
     // Opaque ADV targets have no alpha channel. Use the original 11/11/10
     // layout for capture and post-processing where color rendering allows it.
-    static RenderTextureFormat SceneColor {
-        get {
-            if(SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGB111110Float))
-                return RenderTextureFormat.RGB111110Float;
-            return SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf)
-                ? RenderTextureFormat.ARGBHalf : RenderTextureFormat.ARGB32;
-        }
+    static RenderTextureFormat? sceneFormat;
+    static RenderTextureFormat SceneColor => sceneFormat ??= SelectSceneFormat();
+    static RenderTextureFormat SelectSceneFormat() {
+        if(SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGB111110Float))
+            return RenderTextureFormat.RGB111110Float;
+        return SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf)
+            ? RenderTextureFormat.ARGBHalf : RenderTextureFormat.ARGB32;
     }
 
     static RenderTexture Buffer(int width,int height) {
@@ -98,6 +98,7 @@ public partial class Replay
             lastStoryImage=new RenderTexture(source.width,source.height,0,SceneColor,RenderTextureReadWrite.Linear);
         }
         var output=isStory && lastStoryImage ? lastStoryImage : destination;
+        if(isStory && flareFrame!=null)StoryFlares(source);
         var focused=DepthOfField(source);
         RenderTexture scene=storyFrame==null?null:Buffer(source.width,source.height);
         try {
@@ -131,21 +132,39 @@ public partial class Replay
             Mathf.Max(data.highlightsStart+.0001f,data.highlightsEnd),split?1:0,0));
     }
 
+    // D65 to the authored white point in the CAT02 cone response space.
+    static Vector4 WhitePoint(float temperature, float tint) {
+        if(temperature==0 && tint==0)return Vector4.one;
+        float x=.31271f-temperature*(temperature<0?.1f:.05f)/65;
+        float y=x*(2.87f-3*x)-.27509507f+.05f*tint/65;
+        float X=x/y,Z=(1-x-y)/y;
+        return new Vector4(.949237f/(.7328f*X+.4296f-.1624f*Z),
+            1.03542f/(-.7036f*X+1.6975f+.0061f*Z),
+            1.08728f/(.003f*X+.0136f+.9834f*Z),0);
+    }
+
     void Composite(RenderTexture source,RenderTexture destination) {
         var data=currentLighting;
         if(!composite) {
             Graphics.Blit(source,destination);
             return;
         }
-        if(data==null||(data.toneMode==0 && data.bloomIntensity<=0 && data.saturation==0 && data.contrast==0 && data.postExposure==0 && data.colorFilter?.Length!=4 && !(data.paraffin?.Length>0))) {
+        if(data==null||(data.toneMode==0 && data.bloomIntensity<=0 && data.saturation==0 &&
+            data.contrast==0 && data.postExposure==0 && data.colorFilter?.Length!=4 &&
+            data.temperature==0 && data.tint==0 && data.hueShift==0 && data.aberration==0 &&
+            data.vignetteIntensity==0 && !(data.paraffin?.Length>0))) {
             FinalPass(source,destination);
             return;
         }
         int countFlares=Mathf.Min(data.paraffin?.Length??0,flareSlots.Length);
         for(int i=0;i<countFlares;i++) {
             var flare=data.paraffin[i];
-            flareSlots[i]=new Vector4(flare.center[0],flare.center[1],
-                1/Mathf.Max(.0001f,flare.size[0]),1/Mathf.Max(.0001f,flare.size[1]));
+            // Square uses a corner radius and full extents. Only the two
+            // ellipse passes take a UV offset and inverse radii.
+            flareSlots[i]=flare.type==4
+                ? new Vector4(Mathf.Max(0,flare.center[0]),0,Mathf.Max(.1f,flare.size[0]),Mathf.Max(.1f,flare.size[1]))
+                : new Vector4(flare.center[0],flare.center[1],
+                    1/Mathf.Max(.0001f,flare.size[0]),1/Mathf.Max(.0001f,flare.size[1]));
             flareColors[i]=((Color)Read4(flare.color0,Vector4.zero)).linear;
             flareEnds[i]=((Color)Read4(flare.color1,Vector4.zero)).linear;
             flareKinds[i]=flare.type;
@@ -155,13 +174,16 @@ public partial class Replay
         composite.SetVectorArray("_Color0",flareColors);
         composite.SetVectorArray("_Color1",flareEnds);
         composite.SetFloatArray("_FlareType",flareKinds);
-        composite.SetVector("_Adjust",new Vector4(data.temperature/100,data.tint/100,data.hueShift*Mathf.Deg2Rad,0));
+        composite.SetVector("_Balance",WhitePoint(data.temperature,data.tint));
+        float hue=data.hueShift*Mathf.Deg2Rad;
+        composite.SetVector("_Adjust",new Vector4(Mathf.Cos(hue),Mathf.Sin(hue),data.aberration*.05f,modelAA=="off"?1:0));
         composite.SetVector("_Filter",((Color)Read4(data.colorFilter,Vector4.one)).linear);
         composite.SetFloat("_Saturation",data.saturation*.01f);
         if(data.toneMode!=0)ConcertGrade(data);
         composite.SetVector("_Tone",new Vector4(data.toneMode,Mathf.Pow(2,data.postExposure),data.contrast*.01f,0));
-        if(data.vignetteCenter?.Length==2) {
-            composite.SetVector("_Vignette",new Vector4(data.vignetteCenter[0],data.vignetteCenter[1],
+        if(data.vignetteIntensity>0) {
+            bool center=data.vignetteCenter?.Length==2;
+            composite.SetVector("_Vignette",new Vector4(center?data.vignetteCenter[0]:.5f,center?data.vignetteCenter[1]:.5f,
                 data.vignetteIntensity*3,Mathf.Max(.01f,data.vignetteSmoothness*5)));
             composite.SetVector("_EdgeTint",((Color)Read4(data.vignetteColor,Vector4.zero)).linear);
         } else composite.SetVector("_Vignette",new Vector4(.5f,.5f,0,1));
@@ -194,6 +216,12 @@ public partial class Replay
 
     void Combine(RenderTexture source,RenderTexture destination,Texture bloom) {
         composite.SetTexture("_BloomTex",bloom);
+        // No spatial filter needs the graded image in this mode. Apply the
+        // fade in the same pass and avoid a full-size store and reload.
+        if(modelAA=="off") {
+            Graphics.Blit(source,destination,composite,3);
+            return;
+        }
         var scene=Buffer(source.width,source.height);
         Graphics.Blit(source,scene,composite,3);
         FinalPass(scene,destination);

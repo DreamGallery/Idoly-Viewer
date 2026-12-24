@@ -8,7 +8,7 @@ Shader "Replay/Composite" {
   float4 _MainTex_TexelSize, _FlareSettings[4], _Color0[4], _Color1[4], _Fade, _Filter, _Adjust;
   float _FlareType[4], _FlareCount;
   float _Threshold, _Strength, _Radius, _Saturation, _ModelRadius;
-  float4 _Tone, _Vignette, _EdgeTint;
+  float4 _Tone, _Vignette, _EdgeTint, _Balance;
   float4 _Grade, _SplitShadows, _SplitHighlights, _Highlights;
   static const float3 LumaWeights=float3(.2126729,.7151522,.0721750);
   float3 softTint(float3 c,float3 tint) {
@@ -38,28 +38,59 @@ Shader "Replay/Composite" {
   }
   float4 combine(v2f_img i) : SV_Target {
       float3 scene=tex2D(_MainTex,i.uv).rgb;
+      if (_Adjust.z > 0) {
+          float2 radial = i.uv * 2 - 1;
+          float2 delta = radial * (dot(radial,radial) * _Adjust.z / 6);
+          scene.g = tex2D(_MainTex,i.uv - delta).g;
+          scene.b = tex2D(_MainTex,i.uv - 2*delta).b;
+      }
       float3 tint=0;
       [unroll] for(int k=0;k<4;k++) {
           if(k>=_FlareCount) break;
-          float2 p=(i.uv-.5-_FlareSettings[k].xy)*_FlareSettings[k].zw;
+          float4 settings=_FlareSettings[k];
           float kind=_FlareType[k];
-          float d=saturate(kind==4?abs(p.y):kind==3?abs(p.x):kind==2?max(abs(p.x),abs(p.y)):length(p));
-          tint+=(1-d)*lerp(_Color0[k].rgb,_Color1[k].rgb,d);
+          if(kind==4) {
+              // Outside distance to the inset rounded rectangle. Its centre
+              // is transparent, including when the two extents differ.
+              float radius=settings.x;
+              float2 q=abs(i.uv*2-1)-settings.zw+radius;
+              float edge=max(0,length(max(q,0))+min(0,max(q.x,q.y))-radius);
+              tint+=edge*max(1,edge*_Color0[k].rgb);
+          } else if(kind==3) {
+              tint+=_Color0[k].rgb;
+          } else {
+              float d=saturate(length((i.uv-.5-settings.xy)*settings.zw));
+              float a=kind==2?d:1-d;
+              tint+=a*lerp(_Color1[k].rgb,_Color0[k].rgb,a);
+          }
       }
       // The half-resolution sum has already passed through the upsample
       // filter. The final compositor reads it once with bilinear sampling.
       float3 bloom=tex2D(_BloomTex,i.uv).rgb;
       float3 c = scene+tint+bloom*_Strength;
-      if (_Tone.x > .5) {
+      if (_Vignette.z > 0) {
           float2 r=abs(i.uv-_Vignette.xy)*_Vignette.z;
           float edge=pow(saturate(1-dot(r,r)),_Vignette.w);
-          c *= lerp(_EdgeTint.rgb,1,edge)*_Tone.y;
+          c *= lerp(_EdgeTint.rgb,1,edge);
+      }
+      c *= _Tone.y;
+      if (_Balance.w == 0) {
+          const float3x3 cone=float3x3(.390405,.549941,.00892632,
+              .0708416,.963172,.00135775,.0231082,.128021,.936245);
+          const float3x3 rgb=float3x3(2.85847,-1.62879,-.024891,
+              -.210182,1.1582,.000324281,-.041812,-.118169,1.06867);
+          c = mul(rgb,mul(cone,c)*_Balance.rgb);
+      }
+      if (_Tone.z != 0) {
           // A contrast of zero is the identity. Use the log exposure pivot
           // from Unity's HDR LUT and combine the log/exp pair analytically.
           const float pivot = 1.29671702;
           float3 value=max(0,c)*5.555556+.047996;
           float3 adjusted=value*pow(value/pivot,_Tone.z);
           c=max(0,(adjusted-.047996)*.18);
+      }
+      c = max(0,c*_Filter.rgb);
+      if (_Tone.x > .5) {
           // Split toning blends in gamma space. The highlight wheel and
           // saturation that follow both operate in linear light.
           if (_Grade.z>.5) {
@@ -72,15 +103,15 @@ Shader "Replay/Composite" {
           float h=smoothstep(_Grade.x,_Grade.y,dot(c,LumaWeights));
           c*=lerp(1,_Highlights.rgb,h);
       }
-      else {
-          c*=_Tone.y*_Filter.rgb*exp2(float3(.25*_Adjust.x,-.18*_Adjust.y,-.32*_Adjust.x));
-          c=max(0,(c-.18)*(1+_Tone.z)+.18);
+      if (_Adjust.y != 0 || _Adjust.x != 1) {
           float3 axis=float3(.57735027,.57735027,.57735027);
-          c=c*cos(_Adjust.z)+cross(axis,c)*sin(_Adjust.z)+axis*dot(axis,c)*(1-cos(_Adjust.z));
+          c=c*_Adjust.x+cross(axis,c)*_Adjust.y+axis*dot(axis,c)*(1-_Adjust.x);
       }
       float y = dot(c,LumaWeights);
       c=max(0,c+(c-y)*_Saturation);
-      return float4(_Tone.x>.5 ? displayNeutral(c) : c,1);
+      if (_Tone.x>.5) c=displayNeutral(c);
+      if (_Adjust.w>.5) c=lerp(saturate(c),_Fade.rgb,_Fade.a);
+      return float4(c,1);
   }
   // The player's mobile final pass estimates the tangent from diagonal
   // luma samples in linear light. Reject a long filter across an edge if
@@ -96,8 +127,12 @@ Shader "Replay/Composite" {
       float2 p=_MainTex_TexelSize.xy;
       float2 q=float2(p.x,-p.y);
       float a=luminanceAt(i.uv-p), b=luminanceAt(i.uv+q);
-      float c=luminanceAt(i.uv-q), d=luminanceAt(i.uv+p), center=luminanceAt(i.uv);
+      float c=luminanceAt(i.uv-q), d=luminanceAt(i.uv+p);
+      float3 rgb=saturate(tex2D(_MainTex,i.uv).rgb);
+      float center=dot(rgb,float3(.2126729,.7151522,.0721750));
       float2 edge=float2(c+d-a-b,a+c-b-d);
+      // A zero tangent samples the centre four more times.
+      if (all(edge==0)) return float4(lerp(rgb,_Fade.rgb,_Fade.a),1);
       float damp=max((a+b+c+d)/32,1.0/128);
       float2 span=p*clamp(edge/(min(abs(edge.x),abs(edge.y))+damp),-8,8);
       float3 inner=(saturate(tex2D(_MainTex,i.uv-span/6).rgb)

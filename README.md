@@ -11,6 +11,8 @@
 
 MasterDB 使用 [ipr-master-diff](https://github.com/MalitsPlus/ipr-master-diff)。优先读取匹配提交的完整 Actions 附件，附件不可用时读取同一提交下所需的数据表。
 
+3D 功能默认关闭。在侧边栏的 **SETTINGS** 中开启后，可使用角色模型预览、剧情重放、HomeTalk 和 LIVE，并设置默认画质。
+
 实时重放需要支持 WebGL 2 的浏览器和完整资源版本。播放前会加载当前话及其可达分支、脚本引用的影片和演出。高分辨率、超采样和长视频会增加设备内存需求。
 
 ## 安装与配置

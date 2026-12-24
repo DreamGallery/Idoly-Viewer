@@ -4,6 +4,10 @@ import { applyBlink, applySpeech, speechRule, curveAt, speechGesture, type FaceT
 import { mouthTrack, recordedMouth, speechTicks, type SpeechTick } from './lips';
 import { dialogue, playerInitial, subtitleLines } from './dialogue';
 import { fullscreenFrames, openingTurn } from './opening-turn';
+import { adjacentCue, tapSide } from './navigation';
+import { endingTitle, type LoveEnding } from './love-route';
+import { parseSettings, presets, tiers } from '../shared/site-settings';
+
 import {
   displaySize,
   modelBuffer,
@@ -36,6 +40,20 @@ import { sceneCamera, sceneLayout, sceneLighting } from './scene';
 import { compile, moviePosition, movieTime, soundGain, soundPosition, type Pose } from './timeline';
 import { episodePlan, planScript } from './episode-plan';
 import type { CsvDataLine } from '../workbench/upstream/csv';
+
+test('love endings require matching answers and retain the authored fallback order', () => {
+  const options: LoveEnding[] = [
+    { name: 'A', choices: [[0, 2], [1, 1]] },
+    { name: 'B', choices: [[0, 0]] },
+  ];
+  assert.equal(endingTitle(undefined, [0]), undefined);
+  assert.equal(endingTitle(options, [2]), undefined);
+  assert.equal(endingTitle(options, [2, 1]), 'A');
+  assert.equal(endingTitle(options, [0]), 'B');
+  const all = [...options, { name: 'C', choices: [] }];
+  assert.equal(endingTitle(all, [0]), 'B');
+  assert.equal(endingTitle(all, []), 'C');
+});
 
 test('story speaker, body and choices use one display name without editing the script', () => {
   for (const format of ['wide', 'love', 'choice'] as const) {
@@ -160,6 +178,21 @@ test('the model studio matches physical display pixels and doubles both axes for
   }
 });
 
+test('site settings require an explicit 3D opt-in and accept only supported quality tiers', () => {
+  assert.deepEqual(parseSettings(null, true), { threeD: false, tier: 'medium' });
+  assert.deepEqual(parseSettings({ threeD: 'true', tier: '4k' }, false), { threeD: false, tier: 'high' });
+  let last = 0;
+  for (const tier of tiers) {
+    const value = { threeD: true, tier };
+    assert.deepEqual(parseSettings(value, true), value);
+    const preset = presets[tier];
+    assert.ok(supportsStoryResolution(preset.story, preset.aa));
+    const size = modelBuffer({ width: 1080, height: 1920 }, { resolution: preset.model, aa: preset.modelAA });
+    assert.ok(size.width > last && size.height <= 4096);
+    last = size.width;
+  }
+});
+
 test('model quality preserves the phone framing and bounds the largest WebGL buffer', () => {
   const phone = { width: 1080, height: 1200 };
   assert.deepEqual(modelOutput(phone, 720), { width: 720, height: 800 });
@@ -181,7 +214,7 @@ test('story filters preserve camera and layout dimensions in both orientations',
         assert.deepEqual(output.viewport, { ...displaySize(resolution, portrait), aa });
       }
       for (const aa of ['ssaa', 'ssaa-fxaa'] as const) {
-        const supported = resolution === 720 || resolution === 1080;
+        const supported = resolution === 540 || resolution === 720 || resolution === 1080;
         assert.equal(supportsStoryResolution(resolution, aa), supported);
         const target = supported ? resolution : 1080;
         assert.deepEqual(storyQuality({ resolution, aa }), { resolution: target, aa });
@@ -2033,6 +2066,27 @@ test('a nod can fade in on top of a body action and release independently', () =
   assert.equal(frame(1.25).actors[0].elapsed, 1.25);
 });
 
+test('corner graphics retain their own anchors and end independently of the flare track', () => {
+  const layout = { position: { x: 320, y: -160 }, scale: { x: 1.35, y: 1.35 }, angle: 0 };
+  const { frame } = compile(
+    [
+      clip('foreground src=fgd_banner transform=' + field(layout), 0, 5),
+      clip('proflare flare=eff_test track=2 from=' + field({ color: { a: 1 } }), 1, 2),
+      clip('message', 0, 6),
+    ].join('\n'),
+    [], new Map(), new Map(), [], '', { eff_test: { Elements: [] } },
+    { fgd_banner: { position: { x: -715, y: 455 }, scale: { x: .216, y: .087 } } }
+  )([]);
+  const banner = frame(1).pictures![0].layout!;
+  assert.ok(Math.abs(banner.position.x + 645.25) < 1e-5);
+  assert.ok(Math.abs(banner.position.y - 454.25) < 1e-5);
+  assert.ok(Math.abs(banner.scale.x - .2916) < 1e-5);
+  assert.equal(frame(3).proFlares, undefined);
+  assert.equal(frame(1).proFlares![0].track, 2);
+  assert.equal(frame(.99).proFlares, undefined);
+  assert.equal(frame(5).pictures, undefined);
+});
+
 test('overlapping stills and banners crossfade without exposing the underlying scene', () => {
   for (const tag of ['still', 'foreground']) {
     const { frame } = compile(
@@ -2083,6 +2137,15 @@ test('still interpolation, foreground ordering, effects and lighting remain seek
   assert.equal(frame(1.5).crossfade?.mix, 0.5);
   assert.equal(sceneLighting(frame(2), {})?.saturation, -60);
   assert.equal(frame(0).grade, undefined);
+});
+
+test('the preview grid can opt out of the room vignette without altering shared scene lighting', () => {
+  const dress = Object.freeze({ vignetteIntensity: 0.21, bloomIntensity: 2, saturation: 10 });
+  const profiles = { dress };
+  const frame = { lightingProfile: 'dress', actors: [], fade: 0 };
+  assert.deepEqual(sceneLighting({ ...frame, studioGrid: true }, profiles),
+    { ...dress, vignetteIntensity: 0 });
+  assert.equal(sceneLighting(frame, profiles)?.vignetteIntensity, 0.21);
 });
 
 test('channel fades and wave suffixes resolve without treating blank voice markers as errors', () => {
@@ -2210,4 +2273,27 @@ test('a full film keeps its authored audio without requesting an unused Unity sc
   assert.equal(plan.cast.size + plan.motions.size, 0);
   assert.deepEqual([...plan.movies], ['mov_adv_main_01_01_01_movie-01']);
   assert.deepEqual([...plan.audio], ['opening.ogg']);
+});
+
+test('screen edges follow the rotated picture and leave the middle gesture untouched', () => {
+  const box = { left: 50, top: 70, width: 320, height: 640 };
+  const point = { clientX: 80, clientY: 700 };
+  assert.equal(tapSide(point, box, false), -1);
+  assert.equal(tapSide(point, box, true), 1);
+  assert.equal(tapSide({ clientX: 210, clientY: 390 }, box, true), 0);
+});
+
+test('previous skips the current caption even during a manual wait and respects embedded films', () => {
+  const lines = [{ start: 1, end: 3 }, { start: 3, end: 5 }, { start: 9, end: 11 }];
+  const films = [{ start: 6, end: 8 }];
+  const step = (time: number, direction: number) => adjacentCue(time, direction, lines, films, 12);
+  assert.equal(step(4.9995, -1), 1);
+  assert.equal(step(2.9995, 1), 3);
+  assert.equal(step(5.2, -1), 3);
+  assert.equal(step(5.2, 1), 6);
+  assert.equal(step(6.5, 1), 8);
+  assert.equal(step(6.5, -1), 3);
+  assert.equal(step(9.2, -1), 6);
+  assert.equal(step(1.5, -1), 0);
+  assert.equal(step(11, 1), 12);
 });

@@ -64,8 +64,40 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def collect(folder, target, stories, manifest):
+def ending_titles(routes):
+    """Project only the ending labels and choice conditions into the private kit."""
+    result = {}
+    for path in sorted(routes.glob('love-*.json')):
+        data = read(path)
+        names = {entry['id']: entry['name'] for entry in data['endings']}
+        for key, episode in data['episodes'].items():
+            if not re.fullmatch(r'love-event-story-[a-z0-9-]+', key) or key in result:
+                raise ValueError('Unexpected or duplicate love episode: ' + key)
+            rules = []
+            for row in episode.get('outcomes', []):
+                if not row.get('ending'):
+                    continue
+                name = names.get(row['ending'])
+                if not name or set(row) - {'all', 'ending'}:
+                    raise ValueError('Unsupported love ending: ' + key)
+                choices = []
+                for condition in row.get('all', []):
+                    group, choice = condition['group'], condition['choice']
+                    if set(condition) != {'group', 'choice'} or not all(
+                            type(n) is int and n > 0 for n in (group, choice)):
+                        raise ValueError('Invalid love choice: ' + key)
+                    choices.append([group - 1, choice - 1])
+                rules.append(dict(name=name, choices=choices))
+            if rules:
+                result[key] = rules
+    if not result:
+        raise ValueError('No love ending titles in route directory')
+    return result
+
+
+def collect(folder, target, stories, manifest, *, love_routes=None):
     effects = dependencies(stories, manifest)
+    endings = ending_titles(love_routes) if love_routes else None
     target.mkdir(parents=True, exist_ok=False)
     files = {}
     for name, path in inventory(folder, effects):
@@ -73,7 +105,10 @@ def collect(folder, target, stories, manifest):
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, dest)
         files[name] = digest(dest)
-    save(target / 'kit.json', dict(schema=SCHEMA, effects=effects, files=files))
+    meta = dict(schema=SCHEMA, effects=effects, files=files)
+    if endings:
+        meta['loveEndings'] = endings
+    save(target / 'kit.json', meta)
 
 
 def verify(folder, effects=None, output=None):
@@ -96,10 +131,13 @@ def verify(folder, effects=None, output=None):
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('output', type=Path, help='New directory to mount as /runtime/replay-inputs')
+    cli.add_argument('output', type=Path, help='New input directory, or existing directory with --verify')
+    cli.add_argument('--verify', action='store_true', help='Check an existing input kit without writing any files')
     cli.add_argument('--source', type=Path, default=Path('.local/replay'))
     cli.add_argument('--stories', type=Path, default=Path('public/data/stories'))
     cli.add_argument('--manifest', type=Path, default=Path('.local/OctoManifest.json'))
+    cli.add_argument('--love-routes', type=Path, help='Optional local directory of love-*.json route tables')
     args = cli.parse_args()
-    collect(args.source, args.output, args.stories, read(args.manifest))
+    if not args.verify:
+        collect(args.source, args.output, args.stories, read(args.manifest), love_routes=args.love_routes)
     print('Verified replay inputs:', verify(args.output))

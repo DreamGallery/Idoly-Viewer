@@ -54,6 +54,9 @@ public partial class Replay
     // The LED source is the song's silent monitor feed, independent of the
     // composited camera. Its source lives on the particular WebGL canvas.
     Texture2D concertMonitor;
+#if UNITY_WEBGL && !UNITY_EDITOR
+    int concertMonitorId;
+#endif
     Renderer sceneryRenderer;
     const string Hall="env_live_hall-00-000-noon";
     static readonly Dictionary<string,string> concertFolders=ConcertFolders();
@@ -119,14 +122,20 @@ public partial class Replay
         Shader.SetGlobalVector("_ConcertLight",Vec(mv.environment));
         Shader.SetGlobalFloat("_MonitorGain",mv.screen);
         DrawLiveEffects(mv.beams,mv.audience,frame.clock);
+        if(mv.screen<=0)return;
         if(!concertMonitor) {
             concertMonitor=new Texture2D(768,432,TextureFormat.RGBA32,false,false);
             concertMonitor.wrapMode=TextureWrapMode.Clamp;
             concertMonitor.Apply(false,true);
             Shader.SetGlobalTexture("_ConcertMonitor",concertMonitor);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // The backing texture is never resized or re-applied. Resolve
+            // the handle once, rather than synchronizing every dance frame.
+            concertMonitorId=concertMonitor.GetNativeTexturePtr().ToInt32();
+#endif
         }
 #if UNITY_WEBGL && !UNITY_EDITOR
-        ReplayMonitor(concertMonitor.GetNativeTexturePtr().ToInt32());
+        ReplayMonitor(concertMonitorId);
 #endif
     }
 

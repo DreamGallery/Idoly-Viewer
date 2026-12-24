@@ -26,6 +26,10 @@ mergeInto(LibraryManager.library, {
             gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
             gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,video);
             Module.canvas["concertTime"] = video.currentTime;
+        } catch (error) {
+            // An unusable optional screen must not abort the Unity render loop.
+            Module.canvas["concertVideo"] = null;
+            Module.canvas.dispatchEvent(new CustomEvent("monitor-error"));
         } finally {
             gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flip);
             gl.bindTexture(gl.TEXTURE_2D,prev);

@@ -1,4 +1,5 @@
 """Resolve story categories from MasterDB relationships before CSV folders."""
+import re
 
 
 def story_assets(story):
@@ -62,3 +63,46 @@ class StoryOwnershipIndex:
         if owner:
             return owner[1], owner[2]
         return fallback_category, self.by_asset.get(asset)
+
+
+class ActivityStories:
+    """Character scenes launched by a game mode without a Story table row."""
+
+    def __init__(self, tables):
+        self.characters = {c['id']: c['assetId'] for c in tables['Character']
+                           if c.get('companyEnjoyStories')}
+        places = {p['id']: p for p in tables['ExcursionPlace']}
+        self.destinations = {}
+        for setting in tables['ExcursionPlaceSetting']:
+            actor = self.characters.get(setting['characterId'])
+            place = places.get(setting['excursionPlaceId'])
+            if not actor or not place or not place.get('advAssetId') or not place.get('name'):
+                continue
+            key = (actor, place['advAssetId'])
+            if self.destinations.setdefault(key, place)['id'] != place['id']:
+                raise ValueError(f'Conflicting excursion destinations for {key}')
+        self.outing_cast = {actor for actor, _ in self.destinations}
+
+    def match(self, sid, cast, script):
+        match = re.fullmatch(r'adv_event_(excursion|cmn)_([a-z0-9]+)_(\d{2})_(\d{2})', sid)
+        if not match:
+            return None
+        family, actor, series, take = match.groups()
+        # Keep unrelated common-event files pending. A matching path alone is
+        # insufficient, even for the four surprises with no script title.
+        voice = re.escape(f'sud_vo_{sid}-{actor}')
+        if cast != [actor] or not re.search(rf'\[voice\b[^\]\n]*\bvoice={voice}\d+(?=\s|\])', script):
+            return None
+        if family == 'cmn':
+            # HelpCategory / 合宿イベント / サプライズ. Only these three sets
+            # are shared surprises. Limited event episodes keep their owners.
+            if actor in self.characters.values() and series in ('01', '02', '03') and take == '01':
+                return dict(kind='surprise', episode=int(series), label='サプライズ ' + str(int(series)))
+            return None
+        place = self.destinations.get((actor, series + '_' + take))
+        if place:
+            return dict(kind='excursion', episode=int(take), label=place['name'], placeId=place['id'])
+        # All four locations share the same goodbye after choosing 帰る.
+        if actor in self.outing_cast and (series, take) == ('01', '05'):
+            return dict(kind='excursion', episode=5, label='帰り道')
+        return None

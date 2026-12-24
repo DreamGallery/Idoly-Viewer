@@ -6,11 +6,13 @@ import { ResourceProgress } from './ResourceProgress';
 import { base } from './runtime';
 import { useSubtitles } from './useSubtitles';
 import { openingTurn } from './opening-turn';
-import { EpisodeImages, LoveColors, Opening } from './useStoryOpening';
+import { EpisodeImages, LoveColors, LoveEndings, Opening } from './useStoryOpening';
+import type { LoveEnding } from './love-route';
 import { openingTitleSize } from './viewport';
 import './story-opening.css';
 
 type TitleCard = {
+  endings?: LoveEnding[];
   category: string;
   title: string;
   section?: string;
@@ -31,7 +33,9 @@ function Title({ data }: { data: TitleCard }) {
     event: t('活动剧情'),
     card: t('卡牌剧情'),
     group: t('组合剧情'),
-    bond: t('羁绊剧情'),
+    bond: t('交流剧情'),
+    excursion: t('外出剧情'),
+    surprise: t('合宿惊喜'),
     hbd: t('生日剧情'),
   };
   const name = zh?.name || data.title;
@@ -80,7 +84,7 @@ function OpeningScreen({
   ready: boolean;
   progress: number;
   onStart: () => void;
-  start: (colors?: TitleCard['loveColors']) => void;
+  start: (card?: TitleCard) => void;
 }) {
   const [data, setData] = useState<TitleCard | null>(
     film
@@ -145,13 +149,13 @@ function OpeningScreen({
     // Only these finite animations gate the audio and the playback clock.
     let active = true;
     void Promise.allSettled(exit.map((animation) => animation.finished)).then(() => {
-      if (active && dialog?.open && !dialog.inert) start(data?.loveColors);
+      if (active && dialog?.open && !dialog.inert) start(data ?? undefined);
     });
     return () => {
       active = false;
       for (const animation of exit) animation.cancel();
     };
-  }, [leaving, start, data?.loveColors]);
+  }, [leaving, start, data]);
   return (
     <div ref={cover} className="story-opening scene-loading" data-leaving={leaving} data-reveal={loaded}>
       <button
@@ -173,7 +177,7 @@ function OpeningScreen({
                 <i />
                 <i />
               </span>
-              {data && <LoadingMini outfits={data.outfits} run />}
+              {data && <LoadingMini outfits={data.outfits} />}
             </>
           ) : (
             data && <Title data={data} />
@@ -214,11 +218,12 @@ export default function StoryOpening({
 }) {
   const [started, start] = useState(false);
   const [ready, report] = useState(false);
-  const [colors, setColors] = useState<TitleCard['loveColors']>();
+  const [card, setCard] = useState<TitleCard>();
+  const colors = card?.loveColors;
   const gate = useMemo(() => ({
     ready: report,
-    unlock: (palette?: TitleCard['loveColors']) => {
-      setColors(palette);
+    unlock: (title?: TitleCard) => {
+      setCard(title);
       start(true);
     },
   }), []);
@@ -233,7 +238,9 @@ export default function StoryOpening({
         }}
       >
         <EpisodeImages.Provider value={images}>
-          <LoveColors.Provider value={colors?.actors}>{children}</LoveColors.Provider>
+          <LoveEndings.Provider value={card?.endings}>
+            <LoveColors.Provider value={colors?.actors}>{children}</LoveColors.Provider>
+          </LoveEndings.Provider>
         </EpisodeImages.Provider>
       </div>
       {locked && (

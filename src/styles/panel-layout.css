@@ -165,7 +165,7 @@ html:has(.panel-page-shell) {
     color: var(--muted-foreground);
     padding: 6px 3px;
     font: inherit;
-    font-size: 12px;
+    font-size: 13px;
     border-radius: 5px;
   }
   .panel-navigation button svg {

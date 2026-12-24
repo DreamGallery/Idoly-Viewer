@@ -1,7 +1,7 @@
 name: hoshimi-r2-updater
 services:
   updater:
-    image: ${IDOLY_UPDATER_IMAGE:-dreamgallery/hoshimi-r2-updater:cf1}
+    image: ${IDOLY_UPDATER_IMAGE:-dreamgallery/hoshimi-r2-updater:cf2}
     platform: linux/amd64
     restart: unless-stopped
     init: true

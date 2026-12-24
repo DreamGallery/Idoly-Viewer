@@ -6,17 +6,32 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import zipfile
 
 from index.game_archive import portable_member, prepare_archives, snapshot, stretch_size, write_archive
-from index.master_source import TABLES, artifact_tables, unpack_table
+from index.master_source import TABLES, api_get, artifact_tables, unpack_table
 from index.publish import inventory_for, publish, snapshot_plan, upload_batch
 from index.octo_source import decrypt_bundle
 from index.runtime import fingerprint
 
 
 class MasterTests(unittest.TestCase):
+    def test_github_diagnostics_distinguish_credentials_and_rate_limits_without_response_details(self):
+        for status,hint in [(401,'IDOLY_GITHUB_TOKEN'),(429,'rate limit')]:
+            with self.subTest(status=status):
+                session=Mock()
+                session.get.return_value=Mock(ok=False,status_code=status,text='private response')
+                with self.assertRaises(RuntimeError) as caught:
+                    api_get(session,'/repos/hidden-owner/project/commits/main')
+                message=str(caught.exception)
+                self.assertIn(f'HTTP {status}',message)
+                self.assertIn(hint,message)
+                self.assertNotIn('hidden-owner',message)
+                self.assertNotIn('private response',message)
+                if status==429:self.assertNotIn('TOKEN',message)
+                session.get.assert_called_once()
+
     def artifact(self,missing=None):
         stream=io.BytesIO()
         with zipfile.ZipFile(stream,'w') as archive:
@@ -29,7 +44,7 @@ class MasterTests(unittest.TestCase):
         tables,version=artifact_tables(self.artifact())
         self.assertEqual(set(tables),set(TABLES));self.assertEqual(version,'version-id')
     def test_incomplete_artifact_rejected(self):
-        for missing in ('Story','PhotoAllInOne','Message','MessageGroup','Telephone','Setting'):
+        for missing in ('Story','PhotoAllInOne','Message','MessageGroup','Telephone','Setting','ExcursionPlace','ExcursionPlaceSetting'):
             with self.subTest(table=missing), self.assertRaises(ValueError):artifact_tables(self.artifact(missing))
     def test_compressed_json_supported_and_schema_checked(self):
         self.assertEqual(json.loads(unpack_table('Reward.json.gz',gzip.compress(b'[{"id":1}]'))),[{'id':1}])

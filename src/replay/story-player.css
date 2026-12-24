@@ -670,17 +670,26 @@
   .replay-modal .story-opening:has(.opening-card:is([data-theme='love'], [data-theme='extra'])) {
     --card-height: 100cqh;
   }
-  .replay-modal[open]:has(.love-actions) {
+  .replay-modal[open]:has(.love-actions, .love-ending) {
     --edge: 0px;
     --pad-top: env(safe-area-inset-top);
     --pad-bottom: env(safe-area-inset-bottom);
   }
-  .replay-content:has(> .love .love-actions) {
+  .replay-content:has(> .love :is(.love-actions, .love-ending)) {
     --reserved: 0px;
     --time-height: 24px;
     --row-height: 38px;
     --bar-height: calc(var(--time-height) + var(--row-height) + 6px);
     position: relative;
+  }
+  /* Extend the final card over the letterbox without resizing the 3D canvas. */
+  .replay-stage.love:has(.love-ending) {
+    overflow: visible;
+  }
+  .replay-stage.love .love-ending {
+    top: 50%;
+    translate: 0 -50%;
+    height: 100cqh;
   }
   .replay-stage.love + .replay-controls {
     position: absolute;

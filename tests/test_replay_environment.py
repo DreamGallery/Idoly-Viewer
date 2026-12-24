@@ -8,10 +8,40 @@ from unittest.mock import patch
 from PIL import Image
 
 from index.replay_environment import PREVIEW_SCENES, REFLECTION_MAPS, compose, prepare, preview_bundles
-from index.replay_story import png_ready, scene_ready
+from index.replay_story import foreground_rect, png_ready, scene_ready
 
 
 class SceneLightingTests(unittest.TestCase):
+    def test_foreground_anchor_size_and_non_centered_pivot(self):
+        rect = foreground_rect({
+            'm_AnchorMin': {'x': 0, 'y': .75}, 'm_AnchorMax': {'x': .25, 'y': 1},
+            'm_AnchoredPosition': {'x': 10, 'y': -5}, 'm_SizeDelta': {'x': 96, 'y': -54},
+            'm_Pivot': {'x': 0, 'y': 1},
+        })
+        self.assertEqual(rect['position'], {'x': -662, 'y': 427})
+        self.assertEqual(rect['scale'], {'x': .3, 'y': .2})
+
+    def test_scene_grading_and_fog_keep_authored_ranges_and_omit_inactive_volumes(self):
+        def param(value):
+            return {'m_OverrideState': True, 'm_Value': value}
+
+        environment = compose([
+            (1, 1, 'VLDensityFogVolume', {'active': True, 'density': param(.07),
+                'spherePosition': param({'x': 8, 'y': 1, 'z': -9}), 'sphereMaxAmount': param(.3)}),
+            (2, .5, 'VLDensityFogVolume', {'active': True, 'density': param(.01)}),
+            (1, 1, 'Vignette', {'active': True, 'intensity': param(.21)}),
+            (1, .5, 'WhiteBalance', {'active': True, 'temperature': param(40)}),
+            (2, 1, 'WhiteBalance', {'active': False, 'temperature': param(0)}),
+            (1, 1, 'ColorAdjustments', {'active': True, 'contrast': param(-4)}),
+        ])
+        self.assertEqual(environment['fog']['spherePosition'], [8, 1, -9])
+        self.assertEqual(environment['fog']['density'], .04)
+        self.assertEqual(environment['fog']['maxAmount'], 1)
+        self.assertEqual(environment['fog']['sphereMaxAmount'], .3)
+        self.assertEqual(environment['vignetteIntensity'], .21)
+        self.assertEqual((environment['contrast'], environment['temperature']), (-4, 20))
+        self.assertNotIn('fog', compose([]))
+
     def test_backdrop_and_merged_lighting_are_written_to_separate_files(self):
         name = 'env_adv_2d_example'
         texture = SimpleNamespace(m_Name=name, image=Image.new('RGB', (2, 1), 'red'))

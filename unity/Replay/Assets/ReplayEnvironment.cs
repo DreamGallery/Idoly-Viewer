@@ -6,6 +6,27 @@ using UnityEngine.Experimental.Rendering;
 
 public partial class Replay
 {
+    // Global shader parameters are shared by the panoramic sky and scene batches.
+    // A cut may go from a full scene to a sprite with no volume at all.
+    static void ApplyFog(DensityFog fog)
+    {
+        if(fog==null || (fog.density<=0 && fog.sphereRadius<=0)) {
+            Shader.SetGlobalVector("_RoomFogParams",Vector4.zero);
+            return;
+        }
+        Vector4 color=((Color)Read4(fog.color,new Vector4(.5f,.6f,.7f,1))).linear;
+        Vector4 local=((Color)Read4(fog.sphereColor,new Vector4(1,.9f,.7f,1))).linear;
+        color.w=fog.maxAmount;
+        local.w=fog.sphereMaxAmount;
+        Vector4 center=fog.spherePosition?.Length==3?Vec(fog.spherePosition):Vector3.zero;
+        center.w=fog.sphereRadius;
+        // VLSRPCameraPass supplies the square of the artist-facing density.
+        Shader.SetGlobalVector("_RoomFogParams",new Vector4(fog.density*fog.density,fog.sphereRadius,0,0));
+        Shader.SetGlobalVector("_RoomHaze",color);
+        Shader.SetGlobalVector("_RoomMist",local);
+        Shader.SetGlobalVector("_MistSphere",center);
+    }
+
     [Serializable] class EnvironmentReflection
     {
         public int size;

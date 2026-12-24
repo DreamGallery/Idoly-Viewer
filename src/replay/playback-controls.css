@@ -220,8 +220,11 @@ input.player-progress::-moz-range-thumb {
   margin: auto;
   width: clamp(56px, 45px + 5cqw, 96px);
 }
-.mv-screen > .mv-controls {
+.mv-screen > :is(.mv-controls, .mv-shot-preview) {
   --row-height: clamp(36px, 6cqw, 44px);
+  --bottom: max(clamp(5px, 1.1cqw, 12px), var(--player-bottom, 0px));
+}
+.mv-screen > .mv-controls {
   --time-height: var(--row-height);
   --action-size: var(--row-height);
   --tool-gap: clamp(4px, 1.5cqw, 14px);
@@ -229,7 +232,7 @@ input.player-progress::-moz-range-thumb {
   position: absolute;
   inset: auto 0 0;
   padding: 24px max(var(--gutter), var(--player-right, 0px))
-    max(clamp(5px, 1.1cqw, 12px), var(--player-bottom, 0px)) max(var(--gutter), var(--player-left, 0px));
+    var(--bottom) max(var(--gutter), var(--player-left, 0px));
   color: white;
   font-size: clamp(12px, 1.6cqw, 14px);
   font-variant-numeric: tabular-nums;
@@ -251,7 +254,126 @@ input.player-progress::-moz-range-thumb {
   width: clamp(44px, 13cqw, 96px);
   min-width: 0;
 }
-@container (max-width: 270px) {
+.mv-shot-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  visibility: hidden;
+}
+.mv-shot-preview[data-ready='true'] {
+  visibility: visible;
+}
+.mv-shot-card {
+  --radius: 7px;
+  position: absolute;
+  left: max(clamp(12px, 2cqw, 22px), var(--player-left, 0px));
+  bottom: calc(var(--bottom) + var(--row-height) + 12px);
+  width: clamp(88px, 19cqw, 196px);
+  aspect-ratio: 16 / 9;
+  transform-origin: top left;
+  border-radius: var(--radius);
+}
+.mv-shot-card img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+.mv-shot-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px #fff, 0 4px 16px #070a224d;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mv-shutter svg {
+    transition: transform 160ms ease-out;
+  }
+  .mv-shutter:active svg {
+    transform: scale(.8);
+    transition-duration: 60ms;
+  }
+  .mv-shot-preview[data-ready='true'][data-flash='true']::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: white;
+    animation: mv-shutter-flash 220ms ease-out both;
+  }
+  .mv-shot-preview[data-ready='true'] .mv-shot-card {
+    animation: mv-shot-settle 1800ms both;
+  }
+  /* Keep the moving frame sharp instead of enlarging a thumbnail-sized bitmap.
+     Limit its temporary layer to 784 CSS pixels, including in fullscreen. */
+  .mv-shot-preview[data-flash='true'] .mv-shot-card img {
+    --sample: 4;
+    width: calc(100% * var(--sample));
+    height: calc(100% * var(--sample));
+    border-radius: calc(var(--radius) * var(--sample));
+    transform: scale(calc(1 / var(--sample)));
+    transform-origin: top left;
+    will-change: transform;
+  }
+  /* Reveal the rim after the picture shrinks so its stroke stays fine. */
+  .mv-shot-preview[data-ready='true'][data-flash='true'] .mv-shot-card::after {
+    animation: mv-shot-rim 170ms 220ms ease-out both;
+  }
+}
+@keyframes mv-shot-rim {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes mv-shutter-flash {
+  0%, 100% { opacity: 0; }
+  15% { opacity: .46; }
+}
+@keyframes mv-shot-settle {
+  0%, 2% {
+    transform: var(--shot-from);
+    animation-timing-function: cubic-bezier(.32, .16, .3, 1);
+  }
+  31%, 82% {
+    transform: none;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(.32, 0, .55, 1);
+  }
+  100% { transform: translate(-42%, 3px) scale(.94); opacity: 0; }
+}
+.mv-shot-status[data-failed='false'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.mv-shot-status[data-failed='true'] {
+  position: absolute;
+  inset: auto 12px calc(100% - 8px) auto;
+  max-width: calc(100cqw - 24px);
+  width: max-content;
+  pointer-events: none;
+  background: #090913d9;
+  padding: 6px 12px;
+  border-radius: 8px;
+}
+@container (max-width: 440px) {
+  .mv-controls .player-volume input[type='range'] {
+    width: 44px;
+  }
+  .mv-screen > .mv-controls {
+    --tool-gap: 2px;
+  }
+  .mv-controls .replay-time {
+    gap: 4px;
+  }
+}
+@container (max-width: 338px) {
   .mv-controls .replay-time span {
     display: none;
   }

@@ -91,6 +91,14 @@ export async function prepareReplayAssets() {
   return loading;
 }
 
+// Optional metadata can be absent on an earlier snapshot. A failed request
+// for a listed file must still surface as a load error.
+export async function readReplayMetadata<T>(path: string): Promise<T | undefined> {
+  await prepareReplayAssets();
+  if (table && !Object.prototype.hasOwnProperty.call(table.files, path)) return;
+  return readReplay<T>(path);
+}
+
 export async function readReplay<T>(path: string, signal?: AbortSignal): Promise<T> {
   if (path !== 'movies/index.json') await prepareReplayAssets();
   signal?.throwIfAborted();

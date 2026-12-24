@@ -17,7 +17,7 @@ main.editor-shell {
   margin-top: auto;
   padding-top: var(--footer-gap, clamp(20px, 2vw, 28px));
   padding-bottom: max(12px, env(safe-area-inset-bottom));
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
   text-align: center;
   color: var(--muted-foreground);
@@ -40,6 +40,7 @@ main.editor-shell {
 }
 .site-info a {
   display: inline-flex;
+  min-height: 24px;
   align-items: center;
   gap: 6px;
 }
@@ -54,7 +55,6 @@ main.editor-shell {
   outline-offset: 3px;
 }
 .site-info-version {
-  font-size: 11px;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;

@@ -1,6 +1,10 @@
 import type { Messages } from './types';
 
 export default {
+  "截图": ["スクリーンショット", "截圖", "Save screenshot", "스크린샷"],
+  "已请求下载截图": ["スクリーンショットのダウンロードをリクエストしました", "已請求下載截圖", "Screenshot download requested", "스크린샷 다운로드를 요청했습니다"],
+  "截图失败，请重试": ["撮影できません。もう一度お試しください", "截圖失敗，請重試", "Couldn’t save screenshot. Try again.", "스크린샷을 저장하지 못했습니다. 다시 시도하세요."],
+  "大屏视频加载失败，可重新开启": ["映像を読み込めません。モニターをオンにして再試行できます", "大螢幕影片載入失敗，可重新開啟", "Video unavailable. Turn the screen back on to retry.", "영상 로드 실패. 스크린을 다시 켜서 재시도하세요."],
   "替换当前编辑内容？": ["編集中の内容を置き換えますか？", "取代目前的編輯內容？", "Replace your edits?", "편집 중인 내용을 바꿀까요?"],
   "当前内容已保存在此浏览器。导入会覆盖当前消息和电话字幕草稿。": ["現在の内容はこのブラウザーに保存済みです。読み込むとメッセージと通話字幕の下書きが置き換わります。", "目前的內容已儲存在此瀏覽器。匯入將覆寫訊息和通話字幕草稿。", "Your edits are saved in this browser. Importing replaces your message and call subtitle drafts.", "현재 편집 내용은 이 브라우저에 저장되어 있습니다. 가져오면 메시지와 통화 자막 초안이 바뀝니다."],
   "导入并替换": ["読み込んで置換", "匯入並取代", "Import & replace", "가져와서 교체"],

@@ -232,6 +232,21 @@ test('local tilt and pan rotate into world coordinates, aim follows a live bone'
   close(at(4).beams[0].direction, [0, 1, 0]);
 });
 
+test('the monitor decoder sleeps on black sections and wakes before a brief light cue after a seek', () => {
+  const t = empty();
+  t.tracks = [{ director: 'Monitor', name: 'Front_Main', clips: [{ animation: 1, start: 0, duration: 5 }] }];
+  t.animations = { 1: { fps: 10, channels: [{
+    property: 'm_Color.a', samples: Array.from({ length: 50 }, (_, i) => [i === 32 ? 1 : 0]),
+  }] } };
+  const frame = createLighting(t, stage([]), {}, { rate: 60, frames: 300 });
+  assert.equal(frame(0).decodeScreen, false);
+  assert.equal(frame(2.8).decodeScreen, true);
+  assert.equal(frame(2.8).screen, 0);
+  assert.equal(frame(3.2).screen, 1);
+  assert.equal(frame(4).decodeScreen, false);
+  assert.equal(frame(3.2).decodeScreen, true);
+});
+
 test('front screen samples brightness and alpha independently of audience color', () => {
   const t = empty();
   t.equipment.push({

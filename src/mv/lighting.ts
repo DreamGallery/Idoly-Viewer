@@ -189,6 +189,15 @@ export type StageEquipment = {
   lasers?: Laser[];
   lightmapColor?: number[];
   lightmapIntensity?: number;
+  fog?: {
+    density?: number;
+    maxAmount?: number;
+    color?: number[];
+    spherePosition?: number[];
+    sphereRadius?: number;
+    sphereMaxAmount?: number;
+    sphereColor?: number[];
+  };
   audience?: { id: number; multiplyColor: number[] };
 };
 export type Beam = {
@@ -236,6 +245,7 @@ export function withStage(timeline: LightingTimeline, profiles: Profile[]): Ligh
 }
 
 function volumes(timeline: LightingTimeline, base: Partial<ReplayLighting>, stage: StageEquipment) {
+  const fog = stage.fog && { maxAmount: 1, sphereMaxAmount: 1, ...stage.fog };
   const grouped = new Map<string, LightingTimeline['volumes']>();
   for (const clip of timeline.volumes) {
     if (!grouped.has(clip.track)) grouped.set(clip.track, []);
@@ -263,7 +273,7 @@ function volumes(timeline: LightingTimeline, base: Partial<ReplayLighting>, stag
         });
       });
     }
-    const lighting = { ...defaults, ...base };
+    const lighting = { ...defaults, ...base, fog };
     let environment = stage.lightmapColor ?? [1, 1, 1, 1];
     let intensity = stage.lightmapIntensity ?? 1;
     const flares = new Map<string, Flare>();
@@ -361,12 +371,29 @@ function sampleTracks(timeline: LightingTimeline, tracks: AnimationTrack[], time
   return result;
 }
 
-function monitor(timeline: LightingTimeline) {
+function monitor(timeline: LightingTimeline, playback?: { frames: number; rate: number }) {
   const tracks = timeline.tracks?.filter((t) => t.director === 'Monitor' && t.name === 'Front_Main') ?? [];
-  return (time: number) => {
+  if (!tracks.length) return () => ({ screen: 1, decodeScreen: true });
+  const level = (time: number) => {
     const sampled = sampleTracks(timeline, tracks, time);
     const [r, g, b, a] = ['r', 'g', 'b', 'a'].map((k) => sampled['m_Color.' + k]?.[0] ?? 1);
     return (a * (r + g + b)) / 3;
+  };
+  if (!playback) return (time: number) => ({ screen: level(time), decodeScreen: true });
+  // Sample once while preparing the song. Wake the video decoder before
+  // the first bright frame and bridge short black cuts without extra seeks.
+  const { frames, rate } = playback;
+  const gain = new Float32Array(frames);
+  const active = new Uint8Array(frames);
+  let next = Infinity;
+  for (let i = frames - 1; i >= 0; i--) {
+    gain[i] = level(i / rate);
+    if (gain[i] > 0) next = i;
+    if (next - i <= rate * 0.75) active[i] = 1;
+  }
+  return (time: number) => {
+    const frame = Math.max(0, Math.min(frames - 1, Math.round(time * rate)));
+    return { screen: gain[frame], decodeScreen: !!active[frame] };
   };
 }
 
@@ -536,10 +563,11 @@ function appendLaser(beams: Beam[], f: Laser, data: Values, clip: EquipmentClip,
 export function createLighting(
   timeline: LightingTimeline,
   stage: StageEquipment,
-  base: Partial<ReplayLighting>
+  base: Partial<ReplayLighting>,
+  playback?: { frames: number; rate: number }
 ) {
   const sampleVolumes = volumes(timeline, base, stage);
-  const screen = monitor(timeline);
+  const screen = monitor(timeline, playback);
   const realLights = lightSources(timeline);
   const fixtures = new Map(stage.lights.map((f) => [f.id, f]));
   const lasers = new Map(stage.lasers?.map((f) => [f.id, f]));
@@ -617,7 +645,7 @@ export function createLighting(
         appendLaser(beams, lasers.get(id)!, values.get(id)!, clip, phase);
     }
     return {
-      ...sampleVolumes(time), beams, audience, screen: screen(time),
+      ...sampleVolumes(time), beams, audience, ...screen(time),
       realLights: effects.stageLights === false ? [] : realLights(time),
     };
   };

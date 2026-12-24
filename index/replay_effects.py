@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 import re
 import subprocess
-import os
 import shutil
 import tempfile
 from index.local_resources import check
@@ -51,7 +50,10 @@ def rgba(v):
 
 def references(stories):
     effects, flares = set(), set()
-    for path in stories.glob('*.json'):
+    paths = list(stories.glob('*.json'))
+    if not paths:
+        raise ValueError(f'No story scripts under {stories}. Build the local story index first.')
+    for path in paths:
         text = json.loads(path.read_bytes())['script']
         for typ, ref in re.findall(r'^\[(effect|proflare) (?:effect|flare)=([^\s\]]+)', text, re.M):
             (effects if typ=='effect' else flares).add(ref.split('::')[0].lower())
@@ -78,8 +80,10 @@ def export_flares(flares, ready, read):
             'GlobalScale','GlobalBrightness','GlobalTintColor','useMaxDistance','useDistanceScale',
             'useDistanceFade','GlobalMaxDistance','UseAngleLimit','maxAngle','UseAngleScale',
             'UseAngleBrightness','UseAngleCurve','AngleCurve','OffScreenFadeDist','useDynamicEdgeBoost',
-            'DynamicEdgeBoost','DynamicEdgeBrightness','DynamicEdgeRange','Elements')}
+            'DynamicEdgeBoost','DynamicEdgeBrightness','DynamicEdgeRange',
+            'occlusionScaleSpeed','occlusionBrightnessSpeed','Elements')}
     write_json(ready/'proflare.json',index)
+    print('Flares',len(index),'elements',sum(len(f['Elements']) for f in index.values()),texture.image.size)
 
 
 def prepare(stories, manifest, media, out, destination, project, unity, editor_sources=None, prepare_only=False):
@@ -161,15 +165,11 @@ def prepare(stories, manifest, media, out, destination, project, unity, editor_s
     if prepare_only:
         return
     if pending:
-        # Mono enumerates every inherited variable during Bee compilation. A
-        # native texture decoder can add non-UTF-8 values to that environment.
-        keep = ('HOME', 'TMPDIR', 'USER', 'LOGNAME', 'PATH', 'SHELL', 'SystemRoot', 'TEMP', 'TMP',
-                'LOCALAPPDATA', 'APPDATA', 'ProgramFiles', 'USERPROFILE', 'XDG_RUNTIME_DIR', 'DISPLAY')
-        env = {k:os.environ[k] for k in keep if k in os.environ}
-        env.update(LANG='en_US.UTF-8', LC_ALL='en_US.UTF-8')
+        from .replay_editor_env import editor_environment
         subprocess.run([str(unity.resolve()), '-batchmode','-nographics','-quit','-buildTarget','WebGL',
                         '-projectPath',str(editor.resolve()),'-executeMethod','ReplayEffectBuild.Run',
-                        '-logFile',str((out/'build.log').resolve())], cwd=out.resolve(), env=env, check=True)
+                        '-logFile',str((out/'build.log').resolve())], cwd=out.resolve(),
+                       env=editor_environment(), check=True)
     for key in sorted(pending):
         package = ready / (key+'.bundle')
         with package.open('rb') as stream:
@@ -189,7 +189,6 @@ def prepare(stories, manifest, media, out, destination, project, unity, editor_s
         temp_index = staging/'cache.json'
         write_json(temp_index,cache)
         temp_index.replace(cache_path)
-    print('Flares',len(index),'elements',sum(len(f['Elements']) for f in index.values()),texture.image.size)
 
 
 if __name__ == '__main__':

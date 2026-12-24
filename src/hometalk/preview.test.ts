@@ -58,5 +58,6 @@ test('HomeTalk preserves the Test portrait aspect independently of fitting room 
     width: 1440,
     height: 3206,
   });
+  assert.deepEqual(modelOutput({ width: 360, height: 640 }, 720, true), { width: 720, height: 1280 });
   assert.deepEqual(modelOutput(pane, 720), { width: 720, height: 1280 });
 });

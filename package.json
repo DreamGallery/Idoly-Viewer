@@ -29,7 +29,7 @@
     "test:replay": "esbuild src/replay/timeline.test.ts src/replay/timeline.swing.test.ts src/replay/home-motion.test.ts src/replay/story-live-cast.test.ts --bundle --platform=node --format=esm --outdir=.test-build && node --test .test-build/timeline.test.js .test-build/timeline.swing.test.js .test-build/home-motion.test.js .test-build/story-live-cast.test.js && npm run test:voice && npm run test:hometalk",
     "test:voice": "esbuild src/shared/voice-bank.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outdir=.test-build && node --test .test-build/voice-bank.test.js",
     "test:hometalk": "esbuild src/hometalk/*.test.ts --bundle --platform=node --format=esm --outdir=.test-build/hometalk && node --test .test-build/hometalk/*.test.js",
-    "test:mv": "esbuild src/mv/timeline.test.ts src/mv/lighting.test.ts --bundle --platform=node --format=esm --outdir=.test-build/mv && node --test .test-build/mv/*.test.js",
+    "test:mv": "esbuild src/mv/timeline.test.ts src/mv/lighting.test.ts src/mv/screenshot.test.ts --bundle --platform=node --format=esm --outdir=.test-build/mv && node --test .test-build/mv/*.test.js",
     "test:motion": "esbuild src/motion/page-motion.test.ts --bundle --platform=node --format=esm --packages=external --outfile=.test-build/page-motion.test.js && node --test .test-build/page-motion.test.js"
   },
   "dependencies": {

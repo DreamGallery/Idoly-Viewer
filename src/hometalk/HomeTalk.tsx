@@ -1,3 +1,4 @@
+import PageLoading from '../motion/PageLoading';
 import SearchField from '../shared/SearchField';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ChevronLeft, ChevronRight, FileDown, List, MonitorPlay, Play, Pause, RotateCcw } from 'lucide-react';
@@ -11,7 +12,7 @@ import Stage from '../replay/Stage';
 import { LoadingIcon } from '../replay/GameLoading';
 import { prepareTalk, homeActor, room, talkVoice, type PreparedTalk } from './preload';
 import { linePlayback } from './voice';
-import { talkPlayer, talkAction } from '../replay/home-motion';
+import { homePlayer, talkAction } from '../replay/home-motion';
 import { SubtitleSelector } from '../replay/Subtitles';
 import { useSubtitles } from '../replay/useSubtitles';
 import { useQuality } from '../replay/useQuality';
@@ -72,7 +73,7 @@ export default function HomeTalk({ characters, filterImages }: Pick<Catalog, 'ch
     const id = window.setTimeout(() => setTransition(undefined), 500);
     return () => window.clearTimeout(id);
   }, [transition, ready, index]);
-  const scene = useMemo(() => ({ key: String(session), advance: talkPlayer(), elapsed: 0 }), [session]);
+  const scene = useMemo(() => ({ key: String(session), advance: homePlayer(), elapsed: 0 }), [session]);
   const speakers = useMemo(() => {
     const ids = new Set(all.map((x) => x.actor));
     return characters.filter((c) => ids.has(c.id));
@@ -106,11 +107,12 @@ export default function HomeTalk({ characters, filterImages }: Pick<Catalog, 'ch
     ])
       .then(([data, names, camera]) => {
         if (!active) return;
-        const first = data.find((x) => x.actor === 'ktn') || data[0];
+        const available = data.filter(x => x.lines.length && characters.some(c => c.id === x.actor));
+        const first = available.find((x) => x.actor === 'ktn') || available[0];
         if (!first) return setError(true);
         setMotions(names);
         setTrack(camera);
-        setAll(data);
+        setAll(available);
         setTalk(first);
         update(restore(first));
       })
@@ -120,7 +122,7 @@ export default function HomeTalk({ characters, filterImages }: Pick<Catalog, 'ch
     return () => {
       active = false;
     };
-  }, []);
+  }, [characters]);
 
   // Selecting a conversation cancels even a pending entrance. Only a playback
   // command should mount the stage and request the voice.
@@ -208,7 +210,7 @@ export default function HomeTalk({ characters, filterImages }: Pick<Catalog, 'ch
   }, [audio, playing, index, auto, talk, ready, arrived, take]);
 
   if (error) return <p role="alert">{t('无法读取对话资料')}</p>;
-  if (!talk || !line || !actor || !speaker || !track) return <p role="status">{t('加载中…')}</p>;
+  if (!talk || !line || !actor || !speaker || !track) return <PageLoading />;
   const name = speaker.originalName || speaker.name;
   const color = parseInt(speaker.color.replace('#', ''), 16);
   const brightness = ((color >> 16) * 0.299 + ((color >> 8) & 255) * 0.587 + (color & 255) * 0.114) / 255;
@@ -291,6 +293,10 @@ export default function HomeTalk({ characters, filterImages }: Pick<Catalog, 'ch
               modelKey={scene.key}
               onReady={setReady}
               onAdvance={arrived && ready && !line.manager ? next : undefined}
+              onStep={(dir) => {
+                if (dir > 0) next();
+                else if (index > 1) jump(index - 1);
+              }}
               onModelSize={setPhysical}
               animate={(frame, clip, dt) => {
                 const running = ready && !paused;
@@ -301,7 +307,6 @@ export default function HomeTalk({ characters, filterImages }: Pick<Catalog, 'ch
                 const result = scene.advance(frame, clip, dt, {
                   key: scene.key + '/' + action.source + '/' + take,
                   running,
-                  standby: action.standby,
                   settled: action.source !== index,
                   arrival: action.arrival,
                   voiceTime:

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { t } from '../i18n';
 import { usePickerDialog } from '../motion/usePickerDialog';
+import { useSite } from '../shared/site-settings';
 import { replayAsset } from '../shared/replay-assets';
 import type { Model } from '../roster/model-library';
 import { defaults, cover, clock, order, idol, label, isFilm, updateSettings, type Song, type Venue } from './catalog';
@@ -52,6 +53,7 @@ function MoviePreview({ song, paused }: { song: Song; paused: boolean }) {
     <>
       <video
         ref={ref}
+        crossOrigin="anonymous"
         src={replayAsset('mv/' + song.id + '/movie.mp4')}
         data-ready={ready}
         onLoadedData={() => setReady(true)}
@@ -107,6 +109,7 @@ export function Selection({
   filter,
 }: Props) {
   const [slot, pick] = useState(0);
+  const { tier } = useSite();
   const [edit, setEdit] = useState<{ panel: Panel; draft: Settings }>();
   const movie = isFilm(song);
   const { dialogProps, show, close } = usePickerDialog(() => setEdit(undefined));
@@ -137,7 +140,7 @@ export function Selection({
     setEdit((prev) => prev && { ...prev, draft: updateSettings(prev.draft, value) });
   const reset = () => {
     if (!models || !edit) return;
-    const original = defaults(song, models, venues);
+    const original = defaults(song, models, venues, tier);
     pick(0);
     patch(
       edit.panel === 'cast'

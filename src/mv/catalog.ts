@@ -1,3 +1,4 @@
+import { presets, type Tier } from '../shared/site-settings';
 import { replayAsset } from '../shared/replay-assets';
 import type { LightingTimeline } from './lighting';
 import type { Model, Outfit } from '../roster/model-library';
@@ -158,15 +159,15 @@ export function updateSettings(settings: Settings, patch: Partial<Settings>): Se
   return next;
 }
 
-export function defaults(song: Song, models: Model[], venues: Venue[]): Settings {
+export function defaults(song: Song, models: Model[], venues: Venue[], tier: Tier = 'high'): Settings {
   return {
     ...defaultCamera,
     effects: {},
     lights: true,
     monitor: song.screen !== false,
     audience: song.audience !== false,
-    resolution: 1080,
-    aa: 'fxaa',
+    resolution: presets[tier].live,
+    aa: presets[tier].aa,
     quiet: false,
     venue:
       venues.find((v) => v.id === song.defaultStageId || v.stageIds.includes(song.defaultStageId ?? '')) ??

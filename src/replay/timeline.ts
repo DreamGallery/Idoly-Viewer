@@ -14,6 +14,7 @@ export type Camera = {
   dofSetting?: { active: boolean; focalPoint: number; fNumber: number; maxBlurSpread: number };
 };
 export type Backdrop = { position: Vector; scale: Vector; angle: number; useCorrection?: boolean };
+export type ForegroundRects = Record<string, Record<'position' | 'scale', Pick<Vector, 'x' | 'y'>>>;
 export type Target = {
   type: number;
   actorId?: string;
@@ -412,11 +413,30 @@ function directionPoint(target: Target, pose?: Pose): Vector {
   return { x: p.x + x, y: p.y + y, z: p.z + z };
 }
 
+// The prefab positions the RawImage inside a 1920 × 1080 canvas. The script
+// then scales and moves that canvas, including the offset of a corner logo.
+function pictureLayout(rect?: ForegroundRects[string], layout?: Backdrop): Backdrop | undefined {
+  if (!rect) return layout;
+  const sx = layout?.scale.x ?? 1, sy = layout?.scale.y ?? 1;
+  const angle = layout?.angle ?? 0, rad = angle * Math.PI / 180;
+  const x = sx * rect.position.x, y = sy * rect.position.y;
+  return {
+    position: {
+      x: (layout?.position.x ?? 0) + x * Math.cos(rad) - y * Math.sin(rad),
+      y: (layout?.position.y ?? 0) + y * Math.cos(rad) + x * Math.sin(rad),
+      z: 0,
+    },
+    scale: { x: sx * rect.scale.x, y: sy * rect.scale.y, z: 1 },
+    angle,
+  };
+}
+
 function stage(
   commands: Command[],
   recorded?: RecordedTakes,
   chapter = '',
-  flares: Record<string, unknown> = {}
+  flares: Record<string, unknown> = {},
+  foregrounds: ForegroundRects = {}
 ) {
   const actors = new Map<string, Actor>(),
     scenes = new Map<string, string>();
@@ -714,7 +734,7 @@ function stage(
     } else if (tag === 'still' || tag === 'foreground') {
       const name = field(raw, 'src'),
         track = Number(field(raw, 'track') || 0) + (tag === 'foreground' ? 100 : 0);
-      const layout = json<Backdrop>(raw, 'transform');
+      const layout = pictureLayout(foregrounds[name], json<Backdrop>(raw, 'transform'));
       const timing = clipTiming(raw);
       // Unity's overlap paints the incoming picture over the outgoing one.
       // Fading both would let the scene behind two opaque stills show through.
@@ -1088,7 +1108,8 @@ export function compile(
   voices: Map<string, string>,
   route: ConditionAnswers = [],
   chapter = '',
-  flares: Record<string, unknown> = {}
+  flares: Record<string, unknown> = {},
+  foregrounds: ForegroundRects = {}
 ) {
   const lines = script.split(/\r\n?|\n/).map((raw, index): Command => {
     const clip = json<{ _startTime: number; _duration: number }>(raw, 'clip');
@@ -1322,7 +1343,7 @@ export function compile(
       sounds.push(cue);
     }
     if (!duration) throw Error('没有可播放的时间轴');
-    const scene = stage(active, recorded, chapter, flares);
+    const scene = stage(active, recorded, chapter, flares, foregrounds);
     // A cut can leave the outgoing actors on stage behind an opaque fade.
     // Prepare the incoming layout without reloading the old cast for a few frames.
     for (const [i, movie] of movies.entries()) {

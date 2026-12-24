@@ -1,0 +1,240 @@
+.menu-settings {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: auto 24px 0;
+  padding: 20px 4px max(20px, env(safe-area-inset-bottom));
+  background: none;
+  border: 0;
+  border-top: 1px solid #ffffff52;
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: .1em;
+}
+.menu-settings svg:last-child { margin-left: auto; }
+.menu-settings:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.site-settings {
+  padding: 0;
+  border: none;
+  border-radius: 20px;
+  box-shadow: 0 16px 76px #06164726;
+  width: min(494px, calc(100vw - 28px));
+  max-width: none;
+  max-height: none;
+  overflow: clip;
+  color: var(--foreground);
+  background: var(--card);
+}
+/* Chrome also draws an outline on the automatically focused dialog.
+   Keyboard focus stays visible on its controls and scrollable introduction. */
+@media (forced-colors: none) {
+  .site-settings:focus { outline: none; }
+}
+:is(.site-settings, .chapter-picker)::backdrop {
+  background: #27335438;
+  -webkit-backdrop-filter: blur(14px) saturate(.9);
+  backdrop-filter: blur(14px) saturate(.9);
+}
+[data-theme='dark'] :is(.site-settings, .chapter-picker)::backdrop { background: #08102e66; }
+/* WebKit can accept backdrop-filter but omit it on a top-layer dialog.
+   Filter the visible pages and fixed controls separately so that changing
+   their containing block cannot move the music player on a scrolled page. */
+@supports (-webkit-backdrop-filter: blur(1px)) {
+  :is(.site-settings, .chapter-picker)::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  body:has(> :is(.site-settings, .chapter-picker)[open]) :is(.page-transition > main, .page-transition > header, .music-orb, .music-dock) {
+    filter: blur(12px) saturate(.9);
+    transition: filter 180ms ease-out;
+  }
+  body:has(> :is(.site-settings, .chapter-picker)[inert]) :is(.page-transition > main, .page-transition > header, .music-orb, .music-dock) {
+    filter: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    body:has(> :is(.site-settings, .chapter-picker)[open]) :is(.page-transition > main, .page-transition > header, .music-orb, .music-dock) {
+      transition: none;
+    }
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :is(.site-settings, .chapter-picker)::backdrop, [data-theme='dark'] :is(.site-settings, .chapter-picker)::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--background);
+  }
+}
+.site-settings-body {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  font-size: 14px;
+  line-height: 1.5;
+  --gutter: clamp(16px, 5vw, 22px);
+}
+.site-settings :is(header, footer), .site-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.site-settings :is(header, footer) {
+  flex: none;
+  padding: 14px var(--gutter);
+}
+.site-settings header { border-bottom: 1px solid var(--border); }
+.site-settings h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.35;
+  font-weight: 650;
+  text-wrap: balance;
+}
+.site-settings h2:is(:lang(ja), :lang(ko)) { word-break: keep-all; overflow-wrap: anywhere; }
+.site-settings button {
+  display: inline-grid;
+  place-items: center;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  padding: 0;
+  min-height: 40px;
+  border: none;
+  border-radius: 10px;
+  background: var(--secondary);
+}
+.site-settings header button { margin-left: auto; flex: none; width: 40px; border-radius: 50%; }
+.site-settings section {
+  padding: 0 var(--gutter);
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline-offset: -3px;
+}
+.site-row {
+  min-height: 72px;
+  padding-block: 16px;
+}
+.site-row + .site-row { border-top: 1px solid color-mix(in srgb, var(--border) 76%, transparent); }
+.site-row i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--secondary);
+  color: var(--primary);
+}
+.site-row i svg { width: 19px; height: 19px; }
+.site-row strong { font-weight: 600; overflow-wrap: anywhere; }
+.site-row p { color: var(--secondary-foreground); line-height: 1.6; margin: 3px 0 0; font-size: 13px; }
+.site-intro > p { margin: 16px 0 0; line-height: 1.65; }
+.site-intro:not(:lang(zh)) p { text-wrap: pretty; }
+.site-intro:lang(zh) > p {
+  font-size: 13px;
+  letter-spacing: -.025em;
+  font-feature-settings: 'halt';
+}
+.site-intro .site-row, .site-quality { align-items: flex-start; }
+.site-language {
+  position: relative;
+  flex: none;
+  width: min(158px, 48%);
+  margin-left: auto;
+}
+.site-language select {
+  width: 100%;
+  appearance: none;
+  min-height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 32px 7px 12px;
+  background: var(--card);
+  color: inherit;
+  text-overflow: ellipsis;
+  font: inherit;
+  cursor: pointer;
+}
+.site-language svg {
+  position: absolute;
+  right: 12px;
+  top: calc(50% - 8px);
+  color: var(--secondary-foreground);
+  pointer-events: none;
+}
+.site-row button[role='switch'] {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  position: relative;
+  background: none;
+  margin-left: auto;
+}
+.site-row [role='switch']::before {
+  content: '';
+  background: #8793aa;
+  border-radius: 20px;
+  width: 42px;
+  height: 24px;
+}
+.site-row [role='switch'] span {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  left: 4px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 4px #15244324;
+}
+.site-row [aria-checked='true']::before { background: #243bfa; }
+.site-row [aria-checked='true'] span { transform: translateX(18px); }
+.site-quality > div { flex: 1; min-width: 0; }
+.site-tiers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  background: var(--secondary);
+  border-radius: 12px;
+  padding: 3px;
+  margin-top: 10px;
+}
+.site-tiers button {
+  background: transparent;
+  font-size: 13px;
+  color: var(--secondary-foreground);
+}
+.site-tiers button[aria-pressed='true'] {
+  color: var(--primary);
+  background: var(--card);
+  box-shadow: 0 2px 6px #0e204d1a;
+}
+.site-settings footer { border-top: 1px solid var(--border); justify-content: flex-end; gap: 10px; }
+.site-settings footer button { min-width: 94px; padding: 4px 18px; }
+.site-settings footer button:last-child { color: #fff; background: #1e34fa; }
+@media (max-width: 420px) {
+  .site-row { gap: 10px; }
+  .site-quality:lang(en) .site-tiers { margin-left: -46px; }
+  .site-settings footer button { padding-inline: 12px; }
+  .site-settings footer { gap: 8px; }
+}
+@media (max-width: 380px) {
+  .site-settings-body { --gutter: 12px; }
+  .site-intro:lang(zh) .site-row p { font-feature-settings: 'halt'; }
+}
+@media (max-height: 540px) {
+  .site-settings :is(header, footer) { padding-block: 8px; }
+  .site-row { padding-block: 10px; min-height: 58px; }
+  .site-intro .site-row { padding-block: 7px; }
+  .site-intro > p { margin-top: 10px; }
+  .site-intro p { line-height: 1.4; }
+}
+@media (hover: hover) {
+  .site-settings :is(header, footer) button:hover, .site-tiers button:hover { color: var(--primary); background: var(--accent); }
+  .site-settings footer button:last-child:hover { background: #1022df; color: white; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-row [role='switch'] span { transition: transform 190ms cubic-bezier(.22,.8,.3,1); }
+  .site-row [role='switch']::before { transition: background-color 160ms; }
+  .site-settings section { animation: site-settings-content 200ms ease-out; }
+  @keyframes site-settings-content { from { opacity: 0; transform: translateY(4px); } }
+}

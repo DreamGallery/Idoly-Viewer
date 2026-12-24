@@ -53,6 +53,60 @@
 .replay-stage.love[data-resolution='test'] {
   --stage-ratio: 1344 / 2992;
 }
+.replay-stage.love .love-ending {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #31313c;
+  color: white;
+  font-family: ReplayRounded, 'Hiragino Maru Gothic ProN', sans-serif;
+  font-weight: 700;
+  cursor: pointer;
+  isolation: isolate;
+  animation: love-finish 1.3s linear both;
+}
+.love-ending::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: white;
+  opacity: .035;
+  mask: var(--replay-love-bg) center / 20.37cqw 20.37cqw;
+}
+.love-ending > * {
+  position: absolute;
+  inset-inline: 0;
+  line-height: 1.2;
+  text-align: center;
+}
+.love-ending strong {
+  top: calc(50% - 19cqw);
+  font-size: 4.45cqw;
+}
+.love-ending span {
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 24.5cqw;
+  letter-spacing: .015em;
+}
+.love-ending small {
+  bottom: 15.5%;
+  font-size: 4.35cqw;
+  font-weight: 700;
+  animation: love-finish .48s 1.35s ease both;
+}
+@keyframes love-finish {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .replay-stage.love .love-ending, .love-ending small { animation: none; }
+}
 .replay-stage.home {
   width: 100%;
   aspect-ratio: 9/16;
@@ -72,6 +126,7 @@
 }
 .replay-scene {
   padding: 0;
+  touch-action: manipulation;
   display: block;
   border: 0;
   background: none;

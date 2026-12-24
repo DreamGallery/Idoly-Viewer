@@ -1,4 +1,5 @@
 import { replayAsset } from '../shared/replay-assets';
+import { captureConcert } from './screenshot';
 import { read, createUnityPlayer, beginSegment, type EpisodeStage } from '../replay/runtime';
 import { curveAt } from '../replay/facial';
 import {
@@ -36,6 +37,7 @@ type Player = Awaited<ReturnType<typeof createUnityPlayer>>;
 export type Capabilities = { lasers: boolean; focus: boolean };
 type Hooks = {
   capabilities?: (value: Capabilities) => void;
+  monitorError?: () => void;
   state: (waiting: boolean, failed: boolean) => void;
   time: (time: number, playing: boolean, shot: number) => void;
 };
@@ -49,8 +51,8 @@ async function loadVenue(venue: Venue, signal: AbortSignal) {
     read<StageEquipment>(venue.path + 'equipment.json', signal),
     read<ReplayLighting>(venue.path + 'lighting.json', signal),
   ]);
-  return (timeline: LightingTimeline) => ({
-    lights: createLighting(withStage(timeline, venue.profiles), equipment, defaults),
+  return (timeline: LightingTimeline, motion: Motion) => ({
+    lights: createLighting(withStage(timeline, venue.profiles), equipment, defaults, motion),
     lasers: !!equipment.lasers?.some((laser) =>
       timeline.equipment.some((track) => track.ids.includes(laser.id) && track.clips.length > 0)
     ),
@@ -120,7 +122,7 @@ export function concertLoader(song: Song, signal: AbortSignal, ctx: AudioContext
         })
       )
     );
-    return complete({ motion, ...setup(lighting), camera, clips, m, quiet });
+    return complete({ motion, ...setup(lighting, m), camera, clips, m, quiet });
   };
 }
 
@@ -142,13 +144,16 @@ export function mountConcert(
   const controller = new AbortController();
   const canvas = prepared?.stage.canvas ?? Object.assign(document.createElement('canvas'), { id: 'concert-' + crypto.randomUUID() });
   const video = prepared?.monitor ?? document.createElement('video');
+  // The media CDN and the Worker have different origins. Set CORS mode
+  // *before* assigning src or WebGL will reject even a playable video.
+  if (!prepared) video.crossOrigin = 'anonymous';
   canvas.hidden = false;
   Object.assign(video, {
     muted: true,
     playsInline: true,
     preload: 'auto',
   });
-  Object.assign(canvas, { concertVideo: video });
+  const surface = Object.assign(canvas, { concertVideo: video as HTMLVideoElement | null, concertTime: -1 });
   host.append(canvas);
   const ctx = prepared?.context ?? new AudioContext(),
     master = ctx.createGain();
@@ -183,10 +188,32 @@ export function mountConcert(
   }
   let switching = false;
   let revision = 0;
-  const monitor = () => options.monitor && song.screen && options.venue.screen;
-  function loadMonitor() {
-    if (!prepared && monitor() && !video.src) video.src = replayAsset('mv/' + song.id + '/screen.mp4');
+  let monitorFailed = !!prepared && !prepared.monitor;
+  const monitor = () => !monitorFailed && options.monitor && song.screen && options.venue.screen;
+  function disableMonitor() {
+    if (!active || monitorFailed) return;
+    monitorFailed = true;
+    video.pause();
+    surface.concertVideo = null;
+    dirty = true;
+    hooks.monitorError?.();
   }
+  video.addEventListener('error', disableMonitor, { signal: controller.signal });
+  canvas.addEventListener('monitor-error', disableMonitor, { signal: controller.signal });
+  function loadMonitor() {
+    if (prepared || !monitor()) return;
+    if (!video.src) video.src = replayAsset('mv/' + song.id + '/screen.mp4');
+  }
+  // Upload once per decoded frame. currentTime advances at display rate even
+  // when a 30 fps monitor is held for several display refreshes.
+  let videoFrame = 0, pendingVideo = true;
+  function onVideoFrame() {
+    pendingVideo = true;
+    if (!playing) dirty = true;
+    videoFrame = video.requestVideoFrameCallback(onVideoFrame);
+  }
+  if (typeof video.requestVideoFrameCallback === 'function' && song.screen)
+    videoFrame = video.requestVideoFrameCallback(onVideoFrame);
   loadMonitor();
   const duration = () => range?.end ?? scene?.m.duration ?? song.duration;
   const time = () => (playing ? Math.min(duration(), elapsed + (ctx.currentTime - origin) * rate) : elapsed);
@@ -234,11 +261,7 @@ export function mountConcert(
       sources.push(source);
     }
     playing = true;
-    if (monitor()) {
-      video.playbackRate = rate;
-      video.currentTime = elapsed;
-      void video.play().catch(() => {});
-    }
+    dirty = true;
   }
   function setPlaying(on: boolean) {
     wantsPlay = on;
@@ -290,8 +313,10 @@ export function mountConcert(
   }
   canvas.addEventListener('replay-status', status);
   video.onseeked = () => {
+    pendingVideo = true;
     dirty = true;
   };
+  let captureStamp = 0;
   const tick = () => {
     if (!active || !player || !scene || failed) return;
     const t = time(),
@@ -307,12 +332,21 @@ export function mountConcert(
     if (!switching && (dirty || waiting || frame !== n)) {
       dirty = false;
       const sec = n / m.rate;
-      if (monitor() && !video.seeking && Math.abs(video.currentTime - sec) > (playing ? 0.12 : 1 / 60))
-        video.currentTime = sec;
       const actors = motion(n, options.cast, frame);
       const target = actors[options.followSlot];
       const shot = cameraAt(camera, n, options, target && target.transform.position.y + target.move[1]);
       const fx = lights(sec, undefined, options.effects);
+      const decodeScreen = monitor() && fx.decodeScreen;
+      if (decodeScreen) {
+        if (!video.seeking && Math.abs(video.currentTime - sec) > (playing ? 0.12 : 1 / 60))
+          video.currentTime = sec;
+        if (playing && video.paused) {
+          video.playbackRate = rate;
+          void video.play().catch((error) => {
+            if (error?.name !== 'AbortError' && active && playing && monitor()) disableMonitor();
+          });
+        }
+      } else if (!video.paused) video.pause();
       const concert = {
         ...shot.concert,
         environment: options.lights ? fx.environment : [0.07, 0.07, 0.07],
@@ -321,11 +355,14 @@ export function mountConcert(
         audience: options.audience ? fx.audience : null,
         screen: monitor() ? fx.screen : 0,
       };
+      const upload = concert.screen > 0 && (!videoFrame || pendingVideo) && video.readyState >= 2 && !video.seeking;
+      surface.concertVideo = upload ? video : null;
+      if (upload && !waiting) pendingVideo = false;
       const payload = {
         ...resize(),
         camera: shot.camera,
         concert,
-        stamp: Math.round(sec * 1e6),
+        stamp: Math.round(sec * 1e6) + captureStamp,
         clock: sec,
         environment: scene.venue.environment,
         lighting: applyEffects(options.lights ? fx.lighting : defaults, options.effects),
@@ -386,6 +423,13 @@ export function mountConcert(
   document.addEventListener('visibilitychange', hide);
   return {
     setPlaying,
+    screenshot() {
+      return captureConcert(canvas, controller.signal, () => {
+        // Also request an end-of-frame notification when the clock is paused.
+        captureStamp = captureStamp ? 0 : 0.5;
+        dirty = true;
+      });
+    },
     setSpeed(next: number) {
       if (rate === next || !Number.isFinite(next) || next <= 0) return;
       stop();
@@ -411,20 +455,25 @@ export function mountConcert(
       if (next.cast !== options.cast) frame = -1;
       const previous = options;
       options = next;
+      if (next.monitor && !previous.monitor && monitorFailed && !prepared) {
+        monitorFailed = false;
+        video.removeAttribute('src');
+        surface.concertTime = -1;
+      }
       loadMonitor();
       if (next.venue.id !== previous.venue.id || !!next.quiet !== !!previous.quiet)
         void switchVenue(next.venue);
-      if (next.monitor !== previous.monitor) {
-        if (monitor() && playing) {
-          video.currentTime = time();
-          void video.play().catch(() => {});
-        } else video.pause();
+      if (next.monitor !== previous.monitor || next.venue.id !== previous.venue.id) {
+        pendingVideo = true;
+        if (!monitor()) video.pause();
       }
       dirty = true;
     },
     dispose() {
       active = false;
       controller.abort();
+      if (videoFrame) video.cancelVideoFrameCallback(videoFrame);
+      surface.concertVideo = null;
       cancelAnimationFrame(raf);
       stop();
       document.removeEventListener('visibilitychange', hide);

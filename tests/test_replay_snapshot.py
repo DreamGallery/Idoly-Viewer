@@ -7,12 +7,37 @@ from unittest.mock import patch
 
 from index.message_index import read, save
 from index.publish import snapshot_plan, upload_batch
-from index.replay_kit import BAKED, BUILD, UI, collect, verify
+from index.replay_kit import BAKED, BUILD, UI, collect, ending_titles, verify
 from index.replay_scene import embedded_sky
 from index.replay_snapshot import material_maps, rig_names, texture_names
 
 
 class KitTests(unittest.TestCase):
+    def test_missing_story_source_cannot_create_a_kit_without_any_effects(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with self.assertRaisesRegex(ValueError, 'No story scripts'):
+                collect(root, root / 'pack', root / 'missing', {'assetBundleList': []})
+            self.assertFalse((root / 'pack').exists())
+
+    def test_ending_titles_only_export_labels_and_local_choice_numbers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            episode = 'love-event-story-2305-008-a'
+            rules = [{'next': 'branch-b'}, {'ending': 'good', 'all': [{'group': 2, 'choice': 3}]},
+                     {'ending': 'fallback'}]
+            data = {'endings': [{'id': 'good', 'name': 'A'}, {'id': 'fallback', 'name': 'B'}],
+                    'episodes': {episode: {'outcomes': rules}}, 'other': 'omit'}
+            file = root / 'love-event.json'
+            save(file, data)
+            self.assertEqual(ending_titles(root), {episode: [
+                {'name': 'A', 'choices': [[1, 2]]}, {'name': 'B', 'choices': []},
+            ]})
+            rules[1]['all'][0]['choice'] = 0
+            save(file, data)
+            with self.assertRaisesRegex(ValueError, 'choice'):
+                ending_titles(root)
+
     def test_collect_limits_files_and_detects_changes_before_conversion(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)

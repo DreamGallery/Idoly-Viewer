@@ -174,6 +174,7 @@ async function unity(canvas: HTMLCanvasElement, lighting: Record<string, Lightin
       return;
     }
     const image = new Image();
+    image.crossOrigin = 'anonymous';
     image.onload = () => {
       if (disposed || source !== url) return;
       const plane = document.createElement('canvas');

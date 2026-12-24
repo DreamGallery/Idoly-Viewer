@@ -105,6 +105,7 @@ public partial class Replay
         savedAt=-1;
         Background("");
 #if UNITY_WEBGL && !UNITY_EDITOR
+        WakeRenderer();
         pendingStamp=presentedStamp=-1;
 #endif
     }

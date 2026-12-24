@@ -115,7 +115,7 @@ function renderer(canvas: HTMLCanvasElement) {
 }
 
 // Loading views loop in place without the roster walk-in or tap gestures.
-export function mountLoadingMini(canvas: HTMLCanvasElement, outfits: string[] | undefined, run: boolean) {
+export function mountLoadingMini(canvas: HTMLCanvasElement, outfits?: string[]) {
   const controller = new AbortController();
   const { signal } = controller;
   let request = 0;
@@ -135,11 +135,7 @@ export function mountLoadingMini(canvas: HTMLCanvasElement, outfits: string[] | 
     } finally {
       bitmap.close();
     }
-    const clip = run
-      ? common['cmn/loop_run--' + entry.personality]
-      : Math.random() < 0.1
-        ? (common['cmn/loop_tired--' + entry.personality] ?? common['cmn/loop_tired'])
-        : outfit.data.animations.loop_idle;
+    const clip = common['cmn/loop_run--' + entry.personality];
     const period = duration(clip);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const startAt = performance.now();

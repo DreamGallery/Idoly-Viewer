@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 from index.exclusions import confirmed_exclusions
 from index.translation_status import translation_status
 from index.public_text import original_story
-from index.story_ownership import StoryOwnershipIndex
+from index.story_ownership import ActivityStories, StoryOwnershipIndex
 
 def digest(value):
     return hashlib.sha256(value).hexdigest()
@@ -52,7 +52,7 @@ def main():
     spec.loader.exec_module(adv)
     load = lambda p: json.loads(p.read_text(encoding='utf-8'))
     names = load(args.translations/'glossary/names.json')
-    tables = {n: load(args.master/(n+'.json')) for n in ['Character', 'CharacterGroup', 'Card', 'Story', 'StoryPart', 'EventStory', 'ExtraStory', 'ExtraStoryPart', 'LoveStoryEpisode']}
+    tables = {n: load(args.master/(n+'.json')) for n in ['Character', 'CharacterGroup', 'Card', 'Story', 'StoryPart', 'EventStory', 'ExtraStory', 'ExtraStoryPart', 'LoveStoryEpisode', 'ExcursionPlace', 'ExcursionPlaceSetting']}
     localized = load(args.translations/'master/zh-Hans/Story.json')
     groups = [{k: x.get(k, '') for k in ['id', 'name', 'color', 'order']} for x in tables['CharacterGroup']]
     characters = []
@@ -72,6 +72,10 @@ def main():
             image_url = f'/images/characters/{code}.png'
         characters.append({'id': code, 'name': c['name'], 'originalName': c['name'], 'translatedName': names.get(c['name'], ''), 'enName': c['enName'], 'group': c['characterGroupId'], 'color': '#'+(c.get('color') or '5678a0'), 'image': image_url})
     ownership = StoryOwnershipIndex(tables)
+    activities = ActivityStories(tables)
+    character_names = {c['id']: c['originalName'] for c in characters}
+    place_labels = args.translations/'master/zh-Hans/ExcursionPlace.json'
+    localized_places = load(place_labels) if place_labels.is_file() else {}
     references = {}
     def walk(value, table, parent=''):
         if isinstance(value, list):
@@ -135,6 +139,18 @@ def main():
         # Include actors present in the script even when their speaking name is abbreviated.
         cast = sorted(set(cast) | {c['id'] for c in characters if re.search(r'\[actor id='+re.escape(c['id'])+r'\b', script)})
         item = {'id': sid, 'path': relative, 'category': category, 'title': title.replace('\\n',' ').replace('\n',' '), 'originalTitle': original_title.replace('\\n',' ').replace('\n',' '), 'characters': cast, 'lines': len(rows), 'aiLines': sum(bool(r['ai']) for r in rows), 'humanLines': sum(bool(r['human']) for r in rows), 'reviewedLines': sum(bool(r['reviewed'].strip()) for r in rows), 'translationStatus': translation_status(rows), 'masterId': master_id, 'references': references.get(master_id, []), 'sourceHash': digest(script.encode()), 'sourceFileHash': digest(source_file.read_bytes())}
+        activity = activities.match(sid, cast, script) if category == 'event' and not master_id else None
+        if activity:
+            item['activity'] = activity
+            item['title'] = character_names[cast[0]] + ' · ' + activity['label']
+            if original_title == sid:
+                item['originalTitle'] = item['title']
+            if activity['kind'] == 'excursion':
+                item['category'] = 'bond'
+                place = activity.get('placeId')
+                translated_title = localized_places.get(place, {}).get('name') if place else '归途'
+            else:
+                translated_title = '合宿惊喜 ' + str(activity['episode'])
         if translated_title and translated_title != original_title:
             item['translatedTitle'] = translated_title.replace('\\n', ' ').replace('\n', ' ')
         if not any(r['id'] == 'info' and r['text'] == item['sourceFileHash'] for r in metadata):

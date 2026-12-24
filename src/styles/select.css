@@ -1,3 +1,15 @@
+/* A pointer click should not leave the browser's keyboard ring on a button or picker.
+   Do not suppress text editing cues or forced-colour feedback. */
+@media (forced-colors: none) {
+  html[data-pointer-input] :is(button, a, dialog, select, summary, [role='button'], input[type='range'], .site-intro):focus,
+  html[data-pointer-input] .replay-speed:focus-within {
+    outline: none !important;
+  }
+  html[data-pointer-input] select:focus {
+    box-shadow: none !important;
+  }
+}
+
 /* The fitting list and native option panels share a palette and row size.
    Their triggers, icons and selection behaviour stay local to each page. */
 :root {

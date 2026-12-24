@@ -14,6 +14,8 @@ import tempfile
 
 from PIL import Image
 
+from .replay_editor_env import editor_environment
+
 
 ROOT = Path(__file__).resolve().parents[1]
 TMP_PACKAGE = 'com.unity.textmeshpro-3.0.7.tgz'
@@ -140,7 +142,7 @@ def run_editor(work, editor, package, font, codes):
         with editor_temp(work) as tmp:
             subprocess.run([editor, '-batchmode', '-nographics', '-quit', '-noanalytics',
                             '-projectPath', project, '-executeMethod', 'ExportStoryHan.Run', '-logFile', log],
-                           cwd=work, env={**os.environ, 'TMPDIR': str(tmp)}, check=True)
+                           cwd=work, env={**editor_environment(), 'TMPDIR': str(tmp)}, check=True)
     except subprocess.CalledProcessError as error:
         if not log.is_file():
             raise

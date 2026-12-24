@@ -12,6 +12,7 @@ import {
   Smile,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
+import PageLoading from '../motion/PageLoading';
 import { t, useLocale } from '../i18n';
 import { read } from '../replay/runtime';
 import { modelOutput, modelResolutions, type ModelQuality } from '../replay/viewport';
@@ -40,7 +41,10 @@ export default function ModelPreview({ characters }: { characters: Character[] }
   const [attempt, setAttempt] = useState(0);
   const [choice, setChoice] = useState<Choice>({});
   const previous = useRef({ motion: '', at: -Infinity });
-  const [action, setAction] = useState('');
+  const [selection, setSelection] = useState({ motion: '', interactive: false, take: 0 });
+  const action = selection.motion;
+  const setAction = (motion: string, interactive = false) =>
+    setSelection((current) => ({ motion, interactive, take: current.take + 1 }));
   const [face, setFace] = useState('');
   const [view, setView] = useState<View>(() => framing('全身', 1.6));
   const [quality, updateQuality] = useQuality('idoly.model.quality.v1');
@@ -138,11 +142,11 @@ export default function ModelPreview({ characters }: { characters: Character[] }
   function interact() {
     const now = performance.now();
     if (!room || now - previous.current.at < 100) return;
-    const take = nextReaction(room.reactions, previous.current.motion);
+    const take = nextReaction(room.reactions, reaction?.motion || previous.current.motion);
     if (!take) return;
     previous.current = { motion: take.motion, at: now };
     setPlaying(true);
-    setAction(take.motion);
+    setAction(take.motion, true);
   }
   const character = model?.character;
   const color = character && /^#[a-f\d]{6}$/i.test(character.color) ? character.color : '#5c88da';
@@ -164,6 +168,7 @@ export default function ModelPreview({ characters }: { characters: Character[] }
             {...{ character, outfit, expression, playing, quality, view, setView, reset }}
             onModelSize={setPhysical}
             motion={selected}
+            take={selection.take}
             standby={!motion && !reaction}
             still={motion?.kind === 'pose'}
             additiveBase={selected.endsWith('-add_in') ? standby : undefined}
@@ -171,8 +176,10 @@ export default function ModelPreview({ characters }: { characters: Character[] }
             reaction={reaction}
             height={height}
             onEnd={
-              (reaction || motion?.kind === 'in') && standby
-                ? () => setAction((current) => (current === selected ? '' : current))
+              selection.interactive && reaction && standby
+                ? () => setSelection((current) =>
+                    current === selection ? { ...current, motion: '', interactive: false } : current
+                  )
                 : undefined
             }
             prop={motion?.prop}
@@ -337,7 +344,7 @@ export default function ModelPreview({ characters }: { characters: Character[] }
               </button>
             </>
           ) : (
-            t('加载中…')
+            <PageLoading />
           )}
         </div>
       )}

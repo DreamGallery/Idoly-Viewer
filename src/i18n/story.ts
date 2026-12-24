@@ -3,7 +3,13 @@ import type { Messages } from './types';
 // In each row: Japanese, Traditional Chinese, English, Korean.
 export default {
   '分组剧情目录': ['ストーリー一覧', '分組劇情目錄', 'Story groups', '스토리 목록'],
+  '章节列表': ['章一覧', '章節列表', 'Chapters', '챕터 목록'],
+  '返回章节列表': ['章一覧に戻る', '返回章節列表', 'Back to chapters', '챕터 목록으로 돌아가기'],
   '活动剧情类型': ['イベントの種類', '活動劇情類型', 'Event story type', '이벤트 스토리 유형'],
+  '交流剧情类型': ['交流の種類', '交流劇情類型', 'Interaction story type', '교류 스토리 유형'],
+  '交流': ['交流', '交流', 'Interactions', '교류'],
+  '外出': ['おでかけ', '外出', 'Outings', '외출'],
+  '合宿惊喜': ['合宿サプライズ', '合宿驚喜', 'Camp surprises', '합숙 서프라이즈'],
   '通常': ['通常', '通常', 'Regular', '일반'],
   '特殊': ['特別', '特殊', 'Special', '특별'],
   '此分类下没有匹配的剧情': ['該当するストーリーはありません', '此分類下沒有符合的劇情', 'No matching stories', '조건에 맞는 스토리가 없습니다'],
@@ -41,6 +47,7 @@ export default {
   '生日纪念图': ['バースデーフォト', '生日紀念照', 'Birthday photo', '생일 기념 사진'],
   '场景预览': ['シーンプレビュー', '場景預覽', 'Scene preview', '장면 미리보기'],
   '字幕显示': ['字幕表示', '字幕顯示', 'Subtitles', '자막 표시'],
+  '点击返回剧情': ['タップしてストーリーに戻る', '點擊返回劇情', 'Tap to return to the story', '탭하여 스토리로 돌아가기'],
   '原文＋译文': ['原文＋訳文', '原文＋譯文', 'Source + translation', '원문＋번역문'],
   '剧情预览': ['ストーリープレビュー', '劇情預覽', 'Story preview', '스토리 미리보기'],
   '跳过演出': ['ライブをスキップ', '跳過演出', 'Skip live', '라이브 건너뛰기'],

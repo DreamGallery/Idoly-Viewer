@@ -1,7 +1,3 @@
-.directory-toggle[aria-expanded='true'] .directory-chevron svg {
-  transform: rotate(90deg);
-}
-
 .inline-reveal {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -191,9 +187,6 @@ html:root .lightbox-stages button[aria-pressed='true'] {
   }
   html:root .menu-backdrop {
     backdrop-filter: blur(4px);
-  }
-  html:root .directory-chevron svg {
-    transition: transform .25s var(--site-ease);
   }
   /* Match both directions so swapping camera modes interpolates their combined height. */
   html:root .inline-reveal {

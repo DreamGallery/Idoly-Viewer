@@ -6,6 +6,14 @@ from index.replay_loading import cards, love_cast
 
 
 class LoadingCardTests(unittest.TestCase):
+    def test_activity_card_uses_the_catalog_title_and_has_no_artificial_episode(self):
+        entry = dict(id='adv_event_cmn_ktn_02_01', category='event', title='長瀬琴乃 · サプライズ 2',
+                     originalTitle='琴乃　汎用サプライズ2', activity={'kind':'surprise','episode':2})
+        card = dict(cards([], {}, {}, [entry]))[entry['id']]
+        self.assertEqual(card['category'], 'surprise')
+        self.assertEqual(card['title'], entry['title'])
+        self.assertIsNone(card['episode'])
+
     def test_show_original_episode_with_line_breaks_and_localized_summary(self):
         story = dict(id='st-event', advAssetIds=['event_2401_01_05'], name='One\nTwo', sectionName='Act',
                      description='Summary')

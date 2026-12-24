@@ -1,4 +1,4 @@
-export const storyResolutions = [720, 1080, 1344, 'test'] as const;
+export const storyResolutions = [540, 720, 1080, 1344, 'test'] as const;
 export type Resolution = number | 'test';
 export type ViewSize = { width: number; height: number };
 
@@ -43,7 +43,9 @@ export function modelOutput(
   talk = false
 ): ViewSize {
   const aspect = talk
-    ? 1344 / 2992
+    ? physical.width > 0 && physical.height > 0
+      ? Math.max(1344 / 2992, Math.min(9 / 16, physical.width / physical.height))
+      : 9 / 16
     : physical.width > 0 && physical.height > 0
       ? Math.max(9 / 16, Math.min(0.9, physical.width / physical.height))
       : 9 / 16;

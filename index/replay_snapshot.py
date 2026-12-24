@@ -157,6 +157,11 @@ def referenced(root, stories, owners=None):
     for name in read(file_at(root, 'audio.json')):
         heavy.add('audio/' + identifier(name, r'sud_(?:bgm|se|music_bgm)_[\w-]+') + '.flac')
     scenes, overlays = references(stories)
+    foregrounds = {key for key in overlays if key.startswith('fgd_2d_adv_')}
+    if foregrounds:
+        heavy.add('effects/foreground.json')
+        if not foregrounds <= read(file_at(root, 'effects/foreground.json')).keys():
+            raise ValueError('Missing ADV foreground layout')
     for time in ('noon', 'evening', 'night'):
         scenes.add('env_home_living-01-000-' + time)
     for name in scenes:

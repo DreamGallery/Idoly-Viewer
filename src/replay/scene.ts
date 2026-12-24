@@ -19,8 +19,11 @@ function vector(value: unknown): unknown {
 // Changes belong to this sample only. Seeking must never mutate a cached scene.
 export function sceneLighting(frame: Frame, profiles: Record<string, Lighting>) {
   const base = profiles[frame.lightingProfile ?? ''] ?? profiles[frame.background ?? ''];
-  if (!frame.grade && !frame.flares && !frame.actorLighting) return base;
+  const removeVignette = frame.studioGrid && base?.vignetteIntensity;
+  if (!removeVignette && !frame.grade && !frame.flares && !frame.actorLighting) return base;
   const result: Lighting = { ...base };
+  // The preview grid uses the fitting room's actor lighting, without its dark edges.
+  if (removeVignette) result.vignetteIntensity = 0;
   for (const component of Object.values(frame.actorLighting ?? {})) {
     for (const [key, setting] of Object.entries(component)) {
       if (setting.m_OverrideState) result[aliases[key] ?? key] = vector(setting.m_Value);
@@ -69,20 +72,55 @@ type FlareElement = {
   uv: unknown;
   ElementTint: unknown;
   useRangeOffset: number;
+  rotateToFlare: number;
   subElements: SubElement[];
 };
-export type FlarePreset = { Elements: FlareElement[]; GlobalScale: number; GlobalBrightness: number };
-export function flarePreset({ Elements, GlobalScale, GlobalBrightness }: FlarePreset) {
+export type FlarePreset = {
+  Elements: FlareElement[];
+  GlobalScale: number;
+  GlobalBrightness: number;
+  GlobalMaxDistance: number;
+  useMaxDistance: number;
+  useDistanceScale: number;
+  useDistanceFade: number;
+  UseAngleLimit: number;
+  UseAngleBrightness: number;
+  UseAngleScale: number;
+  maxAngle: number;
+  OffScreenFadeDist: number;
+  useDynamicEdgeBoost: number;
+  DynamicEdgeRange: number;
+  DynamicEdgeBoost: number;
+  DynamicEdgeBrightness: number;
+  occlusionScaleSpeed?: number;
+  occlusionBrightnessSpeed?: number;
+};
+export function flarePreset(preset: FlarePreset) {
+  const { Elements, GlobalScale, GlobalBrightness } = preset;
   return {
     GlobalScale,
     GlobalBrightness,
+    distance: preset.useMaxDistance ? preset.GlobalMaxDistance : 0,
+    distanceScale: !!preset.useDistanceScale,
+    distanceFade: !!preset.useDistanceFade,
+    angle: preset.UseAngleLimit ? preset.maxAngle : 0,
+    angleScale: !!preset.UseAngleScale,
+    angleFade: !!preset.UseAngleBrightness,
+    margin: preset.OffScreenFadeDist,
+    edgeRange: preset.useDynamicEdgeBoost ? preset.DynamicEdgeRange : 0,
+    edgeScale: preset.DynamicEdgeBoost,
+    edgeBrightness: preset.DynamicEdgeBrightness,
+    // Original kits did not export these two identical defaults.
+    scaleSpeed: preset.occlusionScaleSpeed ?? 32,
+    brightnessSpeed: preset.occlusionBrightnessSpeed ?? 32,
     Elements: Elements.flatMap((e) => {
       if (!e.Visible) return [];
-      const { Visible, Brightness, size, uv } = e;
+      const { Brightness, size, uv } = e;
       const layers: (SubElement | undefined)[] = e.type === 1 ? e.subElements : [undefined];
       return layers.map((layer) => ({
-        Visible,
         Brightness,
+        Visible: e.Visible,
+        radial: !!e.rotateToFlare,
         size,
         uv,
         Scale: e.Scale * (layer?.scale ?? 1),

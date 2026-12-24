@@ -13,6 +13,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 TABLES = ('Character', 'CharacterGroup', 'Story', 'StoryPart', 'EventStory',
+          'ExcursionPlace', 'ExcursionPlaceSetting',
           'ExtraStory', 'ExtraStoryPart', 'LoveStoryEpisode', 'Card', 'CardEvolution', 'Skill', 'Music', 'PhotoAllInOne',
           'Message', 'MessageGroup', 'Telephone', 'Setting', 'HomeTalk', 'HomeTalkCallPattern',
           'HomeBackground', 'AdvLiveMovie', 'Costume', 'Hair', 'OrnamentHair', 'LoveHomeAction',
@@ -31,11 +32,21 @@ def github_session(token=''):
     return session
 
 
+def github_error(action, status):
+    # Only static context and the status belong in the updater log. GitHub
+    # responses and redirection URLs may include sensitive information.
+    reason = ''
+    if status == 401:
+        reason = '; check IDOLY_GITHUB_TOKEN in the running updater for an invalid, expired or revoked token'
+    elif status == 429:
+        reason = '; GitHub API rate limit reached'
+    return RuntimeError(f'{action} failed (HTTP {status}){reason}')
+
+
 def api_get(session, path):
     result = session.get('https://api.github.com' + path, timeout=(15, 90))
     if not result.ok:
-        # Never log response bodies or signed download URLs.
-        raise RuntimeError(f'GitHub API request failed (HTTP {result.status_code})')
+        raise github_error('MasterDB GitHub API request', result.status_code)
     return result.json()
 
 
@@ -116,7 +127,7 @@ def fetch_master(root, repo='MalitsPlus/ipr-master-diff', token='', ref='main'):
         elif listing.ok:
             artifacts=listing.json()['artifacts']
         else:
-            raise RuntimeError(f'MasterDB artifact listing failed (HTTP {listing.status_code})')
+            raise github_error('MasterDB artifact listing', listing.status_code)
         candidates = [a for a in artifacts if not a['expired'] and a.get('workflow_run', {}).get('head_sha') == commit]
         if candidates:
             artifact = max(candidates, key=lambda a: a['created_at'])
@@ -134,7 +145,7 @@ def fetch_master(root, repo='MalitsPlus/ipr-master-diff', token='', ref='main'):
                     raise ValueError('Artifact version differs from pinned repository')
                 origin = 'actions-artifact'
             elif response.status_code not in (403, 404, 410):
-                raise RuntimeError(f'MasterDB artifact request failed (HTTP {response.status_code})')
+                raise github_error('MasterDB artifact request', response.status_code)
     if tables is None:
         print('MasterDB: no usable matching Actions artifact; reading pinned repository tables.', flush=True)
         tables = {}

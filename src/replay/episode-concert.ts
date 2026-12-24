@@ -35,7 +35,11 @@ export async function prepareConcert(
     const [scene, monitor] = await Promise.all([
       concertLoader(song, signal, context)(settings.venue, settings.quiet),
       settings.monitor && song.screen && settings.venue.screen
-        ? prepareVideo(replayAsset('mv/' + song.id + '/screen.mp4'), signal)
+        ? prepareVideo(replayAsset('mv/' + song.id + '/screen.mp4'), signal).catch(() => {
+            // Only the stage monitor is optional. Never refetch it during a story.
+            signal.throwIfAborted();
+            return undefined;
+          })
         : undefined,
     ]);
     return { ...show, context, scene, monitor };

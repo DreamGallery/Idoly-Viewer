@@ -9,6 +9,7 @@ import { Subtitles } from './Subtitles';
 import FittingLoading from './SceneLoading';
 import { StoryLoading } from './GameLoading';
 import { usePresented } from './usePresented';
+import { tapSide } from './navigation';
 import {
   displaySize,
   modelBuffer,
@@ -32,6 +33,7 @@ export default function Stage({
   resolution = 720,
   aa = 'fxaa',
   onAdvance,
+  onStep,
   onReady,
   fitting = false,
   modelKey,
@@ -49,6 +51,7 @@ export default function Stage({
   resolution?: Resolution;
   aa?: ModelQuality['aa'];
   onAdvance?: () => void;
+  onStep?: (direction: -1 | 1) => void;
   onReady?: (ready: boolean) => void;
   fitting?: boolean;
   modelKey?: string;
@@ -56,6 +59,7 @@ export default function Stage({
   children?: React.ReactNode;
 }) {
   const holder = useRef<HTMLDivElement>(null);
+  const touch = useRef<{ x: number; y: number; moved: boolean }>();
   const [mode, setMode] = useState(''),
     [partial, setPartial] = useState(false);
   const [status, setStatus] = useState({ waiting: true, missing: false });
@@ -214,7 +218,33 @@ export default function Stage({
         className="replay-scene"
         type="button"
         aria-label={t('下一句')}
-        onClick={onAdvance}
+        onPointerDown={(e) => {
+          if (!e.isPrimary) {
+            if (touch.current) touch.current.moved = true;
+            return;
+          }
+          touch.current = e.pointerType === 'touch'
+            ? { x: e.clientX, y: e.clientY, moved: false } : undefined;
+        }}
+        onPointerMove={(e) => {
+          const start = touch.current;
+          if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12) start.moved = true;
+        }}
+        onPointerCancel={() => {
+          if (touch.current) touch.current.moved = true;
+        }}
+        onClick={(event) => {
+          const start = touch.current;
+          touch.current = undefined;
+          if (start && event.detail) {
+            if (start.moved) return;
+            const node = event.currentTarget;
+            const turned = getComputedStyle(node).getPropertyValue('--player-turn').trim() === '90deg';
+            const side = tapSide(event, node.getBoundingClientRect(), turned);
+            if (side && onStep) return onStep(side);
+          }
+          onAdvance?.();
+        }}
         disabled={!onAdvance || loadingScene || covered}
         aria-hidden={!onAdvance || undefined}
         style={{ visibility: loadingScene && !ready ? 'hidden' : undefined }}

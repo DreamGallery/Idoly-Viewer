@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { Captions, Check, ChevronDown, Settings } from 'lucide-react';
+import { Captions, CaptionsOff, Check, ChevronDown, Settings } from 'lucide-react';
 import { t } from '../i18n';
 import InlineReveal from '../motion/InlineReveal';
 import { PlayerNameField } from './PlayerName';
@@ -10,7 +10,7 @@ export type ReplayPanel = 'captions' | 'settings';
 type Props = {
   panel?: ReplayPanel;
   changePanel: (panel?: ReplayPanel) => void;
-  captions?: { mode: SubtitleMode; set: (mode: SubtitleMode) => void };
+  captions?: { mode: SubtitleMode; set: (mode: SubtitleMode) => void; visible: boolean; toggle: () => void };
   quality: StoryQuality;
   update: (patch: Partial<StoryQuality>) => void;
   portrait: boolean;
@@ -80,7 +80,17 @@ export function ReplayOptions({
   }
   return (
     <div ref={host} className="replay-options-host">
-      {!film && captions && trigger('captions', t('字幕显示'), <Captions />)}
+      {!film && captions && (portrait ? trigger('captions', t('字幕显示'), <Captions />) : (
+        <button
+          type="button"
+          title={t('字幕显示')}
+          aria-label={t('字幕显示')}
+          aria-pressed={captions.visible}
+          onClick={captions.toggle}
+        >
+          {captions.visible ? <Captions /> : <CaptionsOff />}
+        </button>
+      ))}
       {trigger('settings', t('播放设置'), <Settings />)}
       {panel && (
         <div
@@ -114,6 +124,28 @@ export function ReplayOptions({
           ) : (
             <>
               <strong>{t('播放设置')}</strong>
+              {!film && !portrait && captions && (
+                <>
+                  <label className="replay-setting">
+                    <span>{t('字幕显示')}</span>
+                    <select
+                      aria-label={t('字幕显示')}
+                      value={captions.mode}
+                      onChange={(e) => captions.set(e.target.value as SubtitleMode)}
+                    >
+                      <option value="original">{t('原文')}</option>
+                      <option value="translation">{t('译文')}</option>
+                      <option value="bilingual">{t('原文＋译文')}</option>
+                    </select>
+                  </label>
+                  <InlineReveal open={captions.mode !== 'original'}>
+                    <div className="replay-setting">
+                      <span>{t('玩家姓名')}</span>
+                      <PlayerNameField love={false} />
+                    </div>
+                  </InlineReveal>
+                </>
+              )}
               {!film && (
                 <>
                   <label className="replay-setting">

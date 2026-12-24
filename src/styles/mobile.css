@@ -1,4 +1,16 @@
 /* Let long resource names wrap without widening the page. */
+@media (max-width: 500px) {
+ .story-directory[data-category=event] .event-switch:not(:lang(zh)) button {
+   flex-direction: column;
+   flex-wrap: nowrap;
+   font-size: 13px;
+ }
+ .story-directory[data-category=event] .event-switch:not(:lang(zh)) button span {
+   display: flex;
+   align-items: center;
+   flex: 1;
+ }
+}
 .work-row>div,.work-original,.work-toolbar label{min-width:0}
 .work-original p,.work-notice,.work-error,.work-login,.lightbox-toolbar>span{overflow-wrap:anywhere}
 
@@ -8,14 +20,17 @@
  .header-theme{padding:2px;gap:0}
  .topbar{padding-left:16px;padding-right:16px}
  .topbar nav{gap:22px;width:100%;justify-content:center}
- .topbar nav button{padding:0 3px;min-height:44px;font-size:12px;letter-spacing:0;gap:5px}
+ .topbar nav button{padding:0 3px;min-height:44px;font-size:13px;letter-spacing:0;gap:5px}
  .menu-toggle{min-height:44px;gap:9px}
  .header-left{gap:16px}
  .brand-block .brand svg{width:124px}
  .header-resource-panel{position:fixed;top:var(--mobile-brand-row);left:16px;max-height:calc(100dvh - var(--mobile-brand-row) - 16px)}
  .filter-options{width:100%}
  .filter-cycle{flex:1;min-width:0;min-height:44px}
- .event-switch button{min-height:44px}
+ .event-switch{width:100%;gap:3px}
+ .event-switch button{flex-wrap:wrap;min-height:44px;gap:2px 7px;padding:7px 6px;line-height:1.3}
+ .event-switch button span{overflow-wrap:anywhere;text-wrap:balance}
+ .event-switch button small{font-variant-numeric:tabular-nums}
  .character-group-options{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:10px}
  .character-group-options button{flex:0 0 66px}
  .chibi-character-options{display:grid;grid-template-rows:repeat(2,auto);grid-auto-flow:column;grid-auto-columns:74px;overflow-x:auto;scrollbar-width:thin;padding-bottom:8px}
@@ -42,7 +57,7 @@
  .topbar{padding-left:12px;padding-right:12px}
  .header-left{gap:10px}
  .brand-block .brand svg{width:106px}
- .menu-toggle{font-size:11px;gap:6px}
+ .menu-toggle{letter-spacing:.07em;gap:6px}
  .topbar nav{gap:16px}
  .topbar nav svg{display:none}
  .card-character-filter{padding:10px}
@@ -50,20 +65,13 @@
  .chibi-character{width:72px}
 }
 
-/* Keep language selection within reach, even when the expanded menu is taller than the screen. */
+/* Keep site settings within reach, even when the expanded menu is taller than the screen. */
 .story-menu{display:flex;flex-direction:column;overflow:hidden}
 .story-menu-list{min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start}
-.menu-language{flex:none;display:flex;align-items:center;gap:10px;margin:auto 24px 0;padding:14px 4px max(14px,env(safe-area-inset-bottom));border-top:1px solid #ffffff52;color:white;font-size:14px;font-weight:600}
-.menu-language-value{position:relative;margin-inline-start:auto;min-width:0}
-.menu-language select{appearance:none;min-height:44px;background:transparent;color:inherit;border:1px solid #ffffff79;border-radius:8px;font:inherit;cursor:pointer;padding:6px 32px 6px 12px}
-.menu-language select:focus-visible{outline:2px solid white;outline-offset:2px}
-.menu-language select option{color:var(--foreground);background:var(--card)}
-.menu-language-value svg{position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);pointer-events:none}
 html:lang(en) .story-menu-list button>span{text-transform:uppercase;letter-spacing:.045em}
 html:lang(ja) .menu-toggle>span:last-child{letter-spacing:0}
 .topbar nav button>span{min-width:0;line-height:1.2;white-space:normal;text-wrap:balance}
 @media(max-width:700px){
  .topbar:not(.compact-topbar) nav{gap:clamp(8px,4vw,22px)}
  .topbar:not(.compact-topbar) nav button{min-width:0}
- .menu-language{margin-inline:20px}
 }

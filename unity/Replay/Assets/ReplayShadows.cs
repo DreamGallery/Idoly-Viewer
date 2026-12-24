@@ -79,11 +79,35 @@ public partial class Replay
         }
     }
 
+    // CommandBuffer.DrawRenderer bypasses normal camera culling. Check each
+    // deformed mesh once for its contiguous submeshes, after skinning.
+    bool InVolume(SkinnedMeshRenderer skin,float margin) {
+        if(!skin.enabled)return false;
+        var bounds=skin.bounds;
+        if(bounds.size==Vector3.zero)return true;
+        bounds.Expand(2*margin);
+        return GeometryUtility.TestPlanesAABB(shadowPlanes,bounds);
+    }
+
+    void DrawOutlines() {
+        outlines.Clear();
+        SkinnedMeshRenderer previous=null;
+        bool draw=false;
+        foreach(var (actor,opacity) in actorsInShot)foreach(var edge in actor.outlines) {
+            if(edge.skin!=previous) {
+                previous=edge.skin;
+                draw=InVolume(previous,.02f);
+            }
+            if(!draw)continue;
+            edge.material.SetFloat("_Opacity",opacity);
+            outlines.DrawRenderer(edge.skin,edge.material,edge.submesh,0);
+        }
+    }
+
     bool VisibleBounds(out Bounds world) {
         bool found=false;
         world=default;
-        GeometryUtility.CalculateFrustumPlanes(lens,shadowPlanes);
-        foreach(var actor in pool.Values) {
+        foreach(var (actor,_) in actorsInShot) {
             if(!actor.ready || actor.skins.Count==0 || !actor.skins[0].enabled)continue;
             bool any=false;
             var boxWorld=new Bounds();
@@ -109,6 +133,8 @@ public partial class Replay
     void OnPreRender() {
         shadowCommands?.Clear();
         Shader.DisableKeyword(ActorShadows);
+        GeometryUtility.CalculateFrustumPlanes(lens,shadowPlanes);
+        DrawOutlines();
         if(currentLighting==null || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.Shadowmap))
             return;
         if(!VisibleBounds(out var bounds))return;
@@ -132,8 +158,17 @@ public partial class Replay
         shadowCommands.SetGlobalVector("_ActorLight",new Vector4(light.x,light.y,light.z,2*r.x/ShadowSize));
         shadowCommands.SetRenderTarget(shadowDepth);
         shadowCommands.ClearRenderTarget(true,false,Color.clear);
-        foreach(var actor in pool.Values)foreach(var part in actor.casters) {
-            if(part.skin.enabled)
+        // Off-camera actors can still cast into the shot. Clip in the
+        // light's own volume, with room for the bias in ACTORDEPTH.
+        GeometryUtility.CalculateFrustumPlanes(proj*view,shadowPlanes);
+        SkinnedMeshRenderer previous=null;
+        bool draw=false;
+        foreach(var (actor,_) in actorsInShot)foreach(var part in actor.casters) {
+            if(part.skin!=previous) {
+                previous=part.skin;
+                draw=InVolume(previous,7*2*r.x/ShadowSize);
+            }
+            if(draw)
                 shadowCommands.DrawRenderer(part.skin,part.material,part.submesh,part.pass);
         }
         // Convert signed clip coordinates to texture coordinates once for all

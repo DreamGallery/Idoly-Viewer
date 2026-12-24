@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, useMemo, useRef, useLayoutEffect } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useState, useMemo, useRef, useLayoutEffect } from 'react';
 import {
   ChevronDown,
   CornerDownRight,
@@ -23,17 +23,18 @@ import { PlayerViewport } from './PlayerViewport';
 import Stage from './Stage';
 import LoveHistory from './LoveHistory';
 import StoryOpening from './StoryOpening';
-import { useStoryOpening } from './useStoryOpening';
+import { LoveEndings, useStoryOpening } from './useStoryOpening';
 import MovieLayer from './MovieLayer';
 import { usePlayerVolume } from './usePlayback';
 import { filmLayout, readMovies, type MovieLibrary, type StorySegment } from './movies';
-import { rememberAnswers } from './love-route';
+import { endingTitle, rememberAnswers } from './love-route';
 import { buildPreview } from './story-source';
 import { useVoices } from './episode-media';
 import { prepareEpisode, type PreparedEpisode } from './episode';
 import { resourceJson } from '../shared/resource-snapshot';
 import { Subtitles } from './Subtitles';
 import { useSubtitles } from './useSubtitles';
+import { adjacentCue } from './navigation';
 import { base } from './runtime';
 import {
   gridFrame,
@@ -120,6 +121,9 @@ function RecordingControls({
 
 function Player({
   episode,
+  dismiss,
+  captionsVisible,
+  toggleCaptions,
   make,
   portrait,
   chapter,
@@ -127,6 +131,9 @@ function Player({
   onNext,
 }: {
   episode: PreparedEpisode;
+  dismiss: () => void;
+  captionsVisible: boolean;
+  toggleCaptions: () => void;
   make: ReturnType<typeof compile>;
   portrait: boolean;
   chapter: string;
@@ -216,6 +223,8 @@ function Player({
   }
   const recorded = useMemo(() => recordingFrames(timing ?? [], duration), [timing, duration]);
   const finished = time >= duration;
+  const endings = useContext(LoveEndings);
+  const ending = portrait && !onNext && finished && !decision ? endingTitle(endings, answers) : undefined;
   useEffect(() => {
     if (finished && !decision) onNext?.();
   }, [finished, decision, onNext]);
@@ -296,14 +305,7 @@ function Player({
       play(true);
       return;
     }
-    const stops = [...captions.map((c) => c.start), ...movies.map((m) => m.start)].sort((a, b) => a - b);
-    const dest =
-      dir > 0
-        ? movie
-          ? movie.end
-          : stops.find((s) => s > time + 0.002)
-        : stops.reverse().find((s) => s < time - 0.15);
-    const position = dest ?? (dir > 0 ? duration : 0);
+    const position = adjacentCue(time, dir, captions, movies, duration);
     seek(position);
     play(position < duration);
   }
@@ -372,12 +374,16 @@ function Player({
             recordedSpeech: speech,
           }}
           captureSubtitles={windowAtTime?.source?.subtitles}
-          caption={caption}
+          caption={portrait || captionsVisible ? caption : undefined}
           format={portrait ? 'love' : 'wide'}
           subtitles={subtitles}
           resolution={quality.resolution}
           aa={quality.aa}
-          onAdvance={() => {
+          onStep={(direction) => {
+            if (mobile && menu) toggleMenu();
+            else if (!locked && !history && !(finished && decision)) step(direction);
+          }}
+          onAdvance={ending ? undefined : () => {
             if (mobile && menu) toggleMenu();
             else step(1);
           }}
@@ -393,7 +399,13 @@ function Player({
           )}
           {original}
           {audioWarning}
-          {love && (
+          {ending ? (
+            <button type="button" className="love-ending" onClick={dismiss}>
+              <strong lang="ja">{ending}</strong>
+              <span lang="en">Fin</span>
+              <small>{t('点击返回剧情')}</small>
+            </button>
+          ) : love && (
             <div className="love-actions">
               <button
                 aria-label={t('对话记录')}
@@ -428,7 +440,7 @@ function Player({
       )}
       <StoryControls
         autoHide={!love && running}
-        hidden={love && !menu}
+        hidden={love && (!menu || (mobile && !!ending))}
         progress={{
           time,
           duration,
@@ -494,7 +506,7 @@ function Player({
           panel,
           changePanel,
           film: !!whole,
-          captions: { mode: subtitles, set: setSubtitles },
+          captions: { mode: subtitles, set: setSubtitles, visible: captionsVisible, toggle: toggleCaptions },
           quality,
           update: setQuality,
           portrait,
@@ -648,6 +660,7 @@ export function Episode({
   dismiss: () => void;
 }) {
   const [part, setPart] = useState(0);
+  const [captionsVisible, showCaptions] = useState(true);
   const [attempt, retry] = useState(0);
   const [failed, fail] = useState(false);
   const [progress, report] = useState(0);
@@ -703,6 +716,8 @@ export function Episode({
       </Suspense>
     ) : (
       <Player key={segment} episode={episode} make={episode.scripts.get(segment)!} chapter={segment}
+        dismiss={dismiss}
+        captionsVisible={captionsVisible} toggleCaptions={() => showCaptions((value) => !value)}
         portrait={love} library={library} onNext={hasNext ? next : undefined} />
     )}
   </StoryOpening>;

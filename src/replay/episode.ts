@@ -43,6 +43,9 @@ function interfaceImages(plan: EpisodePlan, love: boolean) {
   if (plan.movies.size) add('ADVAtlas', ['frame', 'icon_play', 'icon_replay']);
   if (!love && plan.stage) add('ADVAtlas', ['cover']);
   if (love && plan.stage) {
+    // The title mask is used again by the ending, long after its first
+    // element unmounts. Keep it in the episode along with the dialogue UI.
+    urls.set(base + 'ui/love_bg.png', '--replay-love-bg');
     add('LoveADVAtlas', ['msg_bg', 'icon_break', 'label_auto', 'label_log', 'label_fastforward', 'menu']);
     for (const [avatar, names] of plan.speakers) {
       for (const name of names) {

@@ -5,7 +5,11 @@ export function usePickerDialog(onClosed: () => void) {
   const ref = useRef<HTMLDialogElement>(null);
   const show = useCallback(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+      if (document.documentElement.hasAttribute('data-pointer-input'))
+        dialog.focus({ preventScroll: true });
+    }
   }, []);
 
   function close() {

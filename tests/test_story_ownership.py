@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from index.build import build, event_sort_time
-from index.story_ownership import StoryOwnershipIndex
+from index.story_ownership import ActivityStories, StoryOwnershipIndex
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,13 +17,53 @@ ROOT = Path(__file__).resolve().parents[1]
 def master_tables():
     tables = {name: [] for name in ['Character', 'CharacterGroup', 'Card', 'CardEvolution',
         'Story', 'StoryPart', 'EventStory', 'ExtraStory', 'ExtraStoryPart',
-        'LoveStoryEpisode', 'Skill', 'PhotoAllInOne', 'Message', 'MessageGroup', 'Telephone']}
+        'LoveStoryEpisode', 'ExcursionPlace', 'ExcursionPlaceSetting', 'Skill', 'PhotoAllInOne', 'Message', 'MessageGroup', 'Telephone']}
     tables['Setting'] = [{'id': '1', 'characterMotifAssetId': 'idol-00'}]
     return tables
 
 
 def episode(story_id, asset):
     return {'episode': 1, 'storyId': story_id, 'assetId': asset}
+
+
+class ActivityStoryTest(unittest.TestCase):
+    def setUp(self):
+        self.tables = master_tables()
+        self.tables['Character'] = [
+            {'id': 'actor-id', 'assetId': 'ktn', 'companyEnjoyStories': [{'storyId': 'bond'}]},
+            {'id': 'ngs-id', 'assetId': 'ngs', 'companyEnjoyStories': [{'storyId': 'other'}]},
+        ]
+        self.tables['ExcursionPlace'] = [{'id':'park','name':'観覧車','advAssetId':'01_01'}]
+        self.tables['ExcursionPlaceSetting'] = [{'characterId':'actor-id','excursionPlaceId':'park'}]
+        self.index = ActivityStories(self.tables)
+
+    def match(self, sid, actor='ktn'):
+        return self.index.match(sid, [actor], f'[voice voice=sud_vo_{sid}-{actor}001]')
+
+    def test_places_are_bound_to_the_setting_and_the_goodbye_is_not_a_fifth_place(self):
+        park = self.match('adv_event_excursion_ktn_01_01')
+        self.assertEqual(park, dict(kind='excursion', label='観覧車', placeId='park', episode=1))
+        self.assertNotIn('placeId', self.match('adv_event_excursion_ktn_01_05'))
+        self.assertIsNone(self.match('adv_event_excursion_ktn_01_02'))
+        self.assertIsNone(self.match('adv_event_excursion_ngs_01_01','ngs'))
+        self.assertIsNone(self.match('adv_event_excursion_ngs_01_05','ngs'))
+
+    def test_only_known_surprise_sets_with_matching_actor_and_voice_are_promoted(self):
+        sid = 'adv_event_cmn_ktn_02_01'
+        self.assertEqual(self.match(sid)['episode'], 2)
+        self.assertIsNone(self.match(sid,'ngs'))
+        self.assertIsNone(self.index.match(sid, ['ktn'], ''))
+        self.assertIsNone(self.index.match(sid, ['ktn'], f'[voice voice=sud_vo_{sid}-ktn_alt001]'))
+        self.assertIsNone(self.index.match(sid, ['ktn'], f'[voice voice=sud_vo_{sid}-ktn001b]'))
+        self.assertIsNone(self.index.match(sid, ['ktn'], f'voice=sud_vo_{sid}-ktn001'))
+        for unknown in ('adv_event_cmn_ktn_04_01', 'adv_event_cmn_ktn_03_02', 'adv_event_2309_02_ktn'):
+            self.assertIsNone(self.match(unknown))
+
+    def test_conflicting_destinations_are_not_silently_overwritten(self):
+        self.tables['ExcursionPlace'].append({'id':'pool','name':'プール','advAssetId':'01_01'})
+        self.tables['ExcursionPlaceSetting'].append({'characterId':'actor-id','excursionPlaceId':'pool'})
+        with self.assertRaisesRegex(ValueError, 'Conflicting excursion'):
+            ActivityStories(self.tables)
 
 
 class StoryOwnershipTest(unittest.TestCase):

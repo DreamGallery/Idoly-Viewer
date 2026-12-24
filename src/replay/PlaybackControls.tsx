@@ -1,5 +1,6 @@
-import type { CSSProperties, RefObject } from 'react';
-import { Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { Camera, Check, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { downloadShot, shotOrigin } from '../mv/screenshot';
 import { FullscreenButton } from './PlayerViewport';
 import { t } from '../i18n';
 import { usePlaybackIdle, type usePlayerVolume } from './usePlayback';
@@ -93,6 +94,8 @@ function ProgressBar({
 }
 
 type MVProps = Progress & {
+  screenshot: () => Promise<Blob>;
+  songId: string;
   stage: RefObject<HTMLDivElement>;
   playing: boolean;
   toggle: () => void;
@@ -100,7 +103,31 @@ type MVProps = Progress & {
   buffering?: boolean;
   volume: Volume;
 };
+
+type Shot = { url: string; flash: boolean };
+
+function ShotPreview({ shot, stage }: { shot: Shot; stage: MVProps['stage'] }) {
+  const [from, setFrom] = useState<string>();
+  return (
+    <div className="mv-shot-preview" aria-hidden="true" data-ready={!!from} data-flash={shot.flash}>
+      <div className="mv-shot-card" style={{ '--shot-from': from } as CSSProperties}>
+        <img
+          src={shot.url}
+          alt=""
+          draggable={false}
+          onLoad={(event) => {
+            const surface = stage.current?.querySelector<HTMLElement>('.mv-surface');
+            setFrom(shot.flash ? shotOrigin(surface ?? null, event.currentTarget.parentElement!) : 'scale(.92)');
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function MVControls({
+  screenshot,
+  songId,
   stage,
   playing,
   toggle,
@@ -110,22 +137,65 @@ export function MVControls({
   ...progress
 }: MVProps) {
   const idle = usePlaybackIdle(stage, playing && !disabled && !buffering, true);
+  const [shot, setShot] = useState<'busy' | 'failed' | Shot>();
+  const preview = typeof shot === 'object' ? shot : undefined;
+  const camera = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (disabled) {
+      // A reload can remove the toolbar while the PNG is being encoded.
+      setShot(undefined);
+      return;
+    }
+    if (!shot || shot === 'busy') return;
+    // Allow the captured PNG to decode before the 1.8s preview starts.
+    const timer = window.setTimeout(() => setShot(undefined), shot === 'failed' ? 1800 : 2100);
+    return () => window.clearTimeout(timer);
+  }, [disabled, shot]);
   const { time, duration } = progress;
   const ended = !playing && time >= duration;
   if (disabled) return null;
   const label = t(ended ? '从头播放' : playing ? '暂停' : '播放');
+  async function capture() {
+    const button = camera.current;
+    if (!button || shot === 'busy') return;
+    setShot('busy');
+    try {
+      const image = await screenshot();
+      if (camera.current !== button) return;
+      // A burst of taps replaces the thumbnail without repeatedly flashing.
+      setShot({ url: downloadShot(image, songId, time), flash: !preview });
+    } catch {
+      if (camera.current === button) setShot('failed');
+    }
+  }
   return (
-    <div className="mv-controls" data-idle={idle}>
-      <div className="replay-actions">
-        <button className="mv-play" aria-label={label} onClick={toggle}>
-          {ended ? <RotateCcw /> : playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
-        </button>
-        <PlaybackTime {...progress} />
-        <div className="replay-tools">
-          <VolumeControl volume={volume} />
-          <FullscreenButton />
+    <>
+      {preview && <ShotPreview key={preview.url} shot={preview} stage={stage} />}
+      <div className="mv-controls" data-idle={idle && !shot}>
+        <div className="replay-actions">
+          <button className="mv-play" aria-label={label} onClick={toggle}>
+            {ended ? <RotateCcw /> : playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+          </button>
+          <PlaybackTime {...progress} />
+          <div className="replay-tools">
+            <span role="status" className="mv-shot-status" data-failed={shot === 'failed'}>
+              {shot === 'failed' ? t('截图失败，请重试') : preview ? t('已请求下载截图') : ''}
+            </span>
+            <button
+              ref={camera}
+              className="mv-shutter"
+              aria-label={t('截图')}
+              title={t('截图')}
+              aria-busy={shot === 'busy'}
+              onClick={capture}
+            >
+              {preview ? <Check /> : <Camera />}
+            </button>
+            <VolumeControl volume={volume} />
+            <FullscreenButton />
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

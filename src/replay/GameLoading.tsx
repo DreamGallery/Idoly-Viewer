@@ -1,16 +1,16 @@
-import { useContext, useEffect, useRef, type CSSProperties } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { t } from '../i18n';
 import { mountLoadingMini } from '../roster/mini-player';
 import { ResourceProgress } from './ResourceProgress';
 import { Opening } from './useStoryOpening';
 import './game-loading.css';
 
-export function LoadingMini({ outfits, run = false }: { outfits?: string[]; run?: boolean }) {
+export function LoadingMini({ outfits }: { outfits?: string[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     canvas.current!.hidden = false;
-    return mountLoadingMini(canvas.current!, outfits, run);
-  }, [outfits, run]);
+    return mountLoadingMini(canvas.current!, outfits);
+  }, [outfits]);
   return <canvas ref={canvas} className="loading-mini" aria-hidden="true" />;
 }
 
@@ -46,22 +46,8 @@ export function StoryLoading({ compact = false }: { compact?: boolean }) {
 
 export function MVLoading({ compact = false, ready = false }: { compact?: boolean; ready?: boolean }) {
   if (compact) return <ResourceProgress placement="mv" compact />;
-  const text = Array.from(t('加载中…').replace(/…$/, ''));
   return (
     <div className="scene-loading mv-intro" data-ready={ready} role="status" aria-label={t('加载中…')}>
-      <div className="mv-intro-pattern" />
-      <div
-        className="mv-intro-label"
-        aria-hidden="true"
-        style={{ '--letters': text.length } as CSSProperties}
-      >
-        {text.map((char, i) => (
-          <span key={i} style={{ animationDelay: i * 100 + 'ms' }}>
-            {char}
-          </span>
-        ))}
-      </div>
-      <LoadingMini />
       <ResourceProgress placement="mv" ready={ready} />
     </div>
   );

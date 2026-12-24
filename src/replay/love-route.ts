@@ -11,6 +11,16 @@ const routes: Record<string, [string, number, number][]> = {
 };
 
 const prefix = 'idoly.replay.route.';
+export type LoveEnding = { name: string; choices: [number, number][] };
+
+export function matchEnding(rules: readonly LoveEnding[] | undefined, answers: readonly number[]) {
+  return rules?.find((rule) => rule.choices.every(([group, option]) => answers[group] === option));
+}
+
+export function endingTitle(rules: readonly LoveEnding[] | undefined, answers: readonly number[]) {
+  return matchEnding(rules, answers)?.name;
+}
+
 export function rememberAnswers(chapter: string, answers: readonly number[]) {
   if (!Object.values(routes).some((group) => group.some(([id]) => chapter === id))) return;
   try {

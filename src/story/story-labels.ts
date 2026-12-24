@@ -2,7 +2,8 @@ import { t, type Locale } from '../i18n';
 import type { Character, Story } from '../shared/idoly-types';
 import type { Directory } from './StoryDirectory';
 
-export function storyDisplayTitle(story: Pick<Story, 'id' | 'title'> & { originalTitle?: string }): string {
+export function storyDisplayTitle(story: Pick<Story, 'id' | 'title' | 'activity'> & { originalTitle?: string }): string {
+  if (story.activity) return story.title;
   if (/^adv_userhbd_\d+_[a-z]+$/.test(story.id)) return t('玩家生日');
   const title = story.originalTitle || story.title;
   if (story.id === 'adv_event_2505_01_01' && title === story.id) return 'サキュまほ · プロローグ';
@@ -16,9 +17,10 @@ export function characterNames(characters: Character[]) {
 // Only labels constructed by the indexer are UI copy. MasterDB names are game content.
 export function directoryLabel(node: Directory['nodes'][string], names: Map<string, string>, locale: Locale): string {
   const { id, label, parent } = node;
-  if (!parent || ['event:normal', 'event:cmn', 'event:excursion'].includes(id) || id.endsWith(':other') || id.endsWith(':unmapped')) return t(label);
+  if (id === 'bond') return t('交流剧情');
+  if (!parent || ['event:normal', 'event:cmn', 'event:excursion', 'event:surprise', 'bond:excursion'].includes(id) || id.endsWith(':other') || id.endsWith(':unmapped')) return t(label);
   if (id === 'event:love') return t('特殊');
-  if (['bond', 'card', 'hbd', 'event:cmn', 'event:excursion'].includes(parent)) {
+  if (['bond', 'card', 'hbd', 'event:cmn', 'event:excursion', 'event:surprise', 'bond:excursion'].includes(parent)) {
     return names.get(id.slice(parent.length + 1)) || label;
   }
   if (id.startsWith('hbd:')) {
@@ -47,10 +49,11 @@ export function directoryLabel(node: Directory['nodes'][string], names: Map<stri
 }
 
 const mediaLabels = new Set(['生日纪念图', '动态卡面', '场景预览', '剧情预览', '卡面', '常服', '演出服', '觉醒前', '觉醒后',
-  '主线剧情', '组合剧情', '羁绊剧情', '卡牌剧情', '活动剧情', '生日剧情']);
+  '主线剧情', '组合剧情', '交流剧情', '卡牌剧情', '活动剧情', '生日剧情']);
 
 export function mediaDisplayLabel(label: string, title: string, sourceTitle?: string): string {
   if (label === title || label === sourceTitle) return title;
+  if (label === '羁绊剧情') return t('交流剧情');
   if (mediaLabels.has(label)) return t(label);
   const stage = /^卡面 (\d+)$/.exec(label);
   if (stage) return t('卡面 {stage}', { stage: stage[1] });

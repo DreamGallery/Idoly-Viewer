@@ -182,7 +182,7 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
     for table in ('StoryPart', 'EventStory', 'ExtraStory', 'Card'):
         path = translations/'master/zh-Hans'/(table+'.json')
         translated_names[table] = load(path) if path.exists() else {}
-    categories = {'main':'主线剧情', 'group':'组合剧情', 'bond':'羁绊剧情', 'card':'卡牌剧情', 'event':'活动剧情', 'hbd':'生日剧情'}
+    categories = {'main':'主线剧情', 'group':'组合剧情', 'bond':'交流剧情', 'card':'卡牌剧情', 'event':'活动剧情', 'hbd':'生日剧情'}
     roster_catalog = original_idol_catalog(catalog, tables['CharacterGroup'])
     roster_groups, signatures, roster_images = roster_artwork(roster_catalog, tables['CharacterGroup'], assets,
                                                              load(ROOT/'deploy/docker/image-assets.json'))
@@ -215,6 +215,8 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
         node(key, label,image=cover)
     node('event:normal', '通常', 'event')
     node('event:love', '若恋', 'event')
+    node('event:surprise', '合宿惊喜', 'event')
+    node('bond:excursion', '外出剧情', 'bond')
     chars = {c['id']:c for c in catalog['characters']}
     def character_name(code):
         character = chars.get(code, {})
@@ -259,9 +261,12 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
             owner_by_story[ep['storyId']]=next((c['assetId'] for c in tables['Character'] if c['id']==card['characterId']),card['characterId'].removeprefix('char-'))
     love_by_story = {ep['storyId']:ep for ep in tables['LoveStoryEpisode']}
     photos_by_character = birthday_photos(tables['PhotoAllInOne'], assets)
-    for category in ['bond', 'card', 'hbd']:
+    contacts = {}
+    for category in ['bond', 'bond:excursion', 'event:surprise', 'card', 'hbd']:
         for c in catalog['characters']:
             k=node(category+':'+c['id'], character_name(c['id']), category)
+            if category in ('bond', 'bond:excursion', 'event:surprise'):
+                contacts[k] = c['id']
             photo = photos_by_character.get('char-'+c['id'])
             if category == 'hbd' and photo:
                 image = image_info('img_photo_full_'+photo['assetId'], '生日纪念图')
@@ -269,7 +274,7 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
                     image['frame_url'] = '/images/photos/photo_frame_5.png'
                 nodes[k]['images'] = [image]
                 nodes[k]['coverSource'] = {'kind':'birthday-photo', 'photoId':photo['id']}
-            elif category == 'bond' and c['id'] in portraits:
+            elif k in contacts and c['id'] in portraits:
                 nodes[k]['images']=[{'url':image['url'],'label':character_name(c['id'])+'·'+image['label']} for image in portraits[c['id']]['images']]
                 nodes[k]['portraitCover']=True
             elif c['image']:
@@ -299,7 +304,11 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
         intro = None
         if not mid and sid in LOVE_INTROS:
             intro = love_by_story.get(master_story.get(LOVE_INTROS[sid]))
-        if category in ['bond','card','hbd']:
+        if activity := s.get('activity'):
+            # CSV storage remains under event/. Use the verified actor, not the
+            # word "excursion" at the usual position of a bond story's owner.
+            key = category + ':' + activity['kind'] + ':' + s['characters'][0]
+        elif category in ['bond','card','hbd']:
             code = pieces[2] if category in ['bond','card'] else pieces[3]
             code=owner_by_story.get(mid,code)
             ckey=category+':'+code
@@ -407,8 +416,10 @@ def build(master, toolkit, source, translations, output, report=ROOT/'reports/id
                     n['images']=story_media[sid]['images'][:1];break
         return n['count']>0
     for key in categories:prune(key)
-    for key in nodes['bond']['children']:
-        asset = 'img_chr_thumb_dress_' + key.removeprefix('bond:')
+    for key, actor in contacts.items():
+        if not nodes[key]['count']:
+            continue
+        asset = 'img_chr_thumb_dress_' + actor
         if asset in assets and assets[asset].get('state') != 4:
             nodes[key]['communicationCover'] = image_info(asset, nodes[key]['label'])
     # Keep player birthdays before all yearly idol birthday chapters.

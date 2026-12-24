@@ -4,8 +4,8 @@ import { buildSpeakerAvatarMap, type ChapterSpeakerAvatar } from '../shared/spea
 import type { Document } from '../shared/idoly-types';
 import type { CsvDataLine } from '../workbench/upstream/csv';
 import { addSounds, type MovieLibrary } from './movies';
-import { replayAsset, readReplay as read, prepareReplayAssets } from '../shared/replay-assets';
-import { compile } from './timeline';
+import { replayAsset, readReplay as read, readReplayMetadata, prepareReplayAssets } from '../shared/replay-assets';
+import { compile, type ForegroundRects } from './timeline';
 import { chapterRoute } from './love-route';
 import { flarePreset, type FlarePreset } from './scene';
 
@@ -39,12 +39,13 @@ export async function buildPreview(
   if (Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('') !== hash) {
     throw Error('Story source mismatch');
   }
-  const [audio, presets] = await Promise.all([
+  const [audio, presets, foregrounds] = await Promise.all([
     loadReplayAudio(library, voices),
     txt.includes('[proflare ') ? read<Record<string, FlarePreset>>('effects/proflare.json') : undefined,
+    txt.includes('[foreground ') ? readReplayMetadata<ForegroundRects>('effects/foreground.json') : undefined,
   ]);
   const flares = Object.fromEntries(Object.entries(presets ?? {}).map(([k, v]) => [k, flarePreset(v)]));
-  const make = compile(txt, rows, avatars, audio, chapterRoute(chapter), chapter, flares);
+  const make = compile(txt, rows, avatars, audio, chapterRoute(chapter), chapter, flares, foregrounds);
   make([]);
   return make;
 }

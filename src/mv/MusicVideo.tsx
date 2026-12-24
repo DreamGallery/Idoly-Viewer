@@ -8,6 +8,8 @@ import { usePresented } from '../replay/usePresented';
 import { PlayerViewport } from '../replay/PlayerViewport';
 import { MVControls } from '../replay/PlaybackControls';
 import { usePlayerVolume } from '../replay/usePlayback';
+import { useSite } from '../shared/site-settings';
+import PageLoading from '../motion/PageLoading';
 import type { Model } from '../roster/model-library';
 import { loadModels } from '../roster/load-models';
 import type { Character } from '../shared/idoly-types';
@@ -34,7 +36,7 @@ function Concert({
   preset: Settings;
   autoPlay: boolean;
   syncMix: (quiet: boolean) => void;
-  back: (settings: Settings) => void;
+  back: () => void;
 }) {
   const host = useRef<HTMLDivElement>(null),
     stage = useRef<HTMLDivElement>(null);
@@ -42,6 +44,7 @@ function Concert({
   const initial = useRef(preset);
   const [settings, set] = useState(initial.current);
   const [capabilities, setCapabilities] = useState<Capabilities>();
+  const [monitorError, setMonitorError] = useState(false);
   const [slot, pick] = useState(0),
     [time, display] = useState(0),
     [playing, play] = useState(false);
@@ -67,6 +70,7 @@ function Concert({
   const patch = useCallback(
     (value: Partial<Settings>) => {
       if (value.quiet !== undefined && value.quiet !== settings.quiet) syncMix(value.quiet);
+      if (value.monitor) setMonitorError(false);
       set((s) => updateSettings(s, value));
     },
     [settings.quiet, syncMix]
@@ -75,15 +79,24 @@ function Concert({
     loading(true);
     setEntered(false);
     fail(false);
+    setMonitorError(false);
     play(false);
     display(0);
+    let lastDisplay = -1;
     const instance = mountConcert(host.current!, song, initial.current, {
       capabilities: setCapabilities,
+      monitorError: () => {
+        setMonitorError(true);
+        set((s) => ({ ...s, monitor: false }));
+      },
       state: (w, bad) => {
         loading(w);
         fail(bad);
       },
       time: (value, on) => {
+        // Keep React off the per-frame animation path. Seeks and pause stay exact.
+        if (on && Math.abs(value - lastDisplay) < 1 / 12) return;
+        lastDisplay = value;
         if (!held.current) display(value);
         play(on);
       },
@@ -114,7 +127,7 @@ function Concert({
   }
   return (
     <section className="mv-concert">
-      <MVToolbar song={song} back={() => back(settings)} />
+      <MVToolbar song={song} back={back} />
       <div className="mv-grid">
         <PlayerViewport>
           <div ref={stage} className="mv-screen">
@@ -145,6 +158,8 @@ function Concert({
             )}
             <MVControls
               stage={stage}
+              songId={song.id}
+              screenshot={() => engine.current!.screenshot()}
               playing={playing}
               toggle={toggle}
               disabled={!entered || !total || failed || (waiting && !held.current)}
@@ -184,6 +199,7 @@ function Concert({
             patch={patch}
             capabilities={capabilities}
           />
+          {monitorError && <p role="status">{t('大屏视频加载失败，可重新开启')}</p>}
           <h2>{t('成员与服装')}</h2>
           <Members settings={settings} patch={patch} models={models} slot={slot} pick={pick} />
         </aside>
@@ -197,7 +213,8 @@ type Library = { songs: Song[]; stages: Venue[] };
 export default function MusicVideo({ characters }: { characters: Character[] }) {
   useLocale();
   const [query, change] = useSearchParams();
-  const [presets, save] = useState<Record<string, Settings>>({});
+  const { tier } = useSite();
+  const [draft, save] = useState<{ id: string; settings: Settings; tier: string }>();
   const [requested, request] = useState<string>();
   const [category, filter] = useState<CategoryFilter>('all');
   const [selectedId, select] = useState(query.get('song') ?? '');
@@ -243,13 +260,9 @@ export default function MusicVideo({ characters }: { characters: Character[] }) 
   }, [current?.id]);
   useEffect(() => {
     if (!current) request(undefined);
+    else save(undefined); // A selection is consumed once, including browser Back.
   }, [current]);
-  if (!library)
-    return (
-      <div className="mv-page" role="status">
-        {t('加载中…')}
-      </div>
-    );
+  if (!library || (!models && library.songs.length > 0)) return <PageLoading />;
   const { songs, stages } = library;
   const song = current ?? songs.find((s) => s.id === selectedId) ?? songs[0];
   if (!song)
@@ -271,7 +284,7 @@ export default function MusicVideo({ characters }: { characters: Character[] }) 
     change({}, { replace: true });
   };
   const autoPlay = requested === song.id;
-  const settings = ready ? (presets[song.id] ?? defaults(song, models, venues)) : undefined;
+  const settings = ready ? (draft?.id === song.id && draft.tier === tier ? draft.settings : defaults(song, models, venues, tier)) : undefined;
   const quiet = !!song.quietVersion && requestedId === song.quietVersion.id;
   return (
     <div ref={page} className="mv-page">
@@ -282,10 +295,10 @@ export default function MusicVideo({ characters }: { characters: Character[] }) 
           song={song}
           category={category}
           filter={filter}
-          select={(s) => select(s.id)}
+          select={(s) => { save(undefined); select(s.id); }}
           models={models}
           settings={settings}
-          save={(next) => save((old) => ({ ...old, [song.id]: next }))}
+          save={(settings) => save({ id: song.id, settings, tier })}
           open={() => {
             request(song.id);
             change({ song: settings?.quiet && song.quietVersion ? song.quietVersion.id : song.id });
@@ -305,10 +318,7 @@ export default function MusicVideo({ characters }: { characters: Character[] }) 
           syncMix={(off) =>
             change({ song: off && song.quietVersion ? song.quietVersion.id : song.id }, { replace: true })
           }
-          back={(settings) => {
-            save((old) => ({ ...old, [song.id]: settings }));
-            back();
-          }}
+          back={back}
         />
       ) : (
         <div role="alert" className="empty">

@@ -1,14 +1,15 @@
 # 使用 Docker 运行资源更新器
 
-镜像 `dreamgallery/hoshimi-r2-updater:cf1` 适用于 `linux/amd64`。容器无需开放端口。
+镜像 `dreamgallery/hoshimi-r2-updater:cf2` 适用于 `linux/amd64`。容器无需开放端口。
 
 1. 将本目录的 `docker-compose.yaml` 放入部署目录。将[配置模板](../.env.r2.example)复制为同目录的 `.env.r2.local`，按[部署教程](../../docs/cloudflare-deployment.md)填写。
 2. 在部署目录解压可信的 [WebGL 输入包](../../docs/indexer.md#webgl-输入)，确认 `replay-inputs/kit.json` 可读。Compose 会以只读方式挂载此目录。
-3. 在部署目录拉取镜像并预检。预检从上游同步资源，生成网站文件和索引，不连接 R2。
+3. 在部署目录拉取镜像，校验输入包，再执行预检。预检从上游同步资源，生成网站文件和索引，不连接 R2。
 
 ```sh
 chmod 600 .env.r2.local
 docker compose pull updater
+docker compose run --rm updater python -m index.replay_kit --verify /runtime/replay-inputs
 docker compose run --rm updater python -m index.runtime --prepare-only
 ```
 

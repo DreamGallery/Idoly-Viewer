@@ -122,7 +122,7 @@ export function ResourceProgress({ placement, compact = false, ready = false, va
             </b>
           </span>
           <span className="mv-meter-track" aria-hidden="true">
-            <span style={fill} />
+            <span style={{ width: value + '%' }} />
           </span>
         </>
       ) : (

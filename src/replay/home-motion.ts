@@ -40,71 +40,52 @@ type Playback = {
   additiveBase?: string;
   voiceTime?: number;
   transition?: number;
-  hold?: number;
   onEnd?: () => void;
 };
-type Cue = { id: string; key: string; motion: string; expression?: string; start: number; offset: number };
-function facial(cue: Cue, duration: number) {
-  return {
-    motion: cue.expression || cue.motion,
-    explicit: !!cue.expression,
-    start: cue.start,
-    offset: cue.offset,
-    duration,
-    ease: 'OutQuad',
-  };
-}
+type Pose = { body?: Sample; face?: Sample };
 
-// The non-ADV actor controller keeps separate clocks for the rig, current
-// action, baseAdditive and blink. None of them is the voice playback head.
+// Both fitting and HomeTalk can be interrupted while the previous two clips
+// are still blending. Capture the pose actually sent to the rig, including
+// fingers, additive gestures and the separate face clock. Never chain clips.
 export function homePlayer(random = Math.random) {
-  let time = 0;
-  let current: Cue | undefined, previous: Cue | undefined;
-  let weight = 0,
-    idleTime = 0,
-    slot = 0;
-  let untilBlink = blinkInterval(random),
-    blink = blinkDuration;
+  const lead = 30 / 60;
+  let actorId = '', key = '', motion = '';
+  let clock = lead, start = lead, offset = 0;
+  let last: Pose = {}, from: Pose | undefined;
+  let weight = 0, idleTime = 0, slot = 0;
+  let untilBlink = blinkInterval(random), blink = blinkDuration;
   let ended = false;
   return (frame: Frame, clip: Clip, delta: number, playback: Playback): Frame => {
     const actor = frame.actors[0];
-    // The gesture clip supplies duration and progress, while the base pose
-    // supplies the rig and both endpoints of the ordinary motion blend.
-    const motion = playback.additiveBase ?? actor.motion;
-    if (!motion) return frame;
-    const loop = motion.endsWith('_lp');
+    if (!actor.motion) return frame;
     const duration = (clip.frames.length - 1) / clip.rate;
-    let dt = playback.running && !playback.still ? delta : 0;
-    if (!current || current.id !== actor.id || current.key !== playback.key || current.motion !== motion) {
-      const cut = playback.arrival || playback.still || !playback.running || current?.id !== actor.id;
-      previous = cut ? undefined : current;
-      current = {
-        id: actor.id,
-        key: playback.key,
-        motion,
-        start: time,
-        offset: playback.settled ? duration : 0,
-      };
-      if (!previous) {
-        weight = 0;
+    const changed = actorId !== actor.id || key !== playback.key || motion !== actor.motion;
+    const reset = actorId !== actor.id || (changed && playback.arrival);
+    if (changed) {
+      actorId = actor.id;
+      key = playback.key;
+      motion = actor.motion;
+      if (reset) {
+        clock = lead;
+        weight = idleTime = 0;
         blink = blinkDuration;
-        if (cut) idleTime = 0;
+        last = {};
       }
+      start = clock;
+      offset = playback.settled ? duration : 0;
+      from = reset || playback.still ? undefined : last;
       ended = false;
-      dt = 0;
     }
-    const cue = current;
-    cue.expression = actor.expression;
-    // Buffering a voice must not consume the accompanying gesture. Once
-    // speech stops, continue on the rig clock even if the clip is longer.
-    if (playback.running && playback.voiceTime !== undefined && !playback.arrival) {
-      dt = Math.max(0, playback.voiceTime - (time - cue.start));
-    }
-    time += dt;
-    const since = time - cue.start;
-    const elapsed = since + cue.offset;
-    const finished = !loop && elapsed >= Math.max(duration, playback.hold ?? 0) - 1e-7;
-    if (finished && playback.onEnd && !ended) {
+    // Audio may buffer or jump after a stall. The rig clock must stay
+    // continuous to avoid resetting the hair and sleeve simulations.
+    const buffering = !playback.arrival && playback.voiceTime === 0;
+    const dt = playback.running && !playback.still && !changed && !buffering ? delta : 0;
+    clock += dt;
+    const age = clock - start;
+    const elapsed = age + offset;
+    const loop = motion.endsWith('_lp');
+    const finished = !loop && elapsed >= duration - 1e-7;
+    if (finished && playback.onEnd && !ended && playback.running) {
       ended = true;
       playback.onEnd();
     }
@@ -119,105 +100,40 @@ export function homePlayer(random = Math.random) {
       blink = 0;
       untilBlink = blinkInterval(random);
     }
-    const transition = playback.transition ?? 0.5;
-    if (since >= transition) previous = undefined;
+
+    // A manually chosen action holds its final key and keeps breathing.
+    // Only touch reactions request a return to the fitting room idle.
     const animated: Actor = {
       ...actor,
-      motion,
+      motion: playback.additiveBase ?? motion,
       elapsed,
-      previous: previous && {
-        motion: previous.motion,
-        elapsed: time - previous.start + previous.offset,
-        mix: actionMix('OutQuad', Math.max(0, since) / transition),
-      },
-      idleSlot: weight ? slot : undefined,
+      idleSlot: weight && !playback.still ? slot : undefined,
       idleElapsed: idleTime,
-      idleWeight: weight,
-      blinkPhase: blink < blinkDuration ? blink / blinkDuration : undefined,
+      idleWeight: playback.still ? 0 : weight,
+      blinkPhase: !playback.still && blink < blinkDuration ? blink / blinkDuration : undefined,
     };
-    if (playback.additiveBase && actor.motion) animated.additive = { motion: actor.motion, elapsed };
-    if (previous && since < 0.22) {
-      // The target can be the last key of a start clip. Keep the fade on
-      // the transition clock, independent of its offset in that clip.
-      animated.faceCue = { ...facial(cue, 0.22), previous: facial(previous, 0) };
-    }
+    if (playback.additiveBase) animated.additive = { motion, elapsed };
     if (actor.prop) {
-      // Detached phone keys park the grip far outside the portrait.
       const grip = sample(clip, elapsed, loop)?.hand;
       animated.hideProp = !grip || Math.hypot(...grip.slice(0, 3)) >= 0.12;
     }
-    return { ...frame, time, actors: [animated] };
-  };
-}
-
-type TalkPlayback = Pick<Playback, 'key' | 'running' | 'arrival' | 'settled' | 'voiceTime'> & {
-  standby?: string;
-};
-type TalkPose = { body?: Sample; face?: Sample };
-
-// HomeTalk permits the next page while a previous gesture is still blending.
-// Keep just the two sampled layers at the interruption, never a chain of clips.
-export function talkPlayer(random = Math.random) {
-  const advance = homePlayer(random);
-  const lead = 30 / 60;
-  let actorId = '',
-    key = '',
-    clock = lead,
-    start = lead;
-  let resting = false;
-  let last: TalkPose = {},
-    from: TalkPose | undefined;
-  return (frame: Frame, clip: Clip, delta: number, playback: TalkPlayback): Frame => {
-    const actor = frame.actors[0];
-    if (!actor.motion) return frame;
-    const changed = actorId !== actor.id || key !== playback.key;
-    const reset = actorId !== actor.id || (changed && playback.arrival);
-    // Audio can start late or jump ahead after a stall. The rig must advance
-    // continuously, or its time discontinuity will reset hair and sleeve springs.
-    const buffering = !playback.arrival && playback.voiceTime === 0;
-    const dt = playback.running && !changed && !buffering ? Math.min(0.1, delta) : 0;
-    clock = reset ? lead : clock + dt;
-    const animated = advance(frame, clip, dt, { ...playback, transition: 0, voiceTime: undefined }).actors[0];
-    if (changed) {
-      actorId = actor.id;
-      key = playback.key;
-      resting = false;
-      start = clock;
-      from = reset ? undefined : last;
-    }
-    // During a long line the last gesture keeps breathing. Once the voice
-    // and action both finish, ease the body home without erasing the expression.
-    const { standby } = playback;
-    if (standby && standby !== actor.motion) {
-      const finished = (animated.elapsed ?? 0) >= (clip.frames.length - 1) / clip.rate - 1e-7;
-      if (!resting && finished && dt > 0 && playback.voiceTime === undefined) {
-        resting = true;
-        start = clock;
-        from = last;
-      }
-      if (resting) {
-        animated.expression ??= actor.motion;
-        animated.motion = standby;
-      }
-    }
-    const age = clock - start;
-    if (age >= 0.5) from = undefined;
+    const transition = playback.transition ?? 0.5;
+    if (age >= transition) from = undefined;
     const source = from;
-    const ease = resting ? 'InOutSine' : 'OutQuad';
-    const pose: TalkPose = reset ? {} : { ...last };
+    const pose: Pose = { ...last };
     last = pose;
     const live = {
       ...animated,
-      [mixLivePose](layer: keyof TalkPose, value: Sample) {
-        const duration = layer === 'body' ? 0.5 : 0.22;
-        const mix = actionMix(ease, Math.min(1, age / duration));
+      [mixLivePose](layer: keyof Pose, value: Sample) {
+        const seconds = layer === 'body' ? transition : 0.22;
+        const mix = actionMix('OutQuad', Math.min(1, age / seconds));
         const result = blendSample(source?.[layer], value, mix);
         pose[layer] = result;
         return result;
       },
     };
-    // Reuse motionHistory's seek handling for a half-second of frozen opening
-    // pose. Once presented, identical timestamps produce zero further substeps.
+    // Warm the spring simulation on the frozen first pose, without
+    // advancing the gesture or audio during model loading.
     const sampleAt = clock === lead ? (time: number) => ({ ...frame, time, actors: [animated] }) : undefined;
     return { ...frame, time: clock, actors: [live], sampleAt };
   };

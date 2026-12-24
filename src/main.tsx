@@ -10,6 +10,18 @@ import "./styles/select.css";
 import "./styles/panel-layout.css";
 import "./motion/site-motion.css";
 
+// A dialog can receive keyboard-style focus after a pointer activates it.
+// Distinguish touch from mouse hover, and restore keyboard feedback on Tab.
+const root = document.documentElement;
+if (matchMedia('(pointer: coarse)').matches) root.dataset.pointerInput = 'touch';
+document.addEventListener('pointerdown', event => {
+  const kind = event.pointerType === 'mouse' ? 'mouse' : 'touch';
+  if (root.dataset.pointerInput !== kind) root.dataset.pointerInput = kind;
+}, true);
+document.addEventListener('keydown', event => {
+  if (!event.metaKey && !event.altKey && !event.ctrlKey) delete root.dataset.pointerInput;
+}, true);
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>

@@ -1,6 +1,42 @@
 import type { Messages } from './types';
 
 export default {
+  "全站设置": ["サイト設定", "全站設定", "Site settings", "사이트 설정"],
+  "3D 功能": ["3D機能", "3D 功能", "3D features", "3D 기능"],
+  "默认画质": ["標準画質", "預設畫質", "Default quality", "기본 화질"],
+  "低": ["低", "低", "Low", "낮음"],
+  "中": ["中", "中", "Medium", "보통"],
+  "高": ["高", "高", "High", "높음"],
+  "极致": ["最高", "極致", "Ultra", "최고"],
+  "进入网站": ["サイトを見る", "進入網站", "Explore", "둘러보기"],
+  "前往设置": ["設定を開く", "前往設定", "Open settings", "설정 열기"],
+  "欢迎来到星见事务所": ["星見プロダクションへ\u200bようこそ", "歡迎來到星見事務所", "Welcome to Hoshimi Production", "호시미 프로덕션에 오신 것을 환영합니다"],
+  "本站是{game}的非官方剧情预览与翻译协作网站。": [
+    "当サイトは{game}のストーリーを閲覧し、共同で翻訳できる非公式サイトです。",
+    "本站是{game}的非官方劇情預覽與翻譯協作網站。",
+    "This is an unofficial site for previewing {game} stories and working together on translations.",
+    "이곳은 {game}의 스토리를 미리 보고 함께 번역할 수 있는 비공식 사이트입니다."
+  ],
+  "角色与剧情": ["キャラクターとストーリー", "角色與劇情", "Characters and stories", "캐릭터와 스토리"],
+  "可以查看角色资料，浏览剧情和消息，或是接听偶像拨打的电话。": [
+    "プロフィールを見たり、ストーリーやメッセージを読んだり、アイドルからの電話に出たりできます。",
+    "可以查看角色資料，瀏覽劇情和訊息，或是接聽偶像打來的電話。",
+    "Explore character profiles, read stories and messages, and take calls from the idols.",
+    "캐릭터 프로필을 확인하고 스토리와 메시지를 읽거나 아이돌에게 걸려 온 전화를 받아 보세요."
+  ],
+  "欢迎申请翻译仓库编辑权限，参与简体中文本地化工作。": [
+    "簡体字中国語へのローカライズに参加したい方は、翻訳用リポジトリの編集権限を申請してください。",
+    "歡迎申請翻譯儲存庫編輯權限，參與簡體中文在地化工作。",
+    "Request edit access to the translation repository to help localize the game into Simplified Chinese.",
+    "중국어 간체 현지화에 참여하려면 번역 저장소 편집 권한을 신청해 주세요."
+  ],
+  "模型、剧情预览、HomeTalk 和 LIVE": ["モデル、ストーリー再生、HomeTalk、LIVE", "模型、劇情預覽、HomeTalk 和 LIVE", "Models, story playback, HomeTalk and LIVE", "모델, 스토리 미리보기, HomeTalk 및 LIVE"],
+  "尚处于试验阶段。如需体验，可在侧边栏的 SETTINGS 中开启。": [
+    "現在、試験運用中です。サイドメニューの SETTINGS で有効にできます。",
+    "目前仍在試驗階段。如需體驗，可在側邊欄的 SETTINGS 中開啟。",
+    "These features are experimental. To try them, open SETTINGS in the sidebar and turn on 3D.",
+    "아직 실험 단계입니다. 사이드바의 SETTINGS에서 3D 기능을 켜고 사용해 보세요."
+  ],
   "星见事务所": ["星見プロダクション", "星見事務所", "Hoshimi Production", "호시미 프로덕션"],
   "界面语言": ["表示言語", "介面語言", "Language", "표시 언어"],
   "偶像荣耀角色名簿、剧情目录与翻译协作": ["IDOLY PRIDEのアイドル名鑑・ストーリー・翻訳作業", "偶像榮耀角色名簿、劇情目錄與翻譯協作", "IDOLY PRIDE idol roster, story archive and translation workspace", "IDOLY PRIDE 아이돌 명부, 스토리 목록 및 번역 협업"],
@@ -17,7 +53,7 @@ export default {
   "组合剧情": ["グループストーリー", "團體劇情", "Group Story", "그룹 스토리"],
   "卡牌剧情": ["カードストーリー", "卡牌劇情", "Card Story", "카드 스토리"],
   "活动剧情": ["イベントストーリー", "活動劇情", "Event Story", "이벤트 스토리"],
-  "羁绊剧情": ["絆ストーリー", "羈絆劇情", "Bond Story", "인연 스토리"],
+  "交流剧情": ["交流ストーリー", "交流劇情", "Interaction Story", "교류 스토리"],
   "生日剧情": ["誕生日ストーリー", "生日劇情", "Birthday Story", "생일 스토리"],
   "剧情资源正在准备，完成后将自动载入。": ["ストーリーを準備しています。完了すると自動で表示します。", "劇情資源準備中，完成後將自動載入。", "Preparing stories. They will load automatically.", "스토리를 준비 중입니다. 완료되면 자동으로 표시됩니다."],
   "无法载入剧情目录与分组索引": ["ストーリー一覧を読み込めませんでした", "無法載入劇情目錄與分組索引", "Couldn’t load the story index.", "스토리 목록을 불러올 수 없습니다."],

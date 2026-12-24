@@ -38,7 +38,7 @@ export function buildStorySearchIndex(catalog: Catalog | null, directory: Direct
     const entry = directory.stories[story.id];
     if (!entry?.indexVisible) continue;
     const category = story.category === 'love' ? 'event' : story.category;
-    const characters = ['bond', 'card', 'hbd'].includes(story.category)
+    const characters = !story.activity && ['bond', 'card', 'hbd'].includes(story.category)
       ? [story.id.split('_')[story.category === 'hbd' ? 3 : 2]] : story.characters;
     const bucket = index.get(category) || [];
     bucket.push({

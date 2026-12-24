@@ -3,7 +3,7 @@
   border:1px solid var(--roster-rule);border-radius:9px;
   background:var(--roster-surface);color:var(--roster-ink);padding:6px 13px;
 }
-.roster-choose-group>span {font-size:.78rem;color:var(--roster-muted)}
+.roster-choose-group>span {font-size:13px;color:var(--roster-muted)}
 .roster-choose-group>strong {min-width:0;font-size:.88rem;overflow-wrap:anywhere}
 .roster-choose-group>svg {flex:none;color:var(--roster-accent)}
 .roster-group-dialog {

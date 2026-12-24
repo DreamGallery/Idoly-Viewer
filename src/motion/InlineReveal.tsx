@@ -6,8 +6,7 @@ type Props = {
   children: ReactNode | (() => ReactNode);
 };
 
-// Keep the outgoing rows only while their height is shrinking. Directory branches
-// can defer building their descendants until the first open.
+// Keep outgoing rows mounted only while their height is shrinking.
 export default function InlineReveal({ id, open, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [retained, setRetained] = useState(open);

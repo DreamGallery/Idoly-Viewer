@@ -1,13 +1,29 @@
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from index.build import voice_links, timing, event_sort_time, birthday_group_label, birthday_photos, card_cover_reference, story_part_cover
 from index.card_traits import card_traits, is_birthday_card
 from index.translation_status import translation_status
 from index.exclusions import confirmed_exclusions
 from index.index_visibility import is_indexed_story
+from vendor.hoshimi.src import adv_csv
 
 ROOT=Path(__file__).resolve().parents[1]
+
+class ScriptIdentityTest(unittest.TestCase):
+    def test_love_speaker_is_a_portrait_key_but_dialogue_is_translated(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            for script, speaker in [('adv_love_2305_01_01', '琴乃'), ('adv_main_01_01_01', '琴音')]:
+                with self.subTest(script=script):
+                    source = root / (script + '.txt')
+                    source.write_text('[message name=琴乃 text=おはよう]\n', encoding='utf-8')
+                    csv, output = root / 'translation.csv', root / 'merged.txt'
+                    adv_csv.export_file(source, csv)
+                    adv_csv.merge_file(source, csv, output, {'琴乃': '琴音', 'おはよう': '早安'})
+                    self.assertEqual(output.read_text(encoding='utf-8'),
+                                     f'[message name={speaker} text=早安]\n')
 
 class BirthdayLabelTest(unittest.TestCase):
     def test_same_sequence_can_mean_different_years(self):
@@ -181,10 +197,38 @@ class DirectorySnapshotTest(unittest.TestCase):
         self.assertEqual(self.nodes['ex-st-part-limited-23-0528-01']['sortTime'],event_sort_time(['adv_event_2206_01_01']))
         for parent in ['event:normal','event:love']:
             for key in self.nodes[parent]['children']:
-                if key not in ['event:cmn','event:excursion']:
-                    self.assertIsInstance(self.nodes[key]['sortTime'],int,key)
-        self.assertIsNone(self.nodes['event:cmn']['sortTime'])
-        self.assertIsNone(self.nodes['event:excursion']['sortTime'])
+                self.assertIsInstance(self.nodes[key]['sortTime'],int,key)
+        for key in ('bond:excursion','event:surprise'):
+            self.assertNotIn('sortTime', self.nodes[key])
+
+    def test_outings_and_camp_surprises_follow_the_idol_order_with_distinct_titles(self):
+        stories = {s['id']: s for s in self.catalog['stories']}
+        updates = {r['script_id']: r for r in json.loads((ROOT/'public/data/updates.json').read_text())['items']}
+        actors = [key.split(':')[1] for key in self.nodes['bond']['children'] if key != 'bond:excursion']
+        for parent, pattern, size in [('bond:excursion', 'excursion_{}_01_{:02}', 5),
+                                      ('event:surprise', 'cmn_{}_{:02}_01', 3)]:
+            root, kind = parent.split(':')
+            self.assertEqual(self.nodes[parent]['parent'],root)
+            self.assertEqual(self.nodes[parent]['children'],[parent + ':' + actor for actor in actors])
+            for actor in actors:
+                key = parent + ':' + actor
+                ids = ['adv_event_' + pattern.format(actor,i) for i in range(1,size+1)]
+                self.assertEqual(self.nodes[key]['stories'], ids)
+                self.assertEqual(len({stories[sid]['title'] for sid in ids}), size)
+                for i,sid in enumerate(ids,1):
+                    story = stories[sid]
+                    self.assertEqual(story['activity']['kind'],kind)
+                    self.assertEqual(story['activity']['episode'],i)
+                    self.assertNotIn('adv_event_', story['title'])
+                    self.assertTrue(story['path'].startswith('event/'))
+                    self.assertEqual(story['characters'],[actor])
+                    self.assertTrue(self.directory['stories'][sid]['indexVisible'])
+                    self.assertEqual(updates[sid]['category_id'],root)
+                    self.assertEqual(updates[sid]['group_id'],key)
+                    self.assertFalse(updates[sid]['pending'])
+        self.assertEqual(stories['adv_event_excursion_ktn_01_03']['activity']['placeId'],'ex-pool')
+        self.assertNotIn('placeId',stories['adv_event_excursion_ktn_01_05']['activity'])
+        self.assertEqual(stories['adv_event_cmn_ngs_03_01']['title'],'伊吹渚 · サプライズ 3')
 
     def test_short_csv_is_excluded(self):
         self.assertFalse(any(sid.endswith('_short') for sid in self.directory['stories']))
@@ -256,7 +300,8 @@ class DirectorySnapshotTest(unittest.TestCase):
             self.assertTrue(n['count']>0)
         stories=self.catalog['stories']
         self.assertEqual(sum(self.nodes[k]['count'] for k in self.directory['roots']),len(stories))
-        self.assertEqual(self.nodes['event:normal']['count'],sum(s['category']=='event' for s in stories)-2)
+        self.assertEqual(self.nodes['event:normal']['count']+self.nodes['event:surprise']['count'],
+                         sum(s['category']=='event' for s in stories)-2)
         self.assertEqual(self.nodes['event:love']['count'],sum(s['category']=='love' for s in stories)+2)
 
     def test_evolving_cards_keep_both_forms_and_movies_in_one_group(self):
@@ -309,11 +354,13 @@ class DirectorySnapshotTest(unittest.TestCase):
 
     def test_bond_groups_use_game_communication_covers_and_keep_update_artwork(self):
         plan = json.loads((ROOT/'public/data/media-plan.json').read_text())
-        group_ids = set(self.nodes['bond']['children'])
+        group_ids = set(self.nodes['bond']['children']) - {'bond:excursion'}
+        for key in ('bond:excursion','event:surprise'):
+            group_ids.update(self.nodes[key]['children'])
         self.assertEqual(group_ids, {key for key, node in self.nodes.items() if node.get('communicationCover')})
         for key in group_ids:
             node = self.nodes[key]
-            name = 'img_chr_thumb_dress_' + key.removeprefix('bond:')
+            name = 'img_chr_thumb_dress_' + key.rsplit(':',1)[1]
             self.assertEqual(node['communicationCover'], {
                 'asset': name, 'url': '/api/media/image/' + name + '.webp', 'label': node['label'], 'aspect_ratio': 1,
             })

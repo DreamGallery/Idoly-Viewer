@@ -24,6 +24,31 @@ def references(stories):
     return scenes, overlays
 
 
+def foreground_rect(rect):
+    """Resolve the RawImage inside its reference canvas, before the ADV transform."""
+    def axis(key, length):
+        start = rect['m_AnchorMin'][key] * length
+        end = rect['m_AnchorMax'][key] * length
+        delta = rect['m_SizeDelta'][key]
+        center = (start + end - length) / 2 + rect['m_AnchoredPosition'][key]
+        return round(center + (.5 - rect['m_Pivot'][key]) * delta, 5), round((end - start + delta) / length, 8)
+
+    x, width = axis('x', 1920)
+    y, height = axis('y', 1080)
+    if width <= 0 or height <= 0:
+        raise ValueError('Empty foreground image')
+    return {'position': {'x': x, 'y': y}, 'scale': {'x': width, 'y': height}}
+
+
+def foreground(name, path):
+    env = load_bundle(decrypt_bundle(path.read_bytes(), name))
+    raw, = (obj.read() for obj in env.objects if obj.type.name == 'MonoBehaviour'
+            and obj.read().m_Script.read().m_Name == 'RawImage')
+    rect, = (obj for obj in env.objects if obj.type.name == 'RectTransform'
+             and obj.read().m_GameObject.m_PathID == raw.m_GameObject.m_PathID)
+    return foreground_rect(rect.read_typetree())
+
+
 def texture(name, path, destination):
     env = load_bundle(decrypt_bundle(path.read_bytes(), name))
     textures = [o.read() for o in env.objects if o.type.name == 'Texture2D']
@@ -98,12 +123,18 @@ def build(stories, manifest, cache, output, *, rebuild=False, images_only=False)
                 if not name.startswith('env_adv_2d_') and (rebuild or not scene_ready(models / (name + '.json'))):
                     export(root / name, models)
             prepare({n: root / n for n in scenes}, output, merge=True)
+    layouts = {}
     for name in sorted(overlays | {n for n in scenes if n.startswith('env_adv_2d_')}):
         target = models / (name + '.png')
         path = source(name)
+        if name.startswith('fgd_2d_adv_'):
+            layouts[name] = foreground(name, path)
         if (rebuild and (images_only or name in overlays)) or not png_ready(target):
             texture(name, path, target)
             print(name, target.stat().st_size, flush=True)
+    layout_file = output / 'effects/foreground.json'
+    layout_file.parent.mkdir(exist_ok=True)
+    layout_file.write_text(json.dumps(layouts, separators=(',', ':')), encoding='utf-8')
     print(len(scenes), 'backgrounds,', len(overlays), 'overlays')
 
 

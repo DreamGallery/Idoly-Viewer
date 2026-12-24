@@ -7,6 +7,7 @@ import { MVLoading } from '../replay/GameLoading';
 import { usePlayerVolume } from '../replay/usePlayback';
 import { replayAsset } from '../shared/replay-assets';
 import { cover, type Song } from './catalog';
+import { captureMovie } from './screenshot';
 
 type Props = { song: Song; autoPlay: boolean; back: () => void };
 
@@ -79,6 +80,7 @@ export default function MoviePlayer({ song, autoPlay, back }: Props) {
           <div className="mv-surface" onClick={playing ? undefined : toggle}>
             <video
               ref={video}
+              crossOrigin="anonymous"
               aria-label={song.name}
               playsInline
               preload="auto"
@@ -120,6 +122,8 @@ export default function MoviePlayer({ song, autoPlay, back }: Props) {
               )}
               <MVControls
                 stage={stage}
+                screenshot={() => captureMovie(video.current!)}
+                songId={song.id}
                 playing={playing}
                 buffering={waiting}
                 toggle={toggle}

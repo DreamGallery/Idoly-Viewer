@@ -1,0 +1,240 @@
+/* A non-zoomable cover and its title share one activation target. */
+.directory-card-grid > .directory-group { position: relative; }
+.directory-card-grid .animated-card-button { min-height: 40px; }
+@media (pointer: coarse) {
+  .directory-card-grid .animated-card-button, .chapter-picker .chapter-dismiss {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+.directory-group > .directory-group-heading:has([data-cover-action=true]) { position: static; }
+.directory-toggle[data-cover-action=true]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.directory-toggle[data-cover-action=true]:focus-visible::after {
+  outline: 2px solid var(--ring);
+  outline-offset: -3px;
+}
+.directory-toggle[data-cover-action=true]:focus-visible { outline: none; }
+.directory-group-heading > div.directory-toggle:hover { background: transparent; }
+.episode-section h3 {
+  margin: 0;
+  padding: 12px 0;
+  color: var(--secondary-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.chapter-picker {
+  --gutter: clamp(16px, 3vw, 24px);
+  --space: max(14px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --available: calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  color: var(--foreground);
+  background: var(--card);
+  box-shadow: 0 16px 76px #06164726;
+  width: min(584px, 100vw - 2 * var(--space));
+  max-width: none;
+  max-height: none;
+  overflow: clip;
+}
+.chapter-picker[open]:focus { outline: none; }
+.chapter-picker-body {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--available);
+}
+.chapter-picker header {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 18px var(--gutter);
+  border-bottom: 1px solid var(--border);
+}
+.chapter-picker header > div { min-width: 0; }
+.chapter-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  margin-top: 3px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--primary);
+}
+.chapter-context span {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+  font-weight: normal;
+}
+.chapter-picker h2 {
+  margin: 0;
+  font-size: clamp(17px, 2vw, 21px);
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.chapter-dismiss {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 50%;
+  background: var(--secondary);
+  color: var(--foreground);
+}
+.chapter-content, .chapter-episodes {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chapter-content nav, .chapter-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.chapter-scroll { padding: 4px calc(var(--gutter) - 10px) 8px; }
+.chapter-picker .episode-section h3 { padding-inline: 10px; }
+.chapter-picker .directory-story {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 14px;
+  padding: 13px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--foreground);
+  flex-wrap: nowrap;
+}
+.chapter-picker .directory-story-number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--secondary);
+  color: var(--primary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.chapter-picker .directory-story-title { gap: 3px; }
+.chapter-picker .directory-story-title strong { font-size: 15px; line-height: 1.5; }
+.chapter-picker .directory-story-title small { font-size: 13px; line-height: 1.45; }
+.chapter-picker .directory-story-meta {
+  flex-basis: auto;
+  gap: 12px;
+  margin: 0;
+}
+.story-directory .directory-story-meta .status-tag,
+.chapter-picker .directory-story-meta .status-tag {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.chapter-picker .directory-story[aria-current=true],
+.chapter-picker nav button[aria-pressed=true] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.chapter-content nav {
+  padding: 12px;
+  border-right: 1px solid var(--border);
+}
+.chapter-content nav button, .chapter-return {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 13px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.chapter-content nav button { display: grid; grid-template-columns: 1fr auto; row-gap: 4px; }
+.chapter-content nav button small { grid-row: 2; color: var(--muted-foreground); font-size: 13px; }
+.chapter-content nav button svg { grid-column: 2; grid-row: 1 / span 2; }
+.chapter-return { display: none; }
+.chapter-picker :is(button, .chapter-scroll):focus-visible { outline: 2px solid var(--ring); outline-offset: -3px; }
+@media (hover: hover) {
+  .chapter-picker :is(.directory-story, nav button, .chapter-dismiss, .chapter-return):hover {
+    background: var(--secondary);
+    color: var(--primary);
+  }
+}
+@media (min-width: 761px) {
+  .chapter-picker[data-split=true] { width: min(904px, 100vw - 64px); }
+  .chapter-picker[data-split=true] .chapter-content {
+    display: grid;
+    grid-template-columns: minmax(230px, 31%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: min(56dvh, 536px);
+  }
+}
+@media (max-width: 760px) {
+  .chapter-picker[data-split=true][data-selected=false] .chapter-episodes,
+  .chapter-picker[data-split=true][data-selected=true] nav { display: none; }
+  .chapter-picker[data-split=true] .chapter-content { max-height: min(66dvh, 552px); overflow: clip; }
+  .chapter-content nav { border: 0; padding: 8px; }
+  .chapter-content nav button { display: flex; gap: 10px; min-height: 56px; }
+  .chapter-content nav button small { flex: none; margin-left: auto; }
+  .chapter-content nav button svg { flex: none; }
+  .chapter-picker nav button[aria-pressed=true] { background: transparent; color: var(--foreground); }
+  .chapter-return {
+    display: flex;
+    flex: none;
+    min-height: 46px;
+    padding: 10px var(--gutter);
+    border-radius: 0;
+    color: var(--primary);
+    background: var(--secondary);
+  }
+  .chapter-return svg { flex: none; }
+}
+@media (max-width: 520px) {
+  .chapter-picker { border-radius: 17px; }
+  .chapter-picker header { gap: 10px; padding-block: 14px; }
+  .chapter-picker .directory-story { gap: 9px; padding-block: 12px; }
+  .chapter-picker :is(.directory-story-title strong, nav button, .chapter-return) { font-size: 14px; }
+  /* Let the script ID use the space below the status on narrow screens. */
+  .chapter-picker .directory-story:has(.directory-story-number) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 3px;
+  }
+  .chapter-picker .directory-story-number { min-width: 28px; height: 28px; grid-row: 1 / span 2; }
+  .chapter-picker .directory-story-number + .directory-story-title { display: contents; }
+  .chapter-picker .directory-story-title small { grid-area: 2 / 2 / auto / -1; }
+  .chapter-picker .directory-story-meta { grid-area: 1 / 3; }
+}
+@media (max-height: 500px) {
+  .chapter-picker { --available: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .chapter-picker header { padding-block: 8px; }
+  .chapter-picker h2 { font-size: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chapter-picker[data-split=true] .chapter-scroll { animation: chapter-in 180ms ease-out; }
+  .chapter-picker button { transition: color 160ms ease-out, background-color 160ms ease-out; }
+  @keyframes chapter-in {
+    from { opacity: 0; transform: translateY(4px); }
+  }
+}

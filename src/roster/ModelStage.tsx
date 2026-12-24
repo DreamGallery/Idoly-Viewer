@@ -21,6 +21,7 @@ type Props = {
   character: Model['character'];
   outfit: Outfit;
   motion: string;
+  take: number;
   expression?: string;
   prop?: string;
   playing: boolean;
@@ -156,6 +157,7 @@ export default function ModelStage({
   character,
   outfit,
   motion,
+  take,
   expression,
   prop,
   playing,
@@ -188,7 +190,7 @@ export default function ModelStage({
   useEffect(() => {
     const node = audio.current!;
     return () => releaseVoice(node);
-  }, [voiceUrl]);
+  }, [voiceUrl, take]);
   useEffect(() => {
     const node = audio.current!;
     if (!voiceUrl || !playing || !ready) return;
@@ -209,7 +211,7 @@ export default function ModelStage({
       active = false;
       node.pause();
     };
-  }, [voiceUrl, playing, ready]);
+  }, [voiceUrl, take, playing, ready]);
   const scale = { x: 1, y: 1, z: 1 };
   const frame: Frame = {
     studioGrid: true,
@@ -254,17 +256,14 @@ export default function ModelStage({
             orbit.current = reduced.matches ? view : follow(orbit.current, view, dt);
             scene = { ...scene, camera: cameraFor(orbit.current, height) };
             const node = audio.current;
-            const duration = (clip.frames.length - 1) / clip.rate;
-            const voiceDuration = node && Number.isFinite(node.duration) ? node.duration : 0;
             const result = advance(scene, clip, dt, {
-              key: standby ? 'standby' : motion,
+              key: standby ? 'standby' : motion + ':' + take,
               running: playing && ready,
               settled: standby,
               still,
               additiveBase,
               onEnd,
               transition: reaction || standby ? 0.6 : undefined,
-              hold: reaction ? Math.max(duration, voiceDuration + 0.5) + 0.6 : undefined,
             });
             if (voiceUrl && node && node.src && !node.ended && !node.error) {
               result.actors[0].voice = { url: voiceUrl, offset: node.currentTime };

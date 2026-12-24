@@ -106,10 +106,15 @@ public partial class Replay : MonoBehaviour
         public int type;
         public float[] center, size, color0, color1;
     }
+    [Serializable] class DensityFog {
+        public float density, maxAmount, sphereRadius, sphereMaxAmount;
+        public float[] color, spherePosition, sphereColor;
+    }
     [Serializable] class Lighting {
+        public DensityFog fog;
         public Flare[] paraffin;
         public float[] colorFilter;
-        public float temperature, tint, hueShift;
+        public float temperature, tint, hueShift, aberration;
         public float bloomIntensity, bloomThreshold, bloomDiffusion, saturation;
         public float[] lightColor, mainLightAngle, rimAngle, rimColor, shadeColorMultiply, reflectionColor, eyeReflectionColor;
         public float giScale, additiveLightScale, postExposure, contrast, fNumber, maxBlurSpread;
@@ -207,6 +212,7 @@ public partial class Replay : MonoBehaviour
     }
 
     readonly Dictionary<string,Cast> pool = new Dictionary<string,Cast>();
+    readonly List<(Cast cast,float opacity)> actorsInShot = new List<(Cast,float)>();
     readonly Dictionary<string,Texture2D> maps = new Dictionary<string,Texture2D>();
     readonly HashSet<string> pending = new HashSet<string>();
     Material scenery;
@@ -247,6 +253,8 @@ public partial class Replay : MonoBehaviour
     }
 #if UNITY_WEBGL && !UNITY_EDITOR
     [System.Runtime.InteropServices.DllImport("__Internal")]
+    static extern void ReplayUseHostFullscreen();
+    [System.Runtime.InteropServices.DllImport("__Internal")]
     static extern string ReplayResource(string url);
     [System.Runtime.InteropServices.DllImport("__Internal")]
     static extern void ReplayAssets(float loaded, int total);
@@ -258,6 +266,14 @@ public partial class Replay : MonoBehaviour
     static extern void ReplayPresented(double stamp, int width, int height);
     int presentedWidth, presentedHeight;
     double pendingStamp=-1, presentedStamp=-1;
+    int unchangedFrames;
+
+    // The browser drives every animated pose, including dialogue idle motion.
+    // Wake in SendMessage itself: skipped renders don't run WaitForEndOfFrame.
+    void WakeRenderer() {
+        if(unchangedFrames>=3)OnDemandRendering.renderFrameInterval=1;
+        unchangedFrames=0;
+    }
 
     // Count distinct requests only. A large batch discovers its texture
     // dependencies while meshes arrive, including uploads still in the queue.
@@ -302,6 +318,8 @@ public partial class Replay : MonoBehaviour
                 presentedHeight=Screen.height;
                 ReplayPresented(presentedStamp,presentedWidth,presentedHeight);
             }
+            if(pendingStamp>=0 && unchangedFrames<3 && ++unchangedFrames==3)
+                OnDemandRendering.renderFrameInterval=60;
         }
     }
 #endif
@@ -346,6 +364,7 @@ public partial class Replay : MonoBehaviour
         Application.targetFrameRate = 60;
 #if UNITY_WEBGL && !UNITY_EDITOR
         WebGLInput.captureAllKeyboardInput = false;
+        ReplayUseHostFullscreen();
 #endif
     }
 
@@ -484,6 +503,7 @@ public partial class Replay : MonoBehaviour
     void ApplyLighting(Lighting data,bool live)
     {
         currentLighting=data;
+        ApplyFog(data?.fog);
         bool configured=data?.mainLightAngle?.Length==2;
         var key=MainLight(data?.mainLightAngle,data?.mainLightSpace==1,transform.eulerAngles.z);
         Shader.SetGlobalVector("_MatCapMainLight",key);
@@ -1268,6 +1288,9 @@ public partial class Replay : MonoBehaviour
 
     [Preserve] public void Show(string json)
     {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        WakeRenderer();
+#endif
         var f = JsonUtility.FromJson<Frame>(json);
         missing=reflectionMissing || backdropFailed || failedSets.Contains(f.environment??"")
             || incompleteScenes.Contains(f.environment??"");
@@ -1320,7 +1343,7 @@ public partial class Replay : MonoBehaviour
         tint.a=Mathf.Clamp01(f.fade);
         waiting|=PreparePictures(f,tint);
         var breeze=WindForce(f.wind,(float)f.clock);
-        outlines.Clear();
+        actorsInShot.Clear();
         var previousStudioActor=studioActor;
         studioActor=null;
         ++viewNumber;
@@ -1334,6 +1357,7 @@ public partial class Replay : MonoBehaviour
             cast.lastUsed=Time.frameCount;
             if(!cast.ready){waiting|=!cast.failed;missing|=cast.failed;continue;}
             cast.visibleIn=viewNumber;
+            actorsInShot.Add((cast,a.opacity));
             if(failedMaterials.Count>0 && cast.materials.Any(failedMaterials.Contains))missing=true;
             if(f.studio && f.studioGrid)studioActor=cast;
             PlaceRoot(cast.root,a.transform);
@@ -1421,11 +1445,6 @@ public partial class Replay : MonoBehaviour
                 binding.previous=value;
                 binding.skin.SetBlendShapeWeight(binding.index,100*value);
             }
-            foreach(var edge in cast.outlines) {
-                if(!edge.skin.enabled)continue;
-                edge.material.SetFloat("_Opacity",a.opacity);
-                outlines.DrawRenderer(edge.skin,edge.material,edge.submesh,0);
-            }
             if(cast.angleTarget && cast.corrections.Count>0) {
                 var corrections=FaceAngles(cast.angleTarget.rotation,transform.localRotation,cast.angleCurves);
                 foreach(var (skin,index,axis) in cast.corrections)
@@ -1467,6 +1486,10 @@ public partial class Replay : MonoBehaviour
         sceneView=null;
     }
     void OnDestroy(){
+#if UNITY_WEBGL && !UNITY_EDITOR
+        WakeRenderer();
+#endif
+        ReleaseFlareHistory();
         if(lastStoryImage){lastStoryImage.Release();Destroy(lastStoryImage);}
         if(overlay)Destroy(overlay);
         if(saved){saved.Release();Destroy(saved);}

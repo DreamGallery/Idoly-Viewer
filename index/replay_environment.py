@@ -30,11 +30,26 @@ ACTOR_DEFAULTS = {
     'reflectionColor': WHITE, 'eyeReflectionColor': WHITE,
 }
 SHADOW_DEFAULTS = {'shadowStrength': 1, 'shadowOffset': 1, 'shadowMode': 0, 'shadowAngle': [-7, 7]}
+GRADE_DEFAULTS = {
+    'postExposure': 0, 'contrast': 0, 'colorFilter': WHITE, 'hueShift': 0, 'temperature': 0, 'tint': 0,
+    'vignetteColor': [0, 0, 0, 1], 'vignetteCenter': [.5, .5], 'vignetteIntensity': 0,
+    'vignetteSmoothness': .2, 'aberration': 0, 'toneMode': 0,
+}
+FOG_DEFAULTS = {
+    'density': 0, 'maxAmount': 1, 'color': [.5, .6, .7, 1], 'spherePosition': [0, 0, 0],
+    'sphereRadius': 0, 'sphereMaxAmount': 1, 'sphereColor': [1, .9, .7, 1],
+}
 PROFILE_FIELDS = {
     'VLActorParameter': {name: name for name in ACTOR_DEFAULTS},
     'VLActorShadow': {'shadowStrength': 'shadowStrength', 'useOffset': 'shadowOffset',
                       'directionalType': 'shadowMode', 'lightDirectional': 'shadowAngle'},
-    'ColorAdjustments': {'saturation': 'saturation'},
+    'ColorAdjustments': {name: name for name in ('postExposure', 'contrast', 'colorFilter', 'hueShift', 'saturation')},
+    'WhiteBalance': {'temperature': 'temperature', 'tint': 'tint'},
+    'Vignette': {'center': 'vignetteCenter', 'intensity': 'vignetteIntensity',
+                 'smoothness': 'vignetteSmoothness', 'color': 'vignetteColor'},
+    'ChromaticAberration': {'intensity': 'aberration'},
+    'Tonemapping': {'mode': 'toneMode'},
+    'VLDensityFogVolume': {name: name for name in FOG_DEFAULTS},
     'VLBloom': {'intensity': 'bloomIntensity', 'threshold': 'bloomThreshold', 'diffusion': 'bloomDiffusion'},
 }
 
@@ -66,17 +81,18 @@ def compose(profiles):
                 continue
             if kind == 'VLActorShadow' and 'shadowAngle' not in lighting:
                 lighting.update(SHADOW_DEFAULTS)
-            old = lighting[key]
+            target = lighting.setdefault('fog', FOG_DEFAULTS.copy()) if kind == 'VLDensityFogVolume' else lighting
+            old = target.get(key, GRADE_DEFAULTS.get(key))
             value = param['m_Value']
             if isinstance(old, list):
-                axes = 'xy' if len(old) == 2 else 'rgba'
-                lighting[key] = [round(a + (value[k] - a) * weight, 7) for k, a in zip(axes, old)]
-            elif key in ('mainLightSpace', 'shadowMode'):
-                lighting[key] = value
+                axes = {2: 'xy', 3: 'xyz', 4: 'rgba'}[len(old)]
+                target[key] = [round(a + (value[k] - a) * weight, 7) for k, a in zip(axes, old)]
+            elif key in ('mainLightSpace', 'shadowMode', 'toneMode'):
+                target[key] = value
             elif key == 'bloomDiffusion':
-                lighting[key] = int(old + (value - old) * weight)
+                target[key] = int(old + (value - old) * weight)
             else:
-                lighting[key] = round(old + (value - old) * weight, 7)
+                target[key] = round(old + (value - old) * weight, 7)
     lighting['paraffin'] = [flare_settings(flares[k]) for k in sorted(flares) if flares[k]['type']]
     return lighting
 

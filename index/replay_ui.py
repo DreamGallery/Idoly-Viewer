@@ -109,12 +109,32 @@ def export_fonts(folder, output):
         export_webfont(data, output / (name + '.woff2'))
 
 
+def export_templates(apk, root):
+    """Collect the other player-only assets without building a full scene or motion index."""
+    from .message_index import save
+    from .replay_home import choice_button
+    from .replay_loading import export_art
+    from .replay_motion import read_idle
+    from .replay_talk import export
+
+    choice_button(apk, root / 'ui')
+    export_art(apk, root / 'ui')
+    save(root / 'idle.json', read_idle(apk))
+    export(apk, root / 'talk.json')
+
+
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('apk', type=Path)
     cli.add_argument('--output', type=Path, default=Path('.local/replay/ui'))
     cli.add_argument('--localify', type=Path, help='Folder containing local translation font bundles')
+    cli.add_argument('--templates', action='store_true',
+                     help='Also export loading art, HomeTalk choice, idle.json and talk.json for the replay kit')
     args = cli.parse_args()
+    if args.templates and args.output.name != 'ui':
+        cli.error('--templates requires an output directory named ui under the replay root')
     extract(args.apk, args.output)
+    if args.templates:
+        export_templates(args.apk, args.output.parent)
     if args.localify:
         export_fonts(args.localify, args.output)

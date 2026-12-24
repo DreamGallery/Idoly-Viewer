@@ -1,11 +1,13 @@
 // Check every indexed branch against the local replay build without starting a browser.
 import { build } from 'esbuild';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 
 const { outputFiles } = await build({
   stdin: {
-    contents: "export * from './src/replay/timeline'; export * from './src/replay/scene'; export * from './src/replay/episode-plan'; export * from './src/replay/story-live-cast';",
+    contents: "export * from './src/replay/timeline'; export * from './src/replay/scene'; export * from './src/replay/episode-plan'; export * from './src/replay/story-live-cast'; export { matchEnding } from './src/replay/love-route';",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -13,18 +15,38 @@ const { outputFiles } = await build({
   platform: 'node',
   write: false,
 });
-const { compile, sceneCamera, sceneLighting, flarePreset, episodePlan, planScript, actorKey, storyConcert, wholeMovie } = await import(
+const { compile, sceneCamera, sceneLighting, flarePreset, episodePlan, planScript, actorKey, storyConcert, wholeMovie, matchEnding } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 );
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const release = process.env.IDOLY_VERIFY_RELEASE;
 const assets = release ? release + '/replay/' : '.local/replay/';
 const data = release ? release + '/web/data/' : 'public/data/';
-const local = (name) => json(assets + name + '.json');
+const packed = process.argv.includes('--packed');
+if (packed) assert(release, 'Set IDOLY_VERIFY_RELEASE to the prepared release for --packed');
+const exported = release + '/public-export/replay/';
+const published = packed ? json(exported + 'files.json').files : null;
+if (packed) assert(published && typeof published === 'object' && !Array.isArray(published), 'Invalid replay manifest');
+// Only use losslessly packed model, animation and concert data. Voice indexes
+// and fitting data have a different schema after resolving the public URLs.
+function packedPath(file) {
+  if (!published || !/^(?:models|motions|mv)\/(?:[\w-]+\/)*[\w-]+\.json$/.test(file)) return;
+  assert(Object.hasOwn(published, file), 'Missing from replay manifest: ' + file);
+  return exported + file + '.gz';
+}
+function local(name) {
+  const file = name + '.json';
+  const path = packedPath(file);
+  if (!path) return json(assets + file);
+  const bytes = readFileSync(path);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), published[file], file);
+  return JSON.parse(gunzipSync(bytes).toString('utf8'));
+}
 const lights = local('lighting'),
   models = new Set(local('models')),
   motions = new Set(local('motions'));
 const films = local('movies/index');
+const foregrounds = local('effects/foreground');
 const presets = Object.fromEntries(
   Object.entries(local('effects/proflare')).map(([k, v]) => [k, flarePreset(v)])
 );
@@ -37,7 +59,7 @@ const verified = new Set();
 function check(file) {
   if (verified.has(file)) return;
   assert.match(file, /^[\w-]+\/[\w-]+\.(?:json|png|mp4|bundle|flac|ogg|ktx\.gz)$/);
-  assert(statSync(assets + file).size > 0, file);
+  assert(statSync(packedPath(file) ?? assets + file).size > 0, file);
   verified.add(file);
 }
 check('effects/proflare.png');
@@ -49,6 +71,8 @@ for (const id of local('audio-voices')) {
 }
 const files = readdirSync(data + 'stories').filter((f) => /^adv_.*\.json$/.test(f));
 let paths = 0,
+  endingChapters = 0,
+  endingRules = 0,
   samples = 0;
 const sceneKeys = new Set(),
   pictures = new Set(),
@@ -109,6 +133,8 @@ function validateMotion(name, kind, plan) {
   assert(tracks.get(name).includes(kind), name + ': ' + kind);
 }
 function verify({ id, script, rows = [] }, lines = []) {
+  const endings = /^adv_love_[\w-]+$/.test(id) ? local('ui/intro/' + id).endings : undefined;
+  const reached = new Set();
   const clipsByName = new Map(sounds);
   for (const row of lines)
     for (const { label, url } of row.clips) if (api.has(label)) clipsByName.set(label, url);
@@ -146,7 +172,7 @@ function verify({ id, script, rows = [] }, lines = []) {
   }
   for (let mask = 0; mask < 2 ** conditions; mask++) {
     const route = Array.from({ length: conditions }, (_, i) => (mask >> i) & 1);
-    const make = compile(script, rows, new Map(), clipsByName, route, id, presets);
+    const make = compile(script, rows, new Map(), clipsByName, route, id, presets, foregrounds);
     const plan = planScript(episodePlan(), make);
     assert(!plan.missing, id);
     for (const member of plan.cast.values()) {
@@ -172,6 +198,14 @@ function verify({ id, script, rows = [] }, lines = []) {
         return;
       }
       paths++;
+      if (endings) {
+        const rule = matchEnding(endings, answers);
+        // Only some choices are terminal. Other answers continue to a later chapter.
+        if (rule) {
+          assert(rule.name, 'Empty ending name in ' + id);
+          reached.add(rule);
+        }
+      }
       assert(Number.isFinite(tl.duration) && tl.duration > 0);
       for (const sound of tl.sounds) {
         if (sound.url && sound.start <= tl.duration && (sound.actor || sound.end > sound.start))
@@ -212,6 +246,10 @@ function verify({ id, script, rows = [] }, lines = []) {
           );
         for (const p of f.pictures ?? []) {
           assert(plan.images.has(p.name), p.name);
+          if (p.name.startsWith('fgd_')) {
+            assert(foregrounds[p.name] && p.layout?.scale.x > 0 && p.layout.scale.y > 0, p.name);
+            assert(Number.isFinite(p.layout.position.x + p.layout.position.y), p.name);
+          }
           check('models/' + p.name + '.png');
           pictures.add(p.name);
         }
@@ -249,6 +287,11 @@ function verify({ id, script, rows = [] }, lines = []) {
     }
     visit([]);
   }
+  if (endings) {
+    assert.equal(reached.size, endings.length, 'Unreachable ending in ' + id);
+    endingChapters++;
+    endingRules += reached.size;
+  }
 }
 for (const file of files) {
   try {
@@ -279,6 +322,8 @@ for (const sequence of Object.values(films.sequences ?? {})) {
 console.log({
   stories: files.length,
   interactivePaths,
+  endingChapters,
+  endingRules,
   concerts,
   parts: parts.size,
   motions: tracks.size,

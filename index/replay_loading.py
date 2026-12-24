@@ -67,6 +67,12 @@ def cards(stories, translations, episodes, catalog, love=None):
                 by_asset[ref] = (priority, story)
     for entry in catalog:
         script = entry['id']
+        if activity := entry.get('activity'):
+            # These short scenes have no numbered Story episode. The title
+            # already distinguishes the character and the place or take.
+            yield script, dict(category=activity['kind'], title=entry['title'], episode=None,
+                               section='', description='', zh={})
+            continue
         asset = script.removeprefix('adv_')
         row = by_asset.get(asset, by_asset.get(asset.removesuffix('_short')))
         story = row[1] if row else {}
@@ -88,7 +94,7 @@ def cards(stories, translations, episodes, catalog, love=None):
         yield script, info
 
 
-def love_cast(master):
+def love_cast(master, endings=None):
     # Resolve the event's main character even if other speakers have more lines.
     costumes = {c['id']: c['sdAssetId'] for c in read(master / 'Costume.json')}
     by_event = {}
@@ -104,13 +110,19 @@ def love_cast(master):
                 colors.setdefault(info['loveId'], {})[info['name']] = '#' + info['colorCode']
     themes = {item['loveId']: dict(ink='#' + item['advMainColor'], notice='#' + item['noticeColor'])
               for item in read(master / 'LoveColor.json')}
-    return {e['storyId']: dict(outfits=sorted(by_event.get(e['loveId'], set())),
-                               loveColors=dict(actors=colors.get(e['loveId'], {}), **themes.get(e['loveId'], {})),
-                               extra=e['loveId'] == 'love-extra-25-0426')
-            for e in read(master / 'LoveStoryEpisode.json')}
+    cast = {}
+    for episode in read(master / 'LoveStoryEpisode.json'):
+        event = episode['loveId']
+        info = dict(outfits=sorted(by_event.get(event, set())),
+                    loveColors=dict(actors=colors.get(event, {}), **themes.get(event, {})),
+                    extra=event == 'love-extra-25-0426')
+        if endings and (rules := endings.get(episode.get('id'))):
+            info['endings'] = rules
+        cast[episode['storyId']] = info
+    return cast
 
 
-def export_titles(master, translations, data, output):
+def export_titles(master, translations, data, output, endings=None):
     episodes = {}
     groups = read(master / 'EventStory.json') + read(master / 'ExtraStory.json')
     for part in read(master / 'StoryPart.json'):
@@ -122,7 +134,7 @@ def export_titles(master, translations, data, output):
     folder = output / 'intro'
     folder.mkdir(exist_ok=True, parents=True)
     count = 0
-    for key, info in cards(read(master / 'Story.json'), read(translations) if translations else {}, episodes, catalog, love_cast(master)):
+    for key, info in cards(read(master / 'Story.json'), read(translations) if translations else {}, episodes, catalog, love_cast(master, endings)):
         if not re.fullmatch(r'adv_[\w-]+', key):
             raise ValueError('Unexpected script ID')
         save(folder / (key + '.json'), info)

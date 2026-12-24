@@ -10,6 +10,7 @@ import type { Directory } from '../story/StoryDirectory';
 import RosterGroupPicker from './RosterGroupPicker';
 import GroupWordmark from './GroupWordmark';
 import RosterScenery from './RosterScenery';
+import { useSite } from '../shared/site-settings';
 import { replayBase } from '../shared/replay-assets';
 import RosterVoices from './RosterVoices';
 import StagePortrait, { type RosterArt } from './StagePortrait';
@@ -78,8 +79,8 @@ const factKeys = [
 
 export default function CharacterRoster(props: Props) {
   const [params] = useSearchParams();
-  return replayBase && params.get('view') === 'model'
-    ? <Suspense fallback={null}><ModelPreview characters={props.catalog.characters}/></Suspense>
+  return useSite().threeD && replayBase && params.get('view') === 'model'
+    ? <Suspense fallback={<PageLoading/>}><ModelPreview characters={props.catalog.characters}/></Suspense>
     : <Roster {...props}/>;
 }
 
@@ -93,6 +94,7 @@ function Roster({ catalog, directory, menuOpen }: Props) {
   const [miniFocused, setMiniFocused] = useState(false);
   const reducedMotion = useReducedMotion();
   const phoneLayout = usePhoneLayout();
+  const { threeD } = useSite();
   useEffect(() => {
     if (!phoneLayout) return;
     setMiniOpen(false);
@@ -174,7 +176,7 @@ function Roster({ catalog, directory, menuOpen }: Props) {
     <span className="roster-announcement" role="status" aria-live={rotating ? 'off' : 'polite'} lang="ja">{name}</span>
     <div className="roster-mast">
       <h1>{t('角色名簿')}</h1>
-      {replayBase && <div className="roster-model-actions">
+      {replayBase && (threeD || !phoneLayout) && <div className="roster-model-actions">
         {!phoneLayout && <button className="roster-mini-visibility" type="button"
           aria-label={miniLabel} title={miniLabel}
           onFocus={event => setMiniFocused(event.target.matches(':focus-visible'))}
@@ -183,8 +185,8 @@ function Roster({ catalog, directory, menuOpen }: Props) {
           {miniShown ? <EyeOff size={17} aria-hidden="true"/> : <Eye size={17} aria-hidden="true"/>}
           <span>{miniLabel}</span>
         </button>}
-        <Link className="roster-model-link" to={'/?idol=' + encodeURIComponent(character.id) + '&view=model'}
-          aria-label={t('3D 模型预览')}><Box size={17} aria-hidden="true"/><span>{t('3D 模型')}</span></Link>
+        {threeD && <Link className="roster-model-link" to={'/?idol=' + encodeURIComponent(character.id) + '&view=model'}
+          aria-label={t('3D 模型预览')}><Box size={17} aria-hidden="true"/><span>{t('3D 模型')}</span></Link>}
       </div>}
       {groups.length > 0 && <RosterGroupPicker groups={groups} members={roster} current={character.group}
         openedGroup={openedGroup} onOpenGroup={setOpenedGroup}

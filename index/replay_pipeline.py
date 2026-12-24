@@ -33,7 +33,8 @@ def identity(data, manifest, master_info, kit_id, scripts):
         'scripts': scripts,
         'media': {name: sha(data / 'media' / name) for name in scripts},
         'roster': [c['id'] for c in read(data / 'roster.json')['characters']],
-        'titles': [[s['id'], s['category'], s.get('originalTitle'), s.get('references')]
+        'titles': [[s['id'], s['category'], s.get('originalTitle'), s.get('references'),
+                    s.get('activity'), s.get('title') if s.get('activity') else None]
                    for s in read(data / 'catalog.json')['stories']],
         'movies': [directory['revision'], anchors],
     })
@@ -78,12 +79,12 @@ def sd(master, data, manifest, media, output, workers):
     replay_sd.prepare(Path(), output / 'sd', files=files, catalog=catalog, jobs=workers)
 
 
-def ui(master, data, manifest, media, output):
+def ui(master, data, manifest, media, output, endings=None):
     from . import replay_loading, replay_effects
     from .octo_source import decrypt_bundle
     from .replay_movies import cached
     replay_loading.export_extra(manifest, media, output / 'ui')
-    replay_loading.export_titles(master, None, data, output / 'ui')
+    replay_loading.export_titles(master, None, data, output / 'ui', endings)
     _, flares = replay_effects.references(data / 'stories')
     assets = {row['name']: row for row in manifest['assetBundleList'] if row.get('state') != 4}
 
@@ -123,7 +124,7 @@ def convert(master, data, manifest_path, manifest, media, output, inputs, worker
     cast(master, manifest, media, output)
     replay_story.build(stories, manifest_path, media, output)
     home(master, manifest, manifest_path, media, output)
-    ui(master, data, manifest, media, output)
+    ui(master, data, manifest, media, output, read(inputs / 'kit.json').get('loveEndings'))
     sd(master, data, manifest, media, output, workers)
     print('Replay: extracting original movies, music and sound effects', flush=True)
     replay_movies.prepare(manifest_path, media, master, stories, output, ffmpeg, workers)

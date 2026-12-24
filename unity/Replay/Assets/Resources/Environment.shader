@@ -22,6 +22,7 @@ Shader "Replay/Environment" {
    #pragma vertex vert
    #pragma fragment frag
    #include "UnityCG.cginc"
+   #include "../RoomFog.cginc"
    struct V {
       float4 pos : SV_POSITION;
       float4 uv : TEXCOORD0;
@@ -136,7 +137,7 @@ Shader "Replay/Environment" {
       }
       #endif
       float a=_Transparent>0 ? c.a*_BaseColor.a : 1;
-      return float4((lit+emission)*a,a);
+      return float4(roomFog(lit+emission, -i.toCamera, false)*a,a);
    }
    ENDCG
   }
