@@ -1,6 +1,7 @@
-import type { ChapterVoices } from '../shared/catalog';
 import type { IdolyVoices } from '../story/StoryChapter';
 import type { CsvTextInfo } from './upstream/csv';
+
+export interface ChapterVoices { source_sha256: string | null; lines: { record_index: number; text: string; speaker: string; clips: { url: string; label: string }[] }[] }
 
 export function buildVoiceMap(source: CsvTextInfo | null, sourceHash: string, voices?: ChapterVoices, idolyVoices?: IdolyVoices) {
   const result = new Map<number, ChapterVoices['lines'][number]>();

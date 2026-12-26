@@ -41,8 +41,12 @@ export function useViewerData(home: boolean) {
     async function load() {
       const init = { signal: controller.signal, cache: 'no-cache' as const };
       try {
-        const catalog = await resourceJson<Catalog>('/data/catalog.json?schema=translation-status-v1', init);
-        let directory = await resourceJson<Directory>('/data/directory.json?schema=event-supplements-v2', init);
+        // resourceJson pins both requests to the same published snapshot.
+        const [catalog, index] = await Promise.all([
+          resourceJson<Catalog>('/data/catalog.json?schema=translation-status-v1', init),
+          resourceJson<Directory>('/data/directory.json?schema=event-supplements-v2', init),
+        ]);
+        let directory = index;
         if (replayBase) {
           try {
             const [{ withFilmEpisodes }, { readMovies }] = await Promise.all([

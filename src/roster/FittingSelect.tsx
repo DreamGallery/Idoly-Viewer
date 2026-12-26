@@ -10,6 +10,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search, type LucideIcon } from 'lucide-react';
 import { t } from '../i18n';
+import { activeSlide } from '../motion/entrance';
 import { replayAsset } from '../shared/replay-assets';
 import './fitting-select.css';
 
@@ -121,6 +122,17 @@ export default function FittingSelect({
       });
     }
     position();
+    // A fast tap can open the menu while its panel is still sliding in. The
+    // menu lives outside that panel, so follow the anchor until it settles.
+    const slide = activeSlide(anchor.closest('.mv-panel'));
+    let frame = 0;
+    if (slide) {
+      const follow = () => {
+        position();
+        if (slide.playState === 'running') frame = requestAnimationFrame(follow);
+      };
+      frame = requestAnimationFrame(follow);
+    }
     if (focusSearch.current) {
       focusSearch.current = false;
       list.querySelector('input')?.focus({ preventScroll: true });
@@ -140,6 +152,7 @@ export default function FittingSelect({
     window.addEventListener('scroll', scroll, true);
     document.addEventListener('pointerdown', close, true);
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener('resize', position);
       window.removeEventListener('scroll', scroll, true);
       document.removeEventListener('pointerdown', close, true);
@@ -195,6 +208,7 @@ export default function FittingSelect({
         }
         break;
       case 'Escape':
+        if (!open) return; // Let the next Escape dismiss the containing dialog.
         if (query && e.target instanceof HTMLInputElement) {
           setQuery('');
           setCursor(0);
@@ -237,7 +251,12 @@ export default function FittingSelect({
           aria-controls={open ? id + '-options' : undefined}
           aria-activedescendant={open && items.length ? id + '-' + cursor : undefined}
           disabled={options.length <= 1}
-          onClick={() => setCursor(open ? undefined : selected)}
+          onClick={(event) => {
+            // WebKit does not always focus a button on tap. The combobox
+            // needs the first Escape before the dialog handles the next one.
+            if (!open) event.currentTarget.focus({ preventScroll: true });
+            setCursor(open ? undefined : selected);
+          }}
           onKeyDown={keydown}
           onBlur={(e) => {
             if (!menu.current?.contains(e.relatedTarget)) setCursor(undefined);

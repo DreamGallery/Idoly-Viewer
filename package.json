@@ -30,7 +30,7 @@
     "test:voice": "esbuild src/shared/voice-bank.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outdir=.test-build && node --test .test-build/voice-bank.test.js",
     "test:hometalk": "esbuild src/hometalk/*.test.ts --bundle --platform=node --format=esm --outdir=.test-build/hometalk && node --test .test-build/hometalk/*.test.js",
     "test:mv": "esbuild src/mv/timeline.test.ts src/mv/lighting.test.ts src/mv/screenshot.test.ts --bundle --platform=node --format=esm --outdir=.test-build/mv && node --test .test-build/mv/*.test.js",
-    "test:motion": "esbuild src/motion/page-motion.test.ts --bundle --platform=node --format=esm --packages=external --outfile=.test-build/page-motion.test.js && node --test .test-build/page-motion.test.js"
+    "test:motion": "esbuild src/motion/page-motion.test.ts src/roster/roster-preload.test.ts --bundle --platform=node --format=esm --packages=external --outdir=.test-build && node --test .test-build/motion/page-motion.test.js .test-build/roster/roster-preload.test.js"
   },
   "dependencies": {
     "@ibm/plex-sans": "^1.1.0",
@@ -40,12 +40,13 @@
     "embla-carousel": "^8.6.0",
     "embla-carousel-wheel-gestures": "^8.1.0",
     "fflate": "^0.8.3",
-    "i18next": "^25.10.10",
+    "i18next": "^26.7.2",
     "lucide-react": "^0.344.0",
-    "papaparse": "^5.7.0",
+    "motion": "15.0.3",
+    "papaparse": "^5.7.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^7.18.4"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@eslint/js": "^9.9.1",
@@ -56,7 +57,7 @@
     "autoprefixer": "^10.4.18",
     "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
-    "eslint-plugin-react-hooks": "^5.1.0-rc.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.11",
     "globals": "^15.9.0",
     "postcss": "^8.4.35",

@@ -10,6 +10,8 @@ import { MVControls } from '../replay/PlaybackControls';
 import { usePlayerVolume } from '../replay/usePlayback';
 import { useSite } from '../shared/site-settings';
 import PageLoading from '../motion/PageLoading';
+import { liveEntrance, revealVisibleBlocks } from '../motion/entrance';
+import { hasPageTransition } from '../motion/page-motion';
 import type { Model } from '../roster/model-library';
 import { loadModels } from '../roster/load-models';
 import type { Character } from '../shared/idoly-types';
@@ -257,6 +259,9 @@ export default function MusicVideo({ characters }: { characters: Character[] }) 
     // The picker and player share the path, but scroll in different containers by viewport.
     page.current?.scrollTo({ top: 0, behavior: 'instant' });
     window.scrollTo({ top: 0, behavior: 'instant' });
+    if (page.current && !hasPageTransition()) {
+      return revealVisibleBlocks(page.current.querySelectorAll(liveEntrance), 'view');
+    }
   }, [current?.id]);
   useEffect(() => {
     if (!current) request(undefined);

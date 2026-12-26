@@ -136,7 +136,7 @@ export function MVControls({
   volume,
   ...progress
 }: MVProps) {
-  const idle = usePlaybackIdle(stage, playing && !disabled && !buffering, true);
+  const idle = usePlaybackIdle(stage, playing && !buffering, disabled ? 'disabled' : 'click');
   const [shot, setShot] = useState<'busy' | 'failed' | Shot>();
   const preview = typeof shot === 'object' ? shot : undefined;
   const camera = useRef<HTMLButtonElement>(null);
@@ -171,7 +171,7 @@ export function MVControls({
   return (
     <>
       {preview && <ShotPreview key={preview.url} shot={preview} stage={stage} />}
-      <div className="mv-controls" data-idle={idle && !shot}>
+      <div className="mv-controls" data-idle={idle && !shot && !ended} data-playing={playing}>
         <div className="replay-actions">
           <button className="mv-play" aria-label={label} onClick={toggle}>
             {ended ? <RotateCcw /> : playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}

@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { useGameImage, sprites } from './game-ui';
+import { holdPageArtwork } from '../motion/page-motion';
 
 export function GameIcon({ name, className = '' }: { name: string; className?: string }) {
   const url = useGameImage(name);
-  return <span aria-hidden="true" className={`game-ui-icon ${className}`} style={{ maskImage: `url("${url}")`, WebkitMaskImage: `url("${url}")` }} />;
+  return <span aria-hidden="true" className={`game-ui-icon ${className}`} data-page-mask={url} style={{ maskImage: `url("${url}")`, WebkitMaskImage: `url("${url}")` }} />;
 }
 
 const textures = new Map<string, Promise<HTMLImageElement>>();
@@ -54,9 +55,10 @@ export function GameSurface({ name, color, scale = .42, flip = false }: { name: 
         context.fillStyle = color; context.fillRect(0, 0, width, height);
       }
     };
-    void loadTexture(url).then(value => { image = value; draw(); }).catch(() => {});
+    const release = holdPageArtwork();
+    void loadTexture(url).then(value => { image = value; draw(); }).catch(() => {}).finally(release);
     const observer = new ResizeObserver(draw); observer.observe(element);
-    return () => { disposed = true; observer.disconnect(); };
+    return () => { disposed = true; observer.disconnect(); release(); };
   }, [url, asset, color, scale]);
   return <span aria-hidden="true" className="game-sprite-surface" style={{ transform: flip ? 'scaleX(-1)' : undefined }}><canvas ref={canvas} /></span>;
 }

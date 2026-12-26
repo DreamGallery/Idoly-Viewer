@@ -1,7 +1,7 @@
 import { useCallback, useRef, type SyntheticEvent } from 'react';
 import './picker-dialog.css';
 
-export function usePickerDialog(onClosed: () => void) {
+export function usePickerDialog(onClosed: () => void, onClosing?: (dialog: HTMLDialogElement) => void) {
   const ref = useRef<HTMLDialogElement>(null);
   const show = useCallback(() => {
     const dialog = ref.current;
@@ -18,6 +18,7 @@ export function usePickerDialog(onClosed: () => void) {
     dialog.inert = true;
     // A second Escape can trigger a non-cancelable native close during the fade.
     dialog.setAttribute('closedby', 'none');
+    onClosing?.(dialog);
     const finish = () => {
       if (ref.current !== dialog) return;
       if (dialog.open) dialog.close();

@@ -184,7 +184,7 @@
   width: 124px;
   max-width: calc(100% - 42px);
   min-height: 38px;
-  padding-block: 7px;
+  padding-block: 8.5px 5.5px;
   padding-inline-start: 12px;
 }
 .ht-buttons .replay-subtitles:lang(en) {

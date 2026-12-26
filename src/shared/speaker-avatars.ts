@@ -1,19 +1,25 @@
 import { chibiAvatarUrl } from './resource-snapshot';
-import type { Catalog } from './catalog';
+import type { Catalog } from './idoly-types';
 
 export type SpeakerAvatar = { id: string; name: string; aliases: string[]; avatar: string };
 export type ChapterSpeakerAvatar = { row_id: string; speaker: string; text: string; url: string };
 const normalize = (value: string) => value.normalize('NFKC').replace(/\s+/g, '');
 
-export function resolveSpeaker(catalog: Pick<Catalog, 'speaker_avatars' | 'characters'>, name: string) {
-  const speakers = catalog.speaker_avatars || catalog.characters.map(character => ({
-    ...character, aliases: [character.name, character.first_name],
+export function createSpeakerResolver(catalog: Pick<Catalog, 'speakerAvatars' | 'characters'>) {
+  const speakers = catalog.speakerAvatars ?? catalog.characters.map(({ id, name, originalName, image }) => ({
+    id, name, aliases: [name, originalName], avatar: image,
   }));
-  const key = normalize(name);
-  const matches = speakers.filter(speaker => name.includes('{user}')
-    ? speaker.id === 'koh'
-    : speaker.aliases.some(alias => normalize(alias) === key));
-  return matches.length === 1 ? matches[0] : undefined;
+  const players = speakers.filter(speaker => speaker.id === 'koh');
+  const player = players.length === 1 ? players[0] : undefined;
+  const byName = new Map<string, SpeakerAvatar | undefined>();
+  for (const speaker of speakers) {
+    // The same normalized alias may occur twice for one person. Only a
+    // collision between different people makes the thumbnail ambiguous.
+    for (const key of new Set(speaker.aliases.map(normalize))) {
+      if (key) byName.set(key, byName.has(key) ? undefined : speaker);
+    }
+  }
+  return (name: string) => name.includes('{user}') ? player : byName.get(normalize(name));
 }
 
 export function loveSpeakerAvatar(name: string, thumbnail?: string, inHistory = false) {

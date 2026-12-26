@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { Box, ChevronLeft, ChevronRight, Eye, EyeOff, Layers3 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { t, useLocale } from '../i18n';
@@ -13,6 +13,7 @@ import RosterScenery from './RosterScenery';
 import { useSite } from '../shared/site-settings';
 import { replayBase } from '../shared/replay-assets';
 import RosterVoices from './RosterVoices';
+import { nearbyMembers, warmNeighbours } from './roster-preload';
 import StagePortrait, { type RosterArt } from './StagePortrait';
 import './roster.css';
 import './model-entry.css';
@@ -22,6 +23,7 @@ type Props = { catalog: Pick<RosterData, 'characters' | 'groups'>; directory: Di
 const RosterMini = lazy(() => import('./RosterMini'));
 const ModelPreview = lazy(() => import('./ModelPreview'));
 const ROTATION_INTERVAL_MS = 20_000;
+const ROSTER_SWITCH_MS = 600;
 const FIRST_ARTWORK_TIMEOUT_MS = 8_000;
 function mediaPreference(query: string) {
   const media = window.matchMedia(query);
@@ -93,6 +95,7 @@ function Roster({ catalog, directory, menuOpen }: Props) {
   const [miniOpen, setMiniOpen] = useState(false);
   const [miniFocused, setMiniFocused] = useState(false);
   const reducedMotion = useReducedMotion();
+  const switchMs = reducedMotion ? 0 : ROSTER_SWITCH_MS;
   const phoneLayout = usePhoneLayout();
   const { threeD } = useSite();
   useEffect(() => {
@@ -110,6 +113,41 @@ function Roster({ catalog, directory, menuOpen }: Props) {
   const requestedCharacter = roster[index];
   const memberId = requestedCharacter?.id;
   const [displayedId, setDisplayedId] = useState<string>();
+  const neighbours = useMemo(() => !transitioning && memberId === displayedId
+    ? nearbyMembers(roster, index) : [], [transitioning, memberId, displayedId, roster, index]);
+  const warmImages = useRef(new Map<string, HTMLImageElement>());
+  useEffect(() => {
+    if (!neighbours.length) return;
+    const images = warmImages.current;
+    const groups = new Set<string>();
+    const masks = new Set(catalog.groups.map(group => group.emblem));
+    const batches = [requestedCharacter, ...neighbours].map(member => {
+      const arts = portraitArt(member, directory);
+      const art = arts.find(item => item.label === preferredOutfit) || arts[0];
+      const urls = [art?.url, member.signature];
+      if (!groups.has(member.group)) {
+        groups.add(member.group);
+        const group = catalog.groups.find(g => g.id === member.group);
+        urls.push(group?.coverThumb || group?.cover, group?.wordmark, group?.emblem);
+      }
+      return urls.filter((url): url is string => Boolean(url));
+    });
+    const keep = new Set(batches.flat());
+    for (const url of images.keys()) if (!keep.has(url)) images.delete(url);
+    // The active member is already loading at normal priority.
+    return warmNeighbours(batches.slice(1), urls => Promise.allSettled(urls.map(async url => {
+      if (images.has(url)) return;
+      const image = new Image();
+      images.set(url, image);
+      // Match the request mode of the CSS mask used on the stage.
+      if (masks.has(url)) image.crossOrigin = 'anonymous';
+      image.fetchPriority = 'low';
+      image.decoding = 'async';
+      image.src = url;
+      try { await image.decode(); }
+      catch { if (images.get(url) === image) images.delete(url); }
+    })));
+  }, [neighbours, requestedCharacter, directory, preferredOutfit, catalog.groups]);
   const [showProfileWithoutArt, setShowProfileWithoutArt] = useState(false);
   const waitingForArtwork = Boolean(memberId) && !displayedId && !showProfileWithoutArt;
   const requestedGroup = catalog.groups.find(group => group.id === requestedCharacter?.group);
@@ -160,6 +198,7 @@ function Roster({ catalog, directory, menuOpen }: Props) {
   const members = roster.filter(c => c.group === character.group);
   const profile = character.profile;
   const name = originalName(character);
+  const signatures = character.id === memberId ? [character] : [character, requestedCharacter];
   const arts = portraitArt(requestedCharacter, directory);
   const art = arts.find(item => item.label === preferredOutfit) || arts[0];
   const facts = factKeys.filter(([key]) => readable(profile?.[key]));
@@ -171,7 +210,9 @@ function Roster({ catalog, directory, menuOpen }: Props) {
   function step(direction: number) {
     select(roster[(index + roster.length + direction) % roster.length].id);
   }
-  return <div className="character-roster" style={{ '--idol-color': activeColor, '--group-ink': groupInk } as CSSProperties}>
+  return <div className="character-roster" style={{
+    '--idol-color': activeColor, '--group-ink': groupInk, '--roster-switch': `${switchMs}ms`,
+  } as CSSProperties}>
     {waitingForArtwork && <PageLoading/>}
     <span className="roster-announcement" role="status" aria-live={rotating ? 'off' : 'polite'} lang="ja">{name}</span>
     <div className="roster-mast">
@@ -197,15 +238,20 @@ function Roster({ catalog, directory, menuOpen }: Props) {
       onFocus={event => setStageFocused(event.target.matches('.roster-visual, :focus-visible'))}
       onBlur={() => setStageFocused(false)}>
       <div className="roster-stage">
-        <RosterScenery group={group} requestedGroup={requestedGroup} reducedMotion={reducedMotion} onReady={setReadyGroup}/>
-        <StagePortrait art={art} character={requestedCharacter} sceneryReady={readyGroup === requestedGroup || (!displayedId && showProfileWithoutArt)} reducedMotion={reducedMotion} onDisplay={setDisplayedId}/>
-        {group?.emblem && <span aria-hidden="true" className="roster-emblem" style={{ '--emblem-image': `url("${group.emblem}")` } as CSSProperties}/>}
+        <RosterScenery group={group} requestedGroup={requestedGroup} switchMs={switchMs} onReady={setReadyGroup}/>
+        <StagePortrait art={art} character={requestedCharacter} sceneryReady={readyGroup === requestedGroup || (!displayedId && showProfileWithoutArt)} switchMs={switchMs} onDisplay={setDisplayedId}/>
+        {group?.emblem && <span aria-hidden="true" className="roster-emblem" data-page-mask={group.emblem} style={{ '--emblem-image': `url("${group.emblem}")` } as CSSProperties}/>}
         <RosterIdentity catalog={catalog} character={character} group={group}/>
-        <RosterVoices key={character.id} idol={character.id} disabled={character.id !== memberId} onActivity={setVoiceActive}/>
+        <RosterVoices idol={character.id} disabled={character.id !== memberId} onActivity={setVoiceActive}/>
         <div className="roster-stage-foot">
-          {character.signature && <img key={character.id} className="roster-signature" src={character.signature} alt={t('{name}的签名', {name})}
-            decoding="async" onLoad={event => { event.currentTarget.dataset.loaded = ''; }}
-            onError={event => { event.currentTarget.hidden = true; }}/>}
+          {/* Load the next signature alongside its portrait and reveal them together. */}
+          {signatures.map(member => member.signature && <img key={member.id} className="roster-signature"
+            hidden={member.id !== character.id} src={member.signature} alt={t('{name}的签名', {name: originalName(member)})}
+            decoding="async" onLoad={event => {
+              event.currentTarget.dataset.loaded = '';
+              if (member.signature) warmImages.current.set(member.signature, event.currentTarget);
+            }}
+            onError={event => { event.currentTarget.alt = ''; }}/>)}
           {arts.length > 1 && <div className="roster-outfits" role="group" aria-label={t('切换角色服装')}>
             <Layers3 size={15} aria-hidden="true"/>
             {arts.map(item => <button key={item.url} aria-pressed={art?.url === item.url}
@@ -228,8 +274,8 @@ function Roster({ catalog, directory, menuOpen }: Props) {
     </section>
 
     {(description || facts.length > 0) && <section className="roster-details" data-phone={phoneLayout || undefined} aria-label={t('个人资料')}>
-      {replayBase && !phoneLayout && <Suspense fallback={null}>
-        <RosterMini idol={character.id} name={name} reduced={reducedMotion} shown={miniShown}
+      {replayBase && !phoneLayout && <Suspense fallback={<PageLoading artwork/>}>
+        <RosterMini idol={character.id} name={name} reduced={reducedMotion} shown={miniShown} neighbours={neighbours}
           open={miniOpen} onOpen={setMiniOpen} onFocusChange={setMiniFocused}
           onInteract={() => setMiniInteraction(n => n + 1)}/>
       </Suspense>}

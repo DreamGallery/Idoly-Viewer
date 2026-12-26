@@ -1,14 +1,47 @@
 /* Shared controls use the current IDOLY blue/violet palette. */
-:root{--primary:#1428ff;--secondary:#f2f4fb;--secondary-foreground:#4b5878;--accent:#edf0ff;--accent-foreground:#293eb0;--border:#dfe4ef;--input:#dfe4ef;--ring:#1428ff;--muted-foreground:#5e6c84}
-.header-theme button{cursor:pointer}
-:root[data-theme=dark]{
- color-scheme:dark;
- --background:#4e4e4e;--foreground:#e8e8ed;--card:#363638;--card-foreground:#e8e8ed;
- --popover:#404044;--popover-foreground:#e8e8ed;--primary:#a5b3ff;--secondary:#424248;
- --secondary-foreground:#dce3ff;--muted:#252f43;--muted-foreground:#c1cadd;
- --accent:#2b3654;--accent-foreground:#c5cfff;--border:#62626a;--input:#62626a;--ring:#a5b3ff;
- --destructive:#ffb8bd;--night-panel:#363638;--night-raised:#424248;--night-muted:#c3c3d0;--night-accent:#b6bdff;
- background:var(--background);color:var(--foreground);
+:root {
+  --background: #fff;
+  --foreground: #243447;
+  --card: #fff;
+  --popover: #fff;
+  --popover-foreground: #243447;
+  --primary: #1428ff;
+  --secondary: #f2f4fb;
+  --secondary-foreground: #4b5878;
+  --muted: #f3f6f9;
+  --muted-foreground: #5e6c84;
+  --accent: #edf0ff;
+  --accent-foreground: #293eb0;
+  --destructive: #b93849;
+  --border: #dfe4ef;
+  --input: #dfe4ef;
+  --ring: #1428ff;
+  --radius: .5rem;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --background: #4e4e4e;
+  --foreground: #e8e8ed;
+  --card: #363638;
+  --popover: #404044;
+  --popover-foreground: #e8e8ed;
+  --primary: #a5b3ff;
+  --secondary: #424248;
+  --secondary-foreground: #dce3ff;
+  --muted: #252f43;
+  --muted-foreground: #c1cadd;
+  --accent: #2b3654;
+  --accent-foreground: #c5cfff;
+  --border: #62626a;
+  --input: #62626a;
+  --ring: #a5b3ff;
+  --destructive: #ffb8bd;
+  --night-panel: #363638;
+  --night-raised: #424248;
+  --night-muted: #c3c3d0;
+  --night-accent: #b6bdff;
+  background: var(--background);
+  color: var(--foreground);
 }
 [data-theme=dark] body::before{filter:invert(1) brightness(.6) contrast(4) brightness(.5);mix-blend-mode:normal;opacity:1}
 [data-theme=dark] .topbar{background:#303032;border-color:var(--border)}
@@ -22,7 +55,7 @@
 [data-theme=dark] .header-resource-panel{background:var(--night-panel);color:var(--foreground)}
 [data-theme=dark] .story-menu{background:#3a3a3e}
 [data-theme=dark] .menu-backdrop{background:#03071199}
-[data-theme=dark] :is(.search,.filter-cycle,.back-link,.card-character-filter,.directory-card-grid>.directory-group,.updates-card,.work-editor,.work-tasks a,.work-page .work-tasks .work-task-option,.card-lightbox){background:var(--night-panel);color:var(--foreground);border-color:var(--border)}
+[data-theme=dark] :is(.search,.filter-cycle,.back-link,.card-character-filter,.directory-card-grid>.directory-group,.updates-card,.work-editor,.work-tasks a,.work-page .work-tasks .work-task-option){background:var(--night-panel);color:var(--foreground);border-color:var(--border)}
 [data-theme=dark] :is(.directory-toggle,.directory-story,.work-row textarea,.work-login input){color:var(--foreground)}
 [data-theme=dark] input::placeholder,[data-theme=dark] textarea::placeholder{color:var(--muted-foreground);opacity:1}
 [data-theme=dark] :is(.directory-group-body,.directory-story,.updates-chapters,.updates-chapters li,.character-group-options,.card-trait-filters,.work-row,.work-rows,.work-editor-actions){border-color:var(--border)}
@@ -53,7 +86,7 @@
 [data-theme=dark] .work-row textarea{background:#141c2a;border-color:var(--border)}
 [data-theme=dark] :is(.work-collaboration,.completion-stats){background:#202b40;border-color:var(--border)!important}
 [data-theme=dark] :is(.work-tasks a,.work-task-option){border-color:var(--border)!important}
-[data-theme=dark] :is(.work-editor button,.work-page button,.work-button,.work-login input,.translation-ruby input){border-color:#4c5d7a}
+[data-theme=dark] :is(.work-editor button,.work-page button,.work-button,.work-login input){border-color:#4c5d7a}
 [data-theme=dark] :is(.work-editor .work-primary,.work-editor button[aria-pressed=true],.work-page button[aria-pressed=true]){background:#2b3c60;color:#d4dfff;border-color:#8da4db}
 [data-theme=dark] :is(.work-notice,.work-original .work-speaker small){color:#a5c4f3}
 [data-theme=dark] .work-speaker-avatar{background:var(--accent);border-color:var(--border);color:var(--primary)}
@@ -61,7 +94,6 @@
 [data-theme=dark] .work-row .row-validation{color:#ffafb7}
 [data-theme=dark] .work-voice small{color:#dfba80}
 [data-theme=dark] .completion-table :is(th,td){border-color:var(--border)}
-[data-theme=dark] .card-lightbox::backdrop{background:#030711d9}
 [data-theme=dark] select option{background:var(--night-panel);color:var(--foreground)}
 [data-theme=dark] .updates-tabs button{background:var(--night-panel);color:var(--night-muted);border-color:var(--border)}
 [data-theme=dark] .updates-tabs button[aria-pressed=true]{background:#344364;color:#e2e8ff;border-color:#8598d4}

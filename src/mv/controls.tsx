@@ -203,7 +203,7 @@ export const PerformanceSettings = memo(function PerformanceSettings({
       <Effects settings={settings} patch={patch} capabilities={capabilities} />
       <label>
         {t('画质')}
-        <select value={settings.resolution} onChange={(e) => patch({ resolution: +e.target.value })}>
+        <select className="mv-resolution" value={settings.resolution} onChange={(e) => patch({ resolution: +e.target.value })}>
           {[480, 720, 1080, 1440].map((n) => (
             <option key={n} value={n} disabled={n > 1080 && settings.aa?.startsWith('ssaa')}>
               {n}p

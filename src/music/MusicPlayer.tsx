@@ -4,11 +4,12 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { ChevronDown, ChevronRight, Disc3, Headphones, ListMusic, Loader2, Maximize2, Music2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
 import './music-player.css';
 import { resourceJson } from '../shared/resource-snapshot';
+import { usePickerDialog } from '../motion/usePickerDialog';
 import MusicOrb from './MusicOrb';
+import { morphPlayer, finishMorph } from './player-morph';
 
 type Track = { id: string; title: string; originalTitle?: string; artist: string; originalArtist?: string; translatedTitle?: string; translatedArtist?: string; audio: string; cover: string; version: string };
 type Mode = 'repeat' | 'single' | 'shuffle';
-const PANEL_FADE_OUT_MS = 180;
 const modeLabels = { repeat: '列表循环', single: '单曲循环', shuffle: '随机播放' };
 const clock = (value: number) => `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
 
@@ -36,16 +37,19 @@ export default function MusicPlayer({ menuOpen }: { menuOpen: boolean }) {
   }, [menuOpen]);
   useLocale();
   const audio = useRef<HTMLAudioElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
   const expandButton = useRef<HTMLButtonElement>(null);
   const orbButton = useRef<HTMLButtonElement>(null);
+  const dock = useRef<HTMLElement>(null);
   const dockFocus = useRef<'orb' | 'dock' | null>(null);
   const wantsPlay = useRef(false);
   const [tracks, setTracks] = useState<Track[]>([]);
   const [index, setIndex] = useState(0);
-  const [panel, setPanel] = useState<'closed' | 'open' | 'closing'>('closed');
+  const [expanded, setExpanded] = useState(false);
+  const { dialogProps, show, close } = usePickerDialog(() => {
+    dockFocus.current = 'dock';
+    setExpanded(false);
+  }, dialog => morphPlayer(dialog, dock.current, false));
   const [dockCollapsed, setDockCollapsed] = useState(true);
-  const expanded = panel !== 'closed';
   const dockHidden = dockCollapsed || expanded;
   const dockTabIndex = dockHidden ? -1 : undefined;
   const [playing, setPlaying] = useState(false);
@@ -76,12 +80,12 @@ export default function MusicPlayer({ menuOpen }: { menuOpen: boolean }) {
       if (!Array.isArray(data.tracks)) throw Error('catalog');
       setTracks(data.tracks);
       setCatalogState(data.tracks.length ? 'ready' : 'missing');
-      if (!data.tracks.length) setPanel('closed');
+      if (!data.tracks.length) setExpanded(false);
     }).catch(err => {
       if (controller.signal.aborted) return;
       const missing = !import.meta.env.DEV && err instanceof Error && err.message === 'HTTP 404';
       setCatalogState(missing ? 'missing' : 'error');
-      if (missing) setPanel('closed');
+      if (missing) setExpanded(false);
     });
     return () => controller.abort();
   }, [retry]);
@@ -115,30 +119,18 @@ export default function MusicPlayer({ menuOpen }: { menuOpen: boolean }) {
   }, []);
 
   useLayoutEffect(() => {
-    const modal = dialog.current;
-    if (!expanded) {
-      if (modal?.open) { modal.close(); expandButton.current?.focus({ preventScroll: true }); }
-      return;
-    }
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    modal?.showModal();
-    return () => { document.body.style.overflow = previous; };
-  }, [expanded]);
+    if (!expanded) return;
+    finishMorph(dock.current);
+    show();
+    morphPlayer(dialogProps.ref.current, dock.current, true);
+  }, [expanded, show, dialogProps.ref]);
 
   useLayoutEffect(() => {
     // Move focus only after an explicit toggle; never focus the player on load.
     if (dockFocus.current === 'orb') orbButton.current?.focus({ preventScroll: true });
     if (dockFocus.current === 'dock') expandButton.current?.focus({ preventScroll: true });
     dockFocus.current = null;
-  }, [dockCollapsed]);
-
-  useEffect(() => {
-    if (panel !== 'closing') return;
-    // Release the modal even if its animation is interrupted.
-    const timeout = window.setTimeout(() => setPanel('closed'), PANEL_FADE_OUT_MS + 100);
-    return () => window.clearTimeout(timeout);
-  }, [panel]);
+  }, [dockCollapsed, expanded]);
 
   const start = useCallback(() => {
     const player = audio.current;
@@ -161,8 +153,8 @@ export default function MusicPlayer({ menuOpen }: { menuOpen: boolean }) {
     const step = mode === 'shuffle' && tracks.length > 1 ? 1 + Math.floor(Math.random() * (tracks.length - 1)) : 1;
     choose((index + step) % tracks.length);
   };
-  const close = () => setPanel(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'closed' : 'closing');
   const toggleDock = (collapsed: boolean) => {
+    morphPlayer(dock.current, orbButton.current, !collapsed);
     dockFocus.current = collapsed ? 'orb' : 'dock';
     setDockCollapsed(collapsed);
   };
@@ -171,7 +163,7 @@ export default function MusicPlayer({ menuOpen }: { menuOpen: boolean }) {
 
   // Old snapshots remain usable while the Docker prepares the first music release.
   if (!import.meta.env.DEV && !tracks.length && (catalogState === 'loading' || catalogState === 'missing')) return null;
-  return <div ref={playerRef} className="music-player" data-panel={panel} data-dock={dockCollapsed ? 'collapsed' : 'open'}>
+  return <div ref={playerRef} className="music-player" data-panel={expanded ? 'open' : 'closed'} data-dock={dockCollapsed ? 'collapsed' : 'open'}>
     <audio ref={audio} preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
       onPlaying={() => setLoading(false)} onWaiting={() => { if (wantsPlay.current) setLoading(true); }}
       onTimeUpdate={event => setPosition(event.currentTarget.currentTime)}
@@ -182,20 +174,22 @@ export default function MusicPlayer({ menuOpen }: { menuOpen: boolean }) {
       label={loading ? t('展开音乐播放器，音乐正在加载') : playing && track ? t('展开音乐播放器，正在播放 {title}', { title: titleOf(track) }) : t('展开音乐播放器')} onOpen={() => toggleDock(false)}>
       {loading ? <Loader2 className="music-spinner" size={20}/> : playing ? <span className="music-equalizer"><i/><i/><i/><i/></span> : <Music2 size={20}/>}
     </MusicOrb>
-    <aside id="music-mini-dock" className={`music-dock ${playing ? 'is-playing' : ''}`} aria-label={t('迷你音乐播放器')} aria-hidden={dockHidden}
+    <aside ref={dock} id="music-mini-dock" className={`music-dock ${playing ? 'is-playing' : ''}`} aria-label={t('迷你音乐播放器')} aria-hidden={dockHidden}
       onKeyDown={event => { if (event.key === 'Escape' && !expanded) { event.preventDefault(); event.stopPropagation(); toggleDock(true); } }}>
-      <button ref={expandButton} className="music-dock-track" tabIndex={dockTabIndex} aria-label={t('展开音乐播放器')} aria-expanded={expanded} aria-haspopup="dialog" onClick={() => setPanel('open')}>
-        <span className="music-dock-cover">{track ? <img src={track.cover} alt=""/> : <Music2 size={24}/>}</span>
-        <span className="music-dock-label"><strong>{track ? titleOf(track) : 'HOSHIMI MUSIC'}</strong><small>{error ? t(error) : loading ? t('正在准备音乐…') : track ? artistOf(track) : t(catalogError ? '曲库载入失败' : '正在载入曲库…')}</small></span>
-      </button>
-      <span className="music-equalizer" aria-hidden="true"><i/><i/><i/><i/></span>
-      <button className="music-play music-dock-play" tabIndex={dockTabIndex} disabled={!track} aria-label={t(playing || loading ? '暂停音乐' : '播放音乐')} onClick={toggle}>{playbackIcon}</button>
-      <button className="music-icon music-dock-next" tabIndex={dockTabIndex} disabled={!track} aria-label={t('下一首')} onClick={next}><SkipForward size={19}/></button>
-      <button className="music-icon" tabIndex={dockTabIndex} aria-label={t('展开音乐面板')} onClick={() => setPanel('open')}><Maximize2 size={17}/></button>
-      <button className="music-icon music-dock-collapse" tabIndex={dockTabIndex} aria-label={t('收起音乐播放器')} onClick={() => toggleDock(true)}><ChevronRight size={20}/></button>
-      <div className="music-dock-progress" aria-hidden="true"><i style={{width: `${duration ? position / duration * 100 : 0}%`}}/></div>
+      <div className="music-dock-body">
+        <button ref={expandButton} className="music-dock-track" tabIndex={dockTabIndex} aria-label={t('展开音乐播放器')} aria-expanded={expanded} aria-haspopup="dialog" onClick={() => setExpanded(true)}>
+          <span className="music-dock-cover">{track ? <img src={track.cover} alt=""/> : <Music2 size={24}/>}</span>
+          <span className="music-dock-label"><strong>{track ? titleOf(track) : 'HOSHIMI MUSIC'}</strong><small>{error ? t(error) : loading ? t('正在准备音乐…') : track ? artistOf(track) : t(catalogError ? '曲库载入失败' : '正在载入曲库…')}</small></span>
+        </button>
+        <span className="music-equalizer" aria-hidden="true"><i/><i/><i/><i/></span>
+        <button className="music-play music-dock-play" tabIndex={dockTabIndex} disabled={!track} aria-label={t(playing || loading ? '暂停音乐' : '播放音乐')} onClick={toggle}>{playbackIcon}</button>
+        <button className="music-icon music-dock-next" tabIndex={dockTabIndex} disabled={!track} aria-label={t('下一首')} onClick={next}><SkipForward size={19}/></button>
+        <button className="music-icon" tabIndex={dockTabIndex} aria-label={t('展开音乐面板')} onClick={() => setExpanded(true)}><Maximize2 size={17}/></button>
+        <button className="music-icon music-dock-collapse" tabIndex={dockTabIndex} aria-label={t('收起音乐播放器')} onClick={() => toggleDock(true)}><ChevronRight size={20}/></button>
+        <div className="music-dock-progress" aria-hidden="true"><i style={{width: `${duration ? position / duration * 100 : 0}%`}}/></div>
+      </div>
     </aside>
-    <dialog ref={dialog} className="music-dialog" data-state={panel} style={{ '--music-fade-out': `${PANEL_FADE_OUT_MS}ms` } as React.CSSProperties} aria-labelledby="music-heading" onCancel={event => { event.preventDefault(); close(); }} onClose={() => setPanel('closed')} onAnimationEnd={event => { if (event.target === event.currentTarget && event.animationName === 'music-panel-out') setPanel('closed'); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
+    <dialog {...dialogProps} className="music-dialog" aria-labelledby="music-heading">
       {expanded && <div className="music-surface">
         <header className="music-header"><span className="music-brand"><Headphones size={20}/><span id="music-heading">HOSHIMI MUSIC</span></span><button className="music-icon" aria-label={t('收起音乐播放器')} onClick={close}><ChevronDown size={24}/></button></header>
         <div className="music-layout">

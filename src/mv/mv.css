@@ -79,6 +79,8 @@
 .mv-toolbar {
   gap: 15px;
   margin-bottom: 20px;
+  flex-wrap: nowrap;
+  min-height: 44px;
 }
 .mv-toolbar button {
   font-weight: 600;
@@ -95,6 +97,7 @@
 .mv-toolbar small {
   color: var(--muted-foreground);
   font-size: 14px;
+  max-width: 38%;
 }
 .mv-concert .player-slot {
   position: relative;
@@ -148,10 +151,10 @@
   margin: 0;
 }
 .mv-camera output {
-  font:
-    500 13px/1.1 ui-monospace,
+  font: 500 13px/1.1 ui-monospace,
     monospace;
   white-space: nowrap;
+  text-align: right;
 }
 .mv-grid > .mv-panel {
   overflow-y: auto;
@@ -247,6 +250,10 @@
 /* Align closed labels to the chevron. */
 .mv-panel select {
   padding-block: 10px 8px;
+  line-height: 20px;
+}
+.mv-panel select.mv-resolution {
+  padding-block: 9px;
 }
 .mv-fx {
   display: flex;
@@ -314,9 +321,6 @@
 }
 .mv-camera label {
   grid-template-columns: minmax(4em, max-content) minmax(0, 1fr) 3.4em;
-}
-.mv-camera output {
-  text-align: right;
 }
 .mv-slots button {
   width: 100%;
@@ -398,11 +402,6 @@
     padding: 16px;
   }
 }
-
-.mv-toolbar {
-  flex-wrap: nowrap;
-  min-height: 44px;
-}
 .mv-toolbar button,
 .mv-toolbar img {
   flex: none;
@@ -412,9 +411,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.mv-toolbar small {
-  max-width: 38%;
 }
 .mv-panel label:not(.mv-camera label),
 .mv-character {

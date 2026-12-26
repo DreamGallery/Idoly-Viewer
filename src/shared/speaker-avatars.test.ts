@@ -1,17 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildSpeakerAvatarMap, loveSpeakerAvatar, resolveSpeaker } from './speaker-avatars';
+import { buildSpeakerAvatarMap, createSpeakerResolver, loveSpeakerAvatar } from './speaker-avatars';
 
 test('player placeholders resolve to Makino while ambiguous first names stay unresolved', () => {
-  const catalog = { characters: [], speaker_avatars: [
+  const resolveSpeaker = createSpeakerResolver({ characters: [], speakerAvatars: [
     { id: 'koh', name: '牧野航平', aliases: ['牧野', '{user}'], avatar: '/koh.webp' },
     { id: 'konyui', name: '平泽唯', aliases: ['唯'], avatar: '/konyui.webp' },
     { id: 'kyui', name: '古手川唯', aliases: ['唯'], avatar: '/kyui.webp' },
-  ] };
-  assert.equal(resolveSpeaker(catalog, '{user}？')?.id, 'koh');
-  assert.equal(resolveSpeaker(catalog, '牧 野')?.id, 'koh');
-  assert.equal(resolveSpeaker(catalog, '唯'), undefined);
-  assert.equal(resolveSpeaker(catalog, ''), undefined);
+  ] });
+  assert.equal(resolveSpeaker('{user}？')?.id, 'koh');
+  assert.equal(resolveSpeaker('牧 野')?.id, 'koh');
+  assert.equal(resolveSpeaker('唯'), undefined);
+  assert.equal(resolveSpeaker(''), undefined);
+});
+
+test('catalogs without a speaker index use both names without counting an alias twice', () => {
+  const resolveSpeaker = createSpeakerResolver({ characters: [
+    { id: 'ktn', name: '長瀬 琴乃', originalName: '長瀬琴乃', image: '/ktn.png', color: '', enName: '', group: '' },
+    { id: 'ngs', name: '伊吹渚', originalName: '伊吹なぎさ', image: '/ngs.png', color: '', enName: '', group: '' },
+  ] });
+  assert.equal(resolveSpeaker('長瀬琴乃')?.avatar, '/ktn.png');
+  assert.equal(resolveSpeaker('伊吹 渚')?.id, 'ngs');
+  assert.equal(resolveSpeaker('伊吹なぎさ')?.id, 'ngs');
+  assert.equal(resolveSpeaker('{user}'), undefined);
 });
 
 test('script thumbnails require matching row ID, speaker and original text', () => {

@@ -23,25 +23,109 @@
   transform: scale(.75) rotate(-15deg);
 }
 
-html:root .card-lightbox[open] {
-  position: fixed;
-  inset: 0;
-  margin: 0;
-  max-width: none;
-  max-height: none;
-  width: 100%;
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  justify-content: safe center;
-  align-items: center;
-  gap: 14px;
-  padding: max(14px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  background: none;
-  border: 0;
-  border-radius: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+/* Keep the switch and LIVE's separately animated edition controls in the
+   same snapshot so the reveal reaches every part of the page together. */
+html:root[data-theme-reveal] {
+  view-transition-name: root;
+}
+html[data-theme-reveal] .mv-picker * {
+  view-transition-name: none !important;
+}
+html[data-theme-reveal]::view-transition {
+  pointer-events: none;
+}
+html[data-theme-reveal]::view-transition-old(root),
+html[data-theme-reveal]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-theme-reveal]::view-transition-new(root) {
+  animation: theme-reveal 1050ms cubic-bezier(.36,.06,.32,1) both;
+}
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--theme-origin)); }
+  to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
+}
+
+/* One sliding surface per group; button contents and focus rings stay put. */
+@supports selector(:has(> button[aria-pressed])) {
+  .header-theme {
+    --segment-pad: 3px;
+    --segment-gap: 3px;
+    --segment-fill: white;
+    --segment-radius: 50%;
+    --segment-shadow: 0 1px 4px #233e6012;
+  }
+  .site-tiers {
+    --segment-pad: 3px;
+    --segment-gap: 0px;
+    --segment-fill: var(--card);
+    --segment-radius: 7px;
+    --segment-shadow: 0 2px 6px #0e204d1a;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .event-switch {
+    --segment-fill: white;
+    --segment-radius: 5px;
+    --segment-shadow: 0 1px 5px #27355910;
+  }
+  [data-theme='dark'] .header-theme { --segment-fill: #354264; --segment-shadow: none; }
+  [data-theme='dark'] .event-switch { --segment-fill: #344364; --segment-shadow: none; }
+  :is(.header-theme, .site-tiers, .event-switch) {
+    position: relative;
+    isolation: isolate;
+  }
+  :is(.header-theme, .site-tiers, .panel-navigation) {
+    --segments: 2;
+    --segment-index: 0;
+  }
+  :is(.site-tiers, .panel-navigation):has(> button:nth-child(3)) { --segments: 3; }
+  :is(.header-theme, .site-tiers, .panel-navigation):has(> button:nth-child(2):is([aria-pressed='true'], [aria-current='page'])) { --segment-index: 1; }
+  :is(.site-tiers, .panel-navigation):has(> button:nth-child(3):is([aria-pressed='true'], [aria-current='page'])) { --segment-index: 2; }
+  .event-switch > button { position: relative; }
+  .event-switch .motion-surface { inset: 0; }
+  .event-switch .motion-surface, :is(.header-theme, .site-tiers, .panel-navigation)::before {
+    position: absolute;
+    pointer-events: none;
+    /* Keep fading hover backgrounds below the moving selection. */
+    z-index: 1;
+    border-radius: var(--segment-radius);
+    background: var(--segment-fill);
+    box-shadow: var(--segment-shadow, none);
+  }
+  :is(.header-theme, .site-tiers, .panel-navigation)::before {
+    content: '';
+    inset: var(--segment-pad) auto var(--segment-pad) var(--segment-pad);
+    width: calc((100% - 2 * var(--segment-pad) + var(--segment-gap)) / var(--segments) - var(--segment-gap));
+    translate: calc(var(--segment-index) * (100% + var(--segment-gap))) 0;
+  }
+  .panel-navigation > button,
+  :is(.header-theme, .site-tiers, .event-switch) > button[aria-pressed] > :is(svg, span, small) {
+    z-index: 2;
+  }
+  html:root .panel-navigation > button[aria-current='page'],
+  html:root :is(.header-theme, .site-tiers, .event-switch) > button[aria-pressed='true'] {
+    background: transparent;
+    box-shadow: none;
+  }
+  @media (forced-colors: active) {
+    .panel-navigation > button[aria-current='page'],
+    :is(.header-theme, .site-tiers, .event-switch) > button[aria-pressed='true'] {
+      outline: 2px solid Highlight;
+      outline-offset: -3px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.header-theme, .site-tiers, .panel-navigation)::before {
+      transition: translate 480ms cubic-bezier(.32,.12,.28,1);
+    }
+  }
+  @media (max-width: 960px) {
+    .compact-topbar .header-theme::before { content: none; }
+  }
+  @media (max-width: 700px) {
+    .header-theme { --segment-pad: 2px; --segment-gap: 0px; }
+  }
 }
 html:root .card-lightbox::backdrop,
 html:root :is(.work-confirm-dialog,.message-confirm,.music-dialog)::backdrop {
@@ -53,81 +137,22 @@ html:root[data-theme='dark'] :is(.work-confirm-dialog,.message-confirm,.music-di
   --glass-tint: #090f256e;
 }
 html:root .card-lightbox::backdrop,
-html:root .message-confirm::backdrop {
+html:root :is(.message-confirm,.music-dialog)::backdrop {
   background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-}
-html:root .card-lightbox > * {
-  margin: 0;
-  flex: none;
-}
-html:root .card-lightbox > :is(img, .photo-preview-image, .card-video-stage) {
-  border-radius: 8px;
-  box-shadow: 0 14px 62px #03174731;
-  max-height: 70dvh;
-}
-html:root .lightbox-toolbar {
-  padding: 5px 5px 5px 18px;
-  border-radius: 26px;
-  max-width: min(94vw, 800px);
-  background: var(--card);
-  color: var(--foreground);
-  box-shadow: 0 2px 12px #1020400d;
-}
-html:root .lightbox-prefix {
-  display: none;
-}
-html:root .lightbox-stages button {
-  padding: 7px 14px;
-  min-height: 38px;
-  border: 0;
-  border-radius: 24px;
-  box-shadow: 0 2px 8px #16235013;
-}
-html:root .lightbox-stages button[aria-pressed='true'] {
-  background: #2138f7;
-  color: white;
-}
-@media (max-width: 540px) {
-  html:root .lightbox-stages {
-    gap: 6px;
-  }
-  html:root .lightbox-stages button {
-    padding-inline: 10px;
-    min-height: 42px;
-  }
-}
-@media (max-width: 360px) {
-  html:root .lightbox-stages button {
-    padding-inline: 7px;
-    gap: 3px;
-  }
-}
-@media (max-height: 540px) {
-  html:root .card-lightbox[open] {
-    gap: 6px;
-    padding-block: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-bottom));
-  }
-  html:root .card-lightbox > .card-video-stage {
-    width: min(86vw, calc((100dvh - 144px) * var(--card-video-ratio)));
-    max-height: none;
-  }
-  html:root .card-lightbox[open] > img,
-  html:root .card-lightbox[open] > .photo-preview-image {
-    max-height: calc(100dvh - 144px);
-    width: auto !important;
-    max-width: 82vw;
-  }
-  html:root .card-lightbox > .photo-preview-image img {
-    max-height: calc(100dvh - 144px);
-  }
 }
 @keyframes site-in {
   from {
     opacity: 0;
     translate: 0 7px;
   }
+}
+@keyframes panel-list-in {
+  from { opacity: .2; translate: 0 8px; }
+}
+@keyframes talk-replace {
+  from { opacity: .38; }
 }
 @keyframes site-drawer {
   from {
@@ -219,47 +244,43 @@ html:root .lightbox-stages button[aria-pressed='true'] {
       animation: site-in 0.24s var(--site-ease);
     }
   }
-  html:root .roster-portrait-layer:not([data-decoded]) {
-    transform: translate3d(10px, 0, 0) scale(1.009);
-  }
-  html:root .roster-portrait-layer[data-current] {
-    transition-duration: 0.22s, 0.52s;
-    transition-timing-function: ease-out, var(--site-ease);
-  }
-  .message-workspace {
-    --message-switch-time: 360ms;
+  .message-workspace, .ht {
+    --panel-switch: 760ms cubic-bezier(.3,.17,.28,1);
   }
   .message-contacts-panel > :is(.message-contact-list, .message-history-list),
   .message-editor-scroll > :is(.message-edit-lines, .phone-editor) {
-    animation: site-in var(--message-switch-time) var(--site-ease);
+    animation: panel-list-in var(--panel-switch);
+  }
+  .ht-edit .ht-list {
+    animation: talk-replace 480ms cubic-bezier(.3,.17,.28,1);
   }
   .message-contacts-panel .message-history-list > button[aria-current='true'],
   :is(.message-contact-tabs, .message-editor-tabs) button[aria-pressed='true'] {
     transition: background-color 280ms ease-out, border-color 280ms ease-out, color 280ms ease-out;
   }
-  .message-history-sheet .message-history-list {
-    animation: site-in 0.26s var(--site-ease);
+  .message-sheet-backdrop { transition: opacity var(--dialog-fade); }
+  .message-history-sheet { transition: translate var(--dialog-move); }
+  @starting-style {
+    .message-sheet-backdrop { opacity: 0; }
+    .message-history-sheet { translate: 0 16px; }
   }
-  html:root .music-dialog[open]:not([data-state='closing']) {
-    animation-timing-function: var(--site-ease);
+  .message-sheet-backdrop[inert] {
+    opacity: 0;
+    transition: opacity var(--dialog-exit);
   }
-  html:root .work-confirm-dialog[open]:not([data-state='closing']) {
-    transition-timing-function: var(--site-ease);
-  }
-  html:root .message-confirm[open] {
-    animation: site-in 0.25s var(--site-ease);
+  .message-sheet-backdrop[inert] .message-history-sheet {
+    translate: 0 12px;
+    transition: translate var(--dialog-exit);
   }
   html:root .card-lightbox[open] > :is(img, .photo-preview-image, .card-video-stage) {
-    animation: site-swap 0.22s var(--site-ease);
+    animation: site-swap var(--dialog-move);
   }
 }
 @media (prefers-reduced-motion: no-preference) and (max-width: 960px) {
   /* The lists and editor content already animate on their own. */
   .message-contacts-panel > :is(.message-contacts-heading, .message-contact-search, .message-contact-tabs),
-  .message-editor-panel > :not(.message-editor-scroll) {
-    animation: site-in var(--message-switch-time) var(--site-ease);
-  }
-  .message-preview-slot {
-    animation: site-in 0.24s var(--site-ease);
+  .message-editor-panel > :not(.message-editor-scroll, dialog),
+  .message-preview-slot, .ht > aside > *, .ht-edit > header, .ht-edit .ht-list, .ht-preview {
+    animation: panel-list-in var(--panel-switch);
   }
 }

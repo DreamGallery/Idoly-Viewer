@@ -25,7 +25,7 @@ export default function CharacterFilter({ data, directory, group, character, onG
  return <section className="card-character-filter" aria-label={t('卡牌剧情角色筛选')}>
   <div className="character-group-options" role="group" aria-label={t('筛选组合')}>
    <button aria-pressed={group==='all'} onClick={()=>onGroupChange('all')}>{t('全部组合')}</button>
-   {groups.map(g=><button key={g.id} className="character-group-logo" aria-label={g.name} aria-pressed={group===g.id} onClick={()=>onGroupChange(g.id)}>{colorGroupIcons.has(g.id)?<img src={imageUrl('/images/groups/color/'+g.id+'.png')} alt=""/>:<span className={g.id==='character_group_mku'?'group-logo-miku':undefined} aria-hidden="true" style={{color:/^[0-9a-f]{6}$/i.test(g.color)?'#'+g.color:undefined,maskImage:`url(${imageUrl('/images/groups/'+g.id+'.png')})`,WebkitMaskImage:`url(${imageUrl('/images/groups/'+g.id+'.png')})`}}/>}</button>)}
+   {groups.map(g=><button key={g.id} className="character-group-logo" aria-label={g.name} aria-pressed={group===g.id} onClick={()=>onGroupChange(g.id)}>{colorGroupIcons.has(g.id)?<img src={imageUrl('/images/groups/color/'+g.id+'.png')} alt=""/>:<span data-page-mask={imageUrl('/images/groups/'+g.id+'.png')} className={g.id==='character_group_mku'?'group-logo-miku':undefined} aria-hidden="true" style={{color:/^[0-9a-f]{6}$/i.test(g.color)?'#'+g.color:undefined,maskImage:`url(${imageUrl('/images/groups/'+g.id+'.png')})`,WebkitMaskImage:`url(${imageUrl('/images/groups/'+g.id+'.png')})`}}/>}</button>)}
   </div>
   <div className="chibi-character-options" role="group" aria-label={t('筛选角色')}>
    <button className="chibi-character" aria-pressed={!character} onClick={()=>onCharacterChange('')}><span className="chibi-avatar chibi-all"><Users size={27}/></span><span>{t('全部角色')}</span></button>
@@ -56,5 +56,5 @@ export default function CharacterFilter({ data, directory, group, character, onG
 
 function GameFilterIcon({src}:{src:string}) {
  const url=`url(${src})`;
- return <span className="game-filter-icon" aria-hidden="true" style={{maskImage:url,WebkitMaskImage:url}}/>;
+ return <span className="game-filter-icon" data-page-mask={src} aria-hidden="true" style={{maskImage:url,WebkitMaskImage:url}}/>;
 }

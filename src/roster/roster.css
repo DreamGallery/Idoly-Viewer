@@ -21,8 +21,7 @@
 .character-roster :is(button,select):focus-visible {outline:3px solid var(--primary);outline-offset:3px}
 .roster-announcement {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .roster-mast,.roster-outfits,.roster-cast,.roster-stage-foot {display:flex;align-items:center}
-.roster-mast {justify-content:space-between;gap:16px}
-.roster-mast {margin-bottom:17px}
+.roster-mast{justify-content:space-between;gap:16px;margin-bottom:17px}
 .roster-mast h1 {display:flex;align-items:center;gap:12px;margin:0;font-size:clamp(22px,2.1vw,32px);font-weight:700;line-height:1.2;letter-spacing:-.045em}
 .roster-mast h1::before {
   content:'';flex:none;width:24px;aspect-ratio:114 / 120;
@@ -41,7 +40,7 @@
 .roster-grain {background-image:radial-gradient(color-mix(in srgb,var(--idol-color) 25%,transparent) .75px,transparent .85px);background-size:5px 5px;mask-image:linear-gradient(42deg,transparent 56%,#000 99%);opacity:.65}
 .roster-flare {position:absolute;width:12px;aspect-ratio:1;background:#fff;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);filter:drop-shadow(0 0 5px white);animation:roster-glint 4.6s ease-in-out infinite alternate}
 .flare-a {top:25%;left:56%}.flare-b {right:7%;top:28%;width:18px;animation-delay:-2s}.flare-c {right:14%;bottom:22%;width:8px;animation-delay:-1s}
-.roster-sweep {transform:translateX(75%);background:linear-gradient(117deg,transparent 45%,#ffffff8f 52%,transparent 59%);animation:roster-light-pass .9s cubic-bezier(.22,.7,.22,1) both}
+.roster-sweep {transform:translateX(75%);background:linear-gradient(117deg,transparent 45%,#ffffff8f 52%,transparent 59%);animation:roster-light-pass var(--roster-switch) ease-out both}
 .roster-visual {position:absolute;z-index:-1;top:0;bottom:0;right:0;width:54%;overflow:hidden}
 .roster-visual:focus-visible {outline:3px solid var(--ring);outline-offset:-5px}
 .roster-visual-portrait .roster-portrait {position:absolute;right:8%;top:4%;height:191%;width:86%;object-fit:contain;object-position:center top;filter:drop-shadow(8px 12px 5px color-mix(in srgb,var(--idol-color) 20%,transparent))}
@@ -60,9 +59,9 @@
 .roster-profile-text {display:grid;grid-area:1 / 1 / -1 / -1;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid;align-items:start}
 .roster-profile-text[aria-hidden=true] {opacity:0;visibility:hidden;pointer-events:none}
 @media (prefers-reduced-motion:no-preference) {
-  .character-roster {transition:--idol-color 320ms ease-in-out}
-  .roster-identity {animation:roster-identity-in 600ms ease-out both}
-  .roster-signature[data-loaded] {animation:roster-sign-in 920ms ease-out both}
+  .character-roster {transition:--idol-color var(--roster-switch) ease-out}
+  .roster-identity {animation:roster-identity-in var(--roster-switch) ease-out both}
+  .roster-signature[data-loaded] {animation:roster-sign-in var(--roster-switch) ease-out both}
 }
 .roster-wordmark {display:block;width:var(--wordmark-width,116px);height:var(--wordmark-height,30px);max-width:100%}
 .roster-wordmark[data-group=character_group_6] {transform:scale(.76);transform-origin:left center}
@@ -75,7 +74,15 @@
 .roster-profile-text blockquote {grid-row:5;align-self:stretch;margin:clamp(14px,2vw,26px) 0 0;max-width:min(72%,30em);font-size:clamp(16px,1.6vw,23px);line-height:1.5;font-weight:550;letter-spacing:.015em;text-wrap:pretty}
 .roster-voices {position:relative;align-self:flex-start;display:flex;align-items:center;gap:10px;margin-top:16px;color:var(--roster-accent)}
 .roster-voice-buttons {display:flex;gap:3px}
-.roster-voice-buttons button {display:grid;place-items:center;min-width:34px;min-height:32px;padding:0 6px;border:1px solid color-mix(in srgb,var(--roster-accent) 30%,transparent);border-radius:8px;background:color-mix(in srgb,var(--roster-surface) 85%,transparent);color:inherit;font-size:13px;line-height:1;font-weight:650;font-variant-numeric:tabular-nums;cursor:pointer}
+.roster-voice-buttons button {
+  display:grid;place-items:center;min-width:34px;min-height:32px;padding:0 6px;
+  border:1px solid color-mix(in srgb,var(--roster-accent) 30%,transparent);border-radius:8px;
+  background:color-mix(in srgb,var(--roster-surface) 85%,transparent);color:inherit;
+  font-size:13px;line-height:1;font-weight:650;font-variant-numeric:tabular-nums;cursor:pointer;
+  /* The inherited accent already interpolates on the roster. */
+  transition-property:background-color;
+}
+.roster-voice-buttons button:disabled {opacity:1;cursor:wait;-webkit-text-fill-color:currentColor}
 .roster-voice-buttons button[aria-pressed=true] {color:var(--roster-surface);border-color:var(--roster-accent);background:var(--roster-accent)}
 @media(hover:hover){.roster-voice-buttons button:enabled[aria-pressed=false]:hover {border-color:var(--primary);background:var(--accent)}}
 .roster-voice-error {position:absolute;top:100%;left:0;white-space:nowrap;font-size:13px}
@@ -122,12 +129,11 @@
 .roster-facts>div {border-bottom:1px solid var(--roster-rule);padding:2px 0 12px}
 .roster-facts dt {font-size:13px;color:var(--roster-muted);margin-bottom:5px}
 .roster-facts dd {margin:0;font-size:15px;font-weight:600;overflow-wrap:anywhere}
-[data-theme=dark] .character-roster {--roster-ink:#f1f2f9;--roster-muted:var(--muted-foreground);--roster-rule:#50535d;--roster-surface:#34353b}
+[data-theme=dark] .character-roster{--roster-ink:#f1f2f9;--roster-muted:var(--muted-foreground);--roster-rule:#50535d;--roster-surface:#34353b;--group-mark:color-mix(in srgb,var(--group-ink) 50%,#fff)}
 [data-theme=dark] .roster-stage {background:#232a3b;color:#f4f5ff;border-color:color-mix(in srgb,var(--idol-color) 30%,#414552)}
 [data-theme=dark] .roster-scenery {background:linear-gradient(117deg,#222535 6%,color-mix(in srgb,var(--idol-color) 15%,#25293b) 45%,color-mix(in srgb,var(--idol-color) 46%,#242a44) 100%)}
 [data-theme=dark] .roster-ensemble {opacity:.23}
 [data-theme=dark] .roster-emblem {filter:drop-shadow(0 1px 2px #18203288)}
-[data-theme=dark] .character-roster {--group-mark:color-mix(in srgb,var(--group-ink) 50%,#fff)}
 /* Preserve each group's hue. Limit lightness only where the logo would blend into the card. */
 @supports (color:oklch(from red l c h)) {
   .character-roster {--group-mark:oklch(from var(--group-ink) min(l,.54) c h)}

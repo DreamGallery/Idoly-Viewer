@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Captions, CaptionsOff, Check, ChevronDown, Settings } from 'lucide-react';
 import { t } from '../i18n';
 import InlineReveal from '../motion/InlineReveal';
+import { useExitPresence } from '../motion/useExitPresence';
 import { PlayerNameField } from './PlayerName';
 import type { SubtitleMode } from './dialogue';
 import { renderSize, storyResolutions, supportsStoryResolution, type StoryQuality } from './viewport';
@@ -33,6 +34,7 @@ export function ReplayOptions({
   children,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const [popup, visiblePanel] = useExitPresence(panel);
   const id = useId();
   const size = renderSize('test', portrait);
   useEffect(() => {
@@ -92,15 +94,16 @@ export function ReplayOptions({
         </button>
       ))}
       {trigger('settings', t('播放设置'), <Settings />)}
-      {panel && (
+      {visiblePanel && (
         <div
+          ref={popup}
           id={id}
           className="replay-popover"
-          key={panel}
+          key={visiblePanel}
           role="group"
-          aria-label={panel === 'captions' ? t('字幕显示') : t('播放设置')}
+          aria-label={visiblePanel === 'captions' ? t('字幕显示') : t('播放设置')}
         >
-          {panel === 'captions' && captions ? (
+          {visiblePanel === 'captions' && captions ? (
             <>
               <strong>{t('字幕显示')}</strong>
               {(['original', 'translation', 'bilingual'] as const).map((mode) => (

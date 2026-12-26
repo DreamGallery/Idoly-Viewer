@@ -3,17 +3,18 @@ import { usePickerDialog } from '../motion/usePickerDialog';
 import { mediaDisplayLabel } from '../story/story-labels';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { X, Play } from 'lucide-react';
-import type { Entry } from './catalog';
+
+export type MediaImage = { url: string; label: string; asset?: string; aspect_ratio?: number | null; frame_url?: string };
 export type CardVideo={url:string;label:string;poster?:string;aspect_ratio?:number};
 
-function PreviewImage({image,alt,expanded=false}:{image:NonNullable<Entry['group_images']>[number];alt:string;expanded?:boolean}){
+function PreviewImage({image,alt,expanded=false}:{image:MediaImage;alt:string;expanded?:boolean}){
  const style:CSSProperties={aspectRatio:image.aspect_ratio||undefined,objectFit:image.aspect_ratio?'fill':'contain'};
  const width=expanded&&image.aspect_ratio?`min(86vw, ${70*image.aspect_ratio}dvh)`:undefined;
  const picture=<img style={{...style,width:image.frame_url?undefined:width}} src={image.url} alt={alt} loading={expanded?undefined:'lazy'}/>;
  return image.frame_url?<span className="photo-preview-image" style={{width}}>{picture}<span className="photo-rarity-frame" style={{borderImageSource:`url(${image.frame_url})`}} aria-hidden="true"/></span>:picture;
 }
 
-export default function CardPreview({images,title,sourceTitle,videos=[],compact=false,portrait=false,zoomable=true}:{images:NonNullable<Entry['group_images']>;title:string;sourceTitle?:string;videos?:CardVideo[];compact?:boolean;portrait?:boolean;zoomable?:boolean}){
+export default function CardPreview({images,title,sourceTitle,videos=[],compact=false,portrait=false,zoomable=true}:{images:MediaImage[];title:string;sourceTitle?:string;videos?:CardVideo[];compact?:boolean;portrait?:boolean;zoomable?:boolean}){
  const player=useRef<HTMLVideoElement>(null);
  const [visible,setVisible]=useState(false),[selected,setSelected]=useState(0),[movie,setMovie]=useState(false),[loading,setLoading]=useState(false),[failed,setFailed]=useState(false);
  const [showLoading,setShowLoading]=useState(false);
@@ -44,9 +45,9 @@ export default function CardPreview({images,title,sourceTitle,videos=[],compact=
  const stageLabel=(label:string)=>mediaDisplayLabel(label,title,sourceTitle);
  const stageButton=(source:string)=>{
   const label=stageLabel(source);
-  // The title remains visible above the picture. Keep full labels for assistive technology.
+  // The toolbar shows the title. Buttons keep their full accessible names.
   const prefix=title+' · ';
-  return label.startsWith(prefix)?<><span className="lightbox-prefix">{prefix}</span>{label.slice(prefix.length)}</>:label;
+  return label.startsWith(prefix)?label.slice(prefix.length):label;
  };
  const imageLabel=(source:string)=>{
   const label=stageLabel(source);

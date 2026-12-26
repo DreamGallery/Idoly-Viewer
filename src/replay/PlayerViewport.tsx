@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Maximize, Minimize } from 'lucide-react';
 import { t } from '../i18n';
+import { activeSlide } from '../motion/entrance';
 import { fullscreenFrames } from './opening-turn';
 import './player-viewport.css';
 
@@ -51,6 +52,9 @@ export function PlayerViewport({ children }: { children: ReactNode }) {
   function change(next: boolean) {
     motion.current?.cancel();
     before.current = root.current ? measure(root.current) : undefined;
+    // Keep the current picture as the origin if fullscreen is requested
+    // during entry. Measure the destination without the remaining slide.
+    if (next && before.current?.frame.matches('.mv-screen')) activeSlide(before.current.frame)?.finish();
     expand(next);
   }
 
@@ -142,7 +146,7 @@ export function PlayerViewport({ children }: { children: ReactNode }) {
       if (document.fullscreenElement !== node) change(false);
     };
     const dismiss = (event: Event) => {
-      if (event.defaultPrevented || node.querySelector('.replay-popover')) return;
+      if (event.defaultPrevented || node.querySelector('.replay-popover:not([inert])')) return;
       event.preventDefault();
       void toggle();
     };

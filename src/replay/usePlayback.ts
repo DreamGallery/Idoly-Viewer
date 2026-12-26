@@ -39,14 +39,16 @@ export function usePlayerVolume(player: 'mv' | 'story') {
 }
 
 // Listen to activity without intercepting taps on the scene or its choices.
-export function usePlaybackIdle(host: RefObject<HTMLElement>, playing: boolean, revealOnClick = false) {
+export function usePlaybackIdle(host: RefObject<HTMLElement>, playing: boolean, mode: 'hover' | 'click' | 'disabled' = 'hover') {
+  const revealOnClick = mode !== 'hover';
   const [idle, setIdle] = useState(revealOnClick);
   useEffect(() => {
     const root = host.current?.closest('dialog') ?? host.current;
-    if (!root || !playing) {
-      if (revealOnClick) setIdle(true);
+    if (mode === 'disabled') {
+      setIdle(true);
       return;
     }
+    if (!root || (!playing && !revealOnClick)) return;
     const controller = new AbortController();
     const events = { signal: controller.signal, capture: true };
     let timer: number;
@@ -54,7 +56,7 @@ export function usePlaybackIdle(host: RefObject<HTMLElement>, playing: boolean, 
     function wake() {
       window.clearTimeout(timer);
       setIdle(false);
-      if (pressed) return;
+      if (pressed || !playing) return;
       timer = window.setTimeout(() => {
         const focus = document.activeElement;
         if (!document.documentElement.hasAttribute('data-pointer-input') &&
@@ -97,13 +99,18 @@ export function usePlaybackIdle(host: RefObject<HTMLElement>, playing: boolean, 
     }
     root.addEventListener('focusin', onFocus, events);
     root.addEventListener('focusout', onFocus, events);
-    for (const event of ['click', 'keydown', 'input', 'change', 'fullscreenchange'])
+    // A click on the initial still starts playback. A later click on the
+    // playing picture asks for the toolbar.
+    if (playing) root.addEventListener('click', wake, events);
+    for (const event of ['keydown', 'input', 'change', 'fullscreenchange'])
       root.addEventListener(event, wake, events);
-    if (!revealOnClick) wake();
+    // Only restart the timer for an already visible bar. A new MV can be
+    // ready for a few frames before the video or concert clock starts.
+    if (!revealOnClick || root.querySelector('[data-idle="false"]')) wake();
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [host, playing, revealOnClick]);
-  return playing && idle;
+  }, [host, playing, mode, revealOnClick]);
+  return (revealOnClick || playing) && idle;
 }

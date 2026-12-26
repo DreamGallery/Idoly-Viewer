@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useExitPresence } from './useExitPresence';
 
 type Props = {
   id?: string;
@@ -8,24 +9,7 @@ type Props = {
 
 // Keep outgoing rows mounted only while their height is shrinking.
 export default function InlineReveal({ id, open, children }: Props) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [retained, setRetained] = useState(open);
-  const present = open || retained;
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node || !present) return;
-    node.inert = !open;
-    if (open) {
-      setRetained(true);
-      return;
-    }
-    let cancelled = false;
-    const animations = node.getAnimations().map((animation) => animation.finished);
-    void Promise.allSettled(animations).then(() => {
-      if (!cancelled) setRetained(false);
-    });
-    return () => { cancelled = true; };
-  }, [open, present]);
+  const [ref, present] = useExitPresence(open || undefined);
 
   return (
     <div id={id} className="inline-reveal" ref={ref} aria-hidden={!open}>

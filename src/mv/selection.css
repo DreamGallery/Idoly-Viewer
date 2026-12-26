@@ -148,12 +148,15 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding: 2px 33px 0 12px;
-  line-height: 1.4;
+  padding: 2.5px 33px 0 12px;
+  line-height: 20px;
   border-radius: 11px;
   background-position: right 10px center;
   font-weight: 600;
   max-width: 100%;
+}
+.mv-picker .mv-library-bar select.mv-category:lang(en) {
+  padding-block-start: 0;
 }
 .mv-picker .mv-metadata select.mv-version {
   position: absolute;
@@ -401,13 +404,23 @@
 .mv-options {
   width: min(390px, 93vw);
   max-width: none;
-  max-height: 92svh;
+  max-height: none;
+  overflow: visible;
   padding: 0;
   margin: auto;
   border: none;
+  background: transparent;
+  color: var(--foreground);
+}
+/* Keep the scrollport and its shadow on the moving sheet. The dialog also
+   hosts fixed outfit menus, which must stay outside that scrollport. */
+.mv-library,
+.mv-options > .mv-panel {
+  max-height: 92svh;
+  overflow: auto;
+  overscroll-behavior: contain;
   border-radius: 18px;
   background: var(--card);
-  color: var(--foreground);
   box-shadow: 0 20px 62px #10173c44;
 }
 .mv-options::backdrop {

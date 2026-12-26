@@ -37,7 +37,7 @@ function dictionary(locale: Locale) {
 
 const initial = preferredLocale();
 void engine.init({
-  lng: initial, fallbackLng: false, load: 'currentOnly', initImmediate: false, showSupportNotice: false,
+  lng: initial, fallbackLng: false, load: 'currentOnly', initAsync: false,
   resources: { [initial]: { translation: dictionary(initial) } },
   keySeparator: false, nsSeparator: false,
   interpolation: { prefix: '{', suffix: '}', escapeValue: false },

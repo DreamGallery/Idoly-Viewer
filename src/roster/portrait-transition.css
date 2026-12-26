@@ -1,3 +1,6 @@
+@property --portrait-offset {
+  syntax:'<length>';inherits:false;initial-value:0px;
+}
 .roster-portrait-link[data-empty] {visibility:hidden;pointer-events:none}
 .roster-portrait-layer {
   position:absolute;
@@ -7,12 +10,18 @@
 }
 .roster-portrait-layer[data-current] {opacity:1;z-index:1}
 @media (prefers-reduced-motion:no-preference) {
+  /* Keep the same image scale and transform at rest. Animating just the offset
+     avoids a final change in raster alignment on fractional portrait bounds. */
   .roster-portrait-layer {
-    transform:translateX(18px) scale(1.018);
-    transition:opacity var(--portrait-exit) ease-in,transform 820ms cubic-bezier(.18,.65,.25,1);
+    --portrait-offset:10px;
+    transform:translateX(var(--portrait-offset));
+    transition:opacity var(--roster-switch) ease-out,--portrait-offset var(--roster-switch) ease-out;
   }
-  .roster-portrait-layer[data-decoded] {transform:none}
-  .roster-portrait-layer[data-current] {transition-duration:300ms,820ms;transition-timing-function:ease-out,cubic-bezier(.18,.65,.25,1)}
+  .roster-portrait-layer[data-decoded] {--portrait-offset:0px}
+  /* Clear the previous silhouette early while the incoming portrait follows the text. */
+  .roster-portrait-layer[data-decoded]:not([data-current]) {
+    transition-timing-function:cubic-bezier(.32,.54,.12,1),ease-out;
+  }
 }
 .roster-portrait-layer.roster-visual-card {width:100%}
 @media (max-width:600px) {

@@ -1,6 +1,6 @@
 import PageLoading from '../motion/PageLoading';
 import SearchField from '../shared/SearchField';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ChevronLeft, ChevronRight, FileDown, List, MonitorPlay, Play, Pause, RotateCcw } from 'lucide-react';
 import { t } from '../i18n';
 import PanelNavigation from '../layout/PanelNavigation';
@@ -98,6 +98,34 @@ export default function HomeTalk({ characters, filterImages }: Pick<Catalog, 'ch
             .includes(term))
     );
   }, [all, actor, query]);
+  const conversations = useRef<HTMLDivElement>(null);
+  const previousList = useRef({ actor, list });
+  useLayoutEffect(() => {
+    const previous = previousList.current;
+    previousList.current = { actor, list };
+    const menu = conversations.current;
+    if (!menu || !previous.actor || previous.actor === actor) return;
+
+    // Many actors share the first dozen titles. Keep them still when the
+    // conversation IDs change, and fade the new entries together in place.
+    const scrolled = menu.scrollTop !== 0;
+    menu.scrollTop = 0;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const height = menu.clientHeight;
+    const changed: Element[] = [];
+    for (const [index, item] of list.entries()) {
+      const before = previous.list[index];
+      if (!scrolled && before?.title === item.title && before.zhTitle === item.zhTitle) continue;
+      const row = menu.children[index];
+      if (!(row instanceof HTMLElement) || row.offsetTop >= height) break;
+      changed.push(row);
+    }
+    const fades = changed.map(row => row.animate({ opacity: [.38, 1] }, {
+      duration: 480, easing: 'cubic-bezier(.3,.17,.28,1)',
+    }));
+    return () => fades.forEach(fade => fade.cancel());
+  }, [actor, list]);
+
   useEffect(() => {
     let active = true;
     Promise.all([
@@ -262,7 +290,7 @@ export default function HomeTalk({ characters, filterImages }: Pick<Catalog, 'ch
         />
         <SearchField label={t('搜索对话')} placeholder={t('搜索对话')} clearLabel={t('清空搜索')}
           value={query} onChange={setQuery} />
-        <div className="ht-list">
+        <div className="ht-list" ref={conversations}>
           {list.map((x) => (
             <button
               key={x.id}

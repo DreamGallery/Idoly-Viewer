@@ -4,12 +4,15 @@ import { WheelGesturesPlugin } from 'embla-carousel-wheel-gestures';
 import { Check, ChevronLeft, ChevronRight, Loader2, RotateCcw, Settings } from 'lucide-react';
 import { t } from '../i18n';
 import { hasPageTransition, subscribePageMotion } from '../motion/page-motion';
+import PageLoading from '../motion/PageLoading';
 import { replayAsset } from '../shared/replay-assets';
-import { miniTravelMs, mountMini } from './mini-player';
+import { miniTravelMs, mountMini, prepareMini, retainMini } from './mini-player';
+import { warmNeighbours } from './roster-preload';
 import './roster-mini.css';
 
 type Props = {
   idol: string;
+  neighbours: readonly { id: string }[];
   name: string;
   reduced: boolean;
   shown: boolean;
@@ -47,6 +50,11 @@ function savedOutfit(idol: string) {
   }
 }
 
+function selectedOutfit(entry: Wardrobe, idol: string, preferred: Record<string, string>) {
+  const selected = preferred[idol] ?? savedOutfit(idol);
+  return selected && typeof entry.outfits[selected] === 'string' ? selected : entry.default;
+}
+
 function MiniFigure({
   asset,
   personality,
@@ -69,10 +77,26 @@ function MiniFigure({
     try {
       const instance = mountMini(element, reduced);
       player.current = instance;
-      // The profile can already be in the viewport behind the page loading curtain.
+      // The canvas can already be in view behind the loading curtain. Start
+      // the walk when the profile fades in, including after a quick skip.
       let inView = false;
-      const sync = () => instance.visible(inView && !hasPageTransition() && !document.hidden);
-      const unsubscribe = subscribePageMotion(sync);
+      let entrance: Animation | undefined;
+      const sync = () => instance.visible(inView && !entrance && !hasPageTransition() && !document.hidden);
+      const unsubscribe = subscribePageMotion(() => {
+        const fade = !hasPageTransition() && element.closest('.roster-details')?.getAnimations().find(
+          ({ effect }) => effect instanceof KeyframeEffect && effect.getKeyframes().some(frame => 'opacity' in frame)
+        );
+        if (fade) {
+          entrance = fade;
+          const resume = () => {
+            if (entrance !== fade) return;
+            entrance = undefined;
+            sync();
+          };
+          void fade.finished.then(resume, resume);
+        }
+        sync();
+      });
       const observer = new IntersectionObserver(
         ([entry]) => {
           inView = entry.intersectionRatio >= 0.35;
@@ -83,6 +107,7 @@ function MiniFigure({
       document.addEventListener('visibilitychange', sync);
       observer.observe(element.parentElement!);
       return () => {
+        entrance = undefined;
         document.removeEventListener('visibilitychange', sync);
         unsubscribe();
         observer.disconnect();
@@ -135,7 +160,7 @@ function MiniFigure({
         aria-hidden="true"
         hidden={status === 'failed'}
       />
-      {status === 'loading' && <Loader2 className="roster-mini-loading" size={18} aria-hidden="true" />}
+      {status === 'loading' && shown && <><PageLoading artwork/><Loader2 className="roster-mini-loading" size={18} aria-hidden="true" /></>}
       {status === 'failed' && (
         <span>
           <RotateCcw size={15} aria-hidden="true" />
@@ -281,6 +306,7 @@ function DressingRoom({ id, outfits, selected, choose }: PanelProps) {
 
 export default function RosterMini({
   idol,
+  neighbours,
   name,
   reduced,
   shown,
@@ -289,7 +315,7 @@ export default function RosterMini({
   onOpen,
   onFocusChange,
 }: Props) {
-  const [index, setIndex] = useState<Index>({});
+  const [index, setIndex] = useState<Index | null>(null);
   const [keepRunner, setKeepRunner] = useState(false);
   const [preferred, setPreferred] = useState<Record<string, string>>({});
   const settings = useRef<HTMLButtonElement>(null);
@@ -361,10 +387,10 @@ export default function RosterMini({
     void fetch(replayAsset('sd/index.json'), { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
-        if (!controller.signal.aborted && data && typeof data === 'object') setIndex(data);
+        if (!controller.signal.aborted) setIndex(data && typeof data === 'object' ? data : {});
       })
       .catch(() => {
-        /* Local SD resources are optional. */
+        if (!controller.signal.aborted) setIndex({});
       });
     return () => controller.abort();
   }, []);
@@ -394,10 +420,22 @@ export default function RosterMini({
     };
   }, [open, onOpen]);
 
-  const wardrobe = clothing(index, idol);
-  if (!wardrobe) return null;
-  const desired = preferred[idol] ?? savedOutfit(idol);
-  const asset = desired && typeof wardrobe.outfits[desired] === 'string' ? desired : wardrobe.default;
+  const wardrobe = index && clothing(index, idol);
+  const asset = wardrobe && selectedOutfit(wardrobe, idol, preferred);
+  useEffect(() => () => retainMini([]), []);
+  useEffect(() => {
+    if (!shown || !asset) { retainMini([]); return; }
+    if (!index || !neighbours.length) return;
+    const keys = neighbours.flatMap(({ id }) => {
+      const entry = clothing(index, id);
+      return entry ? selectedOutfit(entry, id, preferred) : [];
+    });
+    retainMini([asset, ...keys]);
+    return warmNeighbours(keys, key => prepareMini(key));
+  }, [neighbours, index, preferred, shown, asset]);
+
+  if (!index) return <PageLoading artwork/>;
+  if (!wardrobe || !asset) return null;
   function choose(key: string) {
     setPreferred((previous) => ({ ...previous, [idol]: key }));
     try {

@@ -2,32 +2,73 @@ html:has(dialog[data-picker-dialog][open]) {
   overflow: hidden;
 }
 
+/* WebKit may accept backdrop-filter but omit the blur on the top layer.
+   Filter the page and its fixed controls separately to keep the dock anchored.
+   The story player and its history overlay have their own backdrops. */
+@supports (-webkit-backdrop-filter: blur(1px)) {
+  html:root dialog[data-picker-dialog]:not(.replay-modal, .love-history)::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  body:has(dialog[data-picker-dialog][open]:not(.replay-modal, .love-history, [inert]))
+    :is(.page-transition > main, .page-transition > header, .music-orb, .music-dock),
+  body:has(.model-picker[open]:not([inert])) .mv-options[open] > .mv-panel {
+    filter: var(--dialog-page-filter, blur(12px) saturate(.9));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    body:has(dialog[data-picker-dialog][open]:not(.replay-modal, .love-history))
+      :is(.page-transition > main, .page-transition > header, .music-orb, .music-dock) {
+      transition: filter var(--dialog-exit);
+    }
+    body:has(.model-picker[open]) .mv-options[open] > .mv-panel {
+      transition: filter var(--dialog-exit), transform var(--dialog-move);
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root { --dialog-page-filter: none; }
+  html:root dialog[data-picker-dialog]:not(.replay-modal, .love-history)::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--background);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  dialog[data-picker-dialog][open],
-  dialog[data-picker-dialog][open]::backdrop,
-  .roster-group-dialog[open] .roster-group-browser {
-    transition: opacity 240ms ease-out, transform 280ms cubic-bezier(.2, .8, .2, 1);
+  :root {
+    --dialog-fade: 320ms cubic-bezier(.3,.14,.26,1);
+    --dialog-move: 400ms cubic-bezier(.3,.14,.26,1);
+    --dialog-exit: 220ms cubic-bezier(.35,0,.56,1);
   }
 
+  dialog[data-picker-dialog][open],
+  dialog[data-picker-dialog][open]::backdrop,
+  .roster-group-dialog[open] .roster-group-browser,
+  .mv-options[open] > .mv-panel {
+    transition: opacity var(--dialog-fade), transform var(--dialog-move);
+  }
+
+  /* Keep fullscreen layers and the LIVE dropdown portal in viewport space.
+     Move the panel inside those layers instead of changing their origin. */
   @starting-style {
     dialog[data-picker-dialog][open],
     dialog[data-picker-dialog][open]::backdrop {
       opacity: 0;
     }
 
-    /* Fitting menus are positioned against the viewport. Transforming their
-       dialog would move the origin twice until its transition ends. */
-    dialog[data-picker-dialog][open]:not(.roster-group-dialog, :has(.fitting-field)),
-    .roster-group-dialog[open] .roster-group-browser {
-      transform: translateY(10px) scale(.98);
+    dialog[data-picker-dialog][open]:not(.roster-group-dialog, .replay-modal, .card-lightbox, .music-dialog, .mv-options:not(.mv-library)),
+    .roster-group-dialog[open] .roster-group-browser,
+    .mv-options[open] > .mv-panel {
+      transform: translateY(10px);
     }
   }
 
   dialog[data-picker-dialog][inert],
   dialog[data-picker-dialog][inert]::backdrop,
-  .roster-group-dialog[inert] .roster-group-browser {
-    transition-duration: 180ms;
-    transition-timing-function: cubic-bezier(.4, 0, .6, 1);
+  .roster-group-dialog[inert] .roster-group-browser,
+  .mv-options[inert] > .mv-panel {
+    transition: opacity var(--dialog-exit), transform var(--dialog-exit);
   }
 
   dialog[data-picker-dialog][inert],
@@ -35,8 +76,9 @@ html:has(dialog[data-picker-dialog][open]) {
     opacity: 0;
   }
 
-  dialog[data-picker-dialog][inert]:not(.roster-group-dialog, :has(.fitting-field)),
-  .roster-group-dialog[inert] .roster-group-browser {
-    transform: translateY(6px) scale(.985);
+  dialog[data-picker-dialog][inert]:not(.roster-group-dialog, .replay-modal, .card-lightbox, .music-dialog, .mv-options:not(.mv-library)),
+  .roster-group-dialog[inert] .roster-group-browser,
+  .mv-options[inert] > .mv-panel {
+    transform: translateY(6px);
   }
 }

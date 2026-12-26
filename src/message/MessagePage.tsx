@@ -6,6 +6,8 @@ import { CatalogContext } from '../shared/catalog';
 import { defaultManagerName } from '../shared/manager';
 import { resourceJson } from '../shared/resource-snapshot';
 import PageLoading from '../motion/PageLoading';
+import { useExitPresence } from '../motion/useExitPresence';
+import { usePickerDialog } from '../motion/usePickerDialog';
 import type { MessageCatalog, MessageContact, MessagePhone, MessageThread, MessageThreadSummary } from './types';
 import { downloadMessageFile, emptyMessageDraft, exportMessageTranslations, messageDraftKey, parseMessageDraft, type MessageDraft, type MessageTranslation } from './drafts';
 import GamePreview, { MessageAvatar } from './GamePreview';
@@ -24,11 +26,12 @@ type HistoryMode = 'message' | 'phone';
 type Panel = 'contacts' | 'preview' | 'editor';
 
 function DraftConfirmation({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const dialog = ref.current!; dialog.showModal(); return () => dialog.close(); }, []);
-  return <dialog ref={ref} className="message-confirm" onCancel={onCancel} aria-labelledby="message-confirm-title">
+  const replace = useRef(false);
+  const { dialogProps, show, close } = usePickerDialog(() => replace.current ? onConfirm() : onCancel());
+  useLayoutEffect(() => { show(); }, [show]);
+  return <dialog {...dialogProps} className="message-confirm" aria-labelledby="message-confirm-title">
     <h2 id="message-confirm-title">{t('替换当前编辑内容？')}</h2><p>{t('当前内容已保存在此浏览器。导入会覆盖当前消息和电话字幕草稿。')}</p>
-    <div><button onClick={onCancel} autoFocus>{t('取消')}</button><button onClick={onConfirm}>{t('导入并替换')}</button></div>
+    <div><button onClick={close} autoFocus>{t('取消')}</button><button onClick={() => { if (close()) replace.current = true; }}>{t('导入并替换')}</button></div>
   </dialog>;
 }
 
@@ -132,7 +135,7 @@ export default function MessagePage() {
   const catalog = useMemo(() => {
     if (!sourceCatalog) return null;
     // Older releases store Chinese display names here and original names in the story catalog.
-    const originals = new Map(archive?.characters.map(character => ['char-' + character.id, character.first_name]));
+    const originals = new Map(archive?.characters.map(character => ['char-' + character.id, character.originalName]));
     const speakers = Object.fromEntries(Object.entries(sourceCatalog.speakers).map(([id, speaker]) => [
       id, { ...speaker, name: id === 'user' ? defaultManagerName : originals.get(id) || speaker.name },
     ]));
@@ -151,8 +154,9 @@ export default function MessagePage() {
   const [language, setLanguage] = useState<'original' | 'translation'>('translation');
   const [editorSelection, setEditorSelection] = useState<{ phoneId?: string }>({});
   const { workspace, mobile } = useMobileHeaderScroll(Boolean(catalog));
-  const request = useRef<AbortController | null>(null), historyRef = useRef<HTMLDivElement>(null);
-  const historyTrigger = useRef<HTMLElement | null>(null), restoreHistoryFocus = useRef(false);
+  const request = useRef<AbortController | null>(null);
+  const [historyRef, historyVisible] = useExitPresence(historyOpen || undefined);
+  const restoreHistoryFocus = useRef(false);
   useEffect(() => {
     const controller = new AbortController(); setError('');
     resourceJson<MessageCatalog>('/data/messages.json', { signal: controller.signal }).then(setCatalog).catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : '无法读取消息索引'); });
@@ -161,13 +165,12 @@ export default function MessagePage() {
   useEffect(() => () => request.current?.abort(), []);
   useLayoutEffect(() => {
     if (historyOpen) historyRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
-    else if (restoreHistoryFocus.current) {
+    else if (!historyVisible && restoreHistoryFocus.current) {
       restoreHistoryFocus.current = false;
-      const trigger = historyTrigger.current;
-      const target = trigger?.isConnected ? trigger : workspace.current?.querySelector<HTMLButtonElement>(`.message-history-actions [data-history="${historyMode}"]`);
+      const target = workspace.current?.querySelector<HTMLButtonElement>(`.message-history-actions [data-history="${historyMode}"]`);
       target?.focus({ preventScroll: true });
     }
-  }, [historyOpen, historyMode, workspace]);
+  }, [historyOpen, historyVisible, historyMode, historyRef, workspace]);
   const contact = catalog?.contacts.find(item => item.id === contactId);
   const contacts = catalog?.contacts.filter(item => item.kind === kind && (!query.trim() || `${item.name} ${item.id}`.toLowerCase().includes(query.trim().toLowerCase()))) || [];
   function switchPanel(value: Panel) { if (value !== 'preview') setPhone(null); setPanel(value); }
@@ -214,8 +217,8 @@ export default function MessagePage() {
       {(loading || loadError) && <div className="message-load-status" role="status">{loading ? t('正在读取…') : t('读取失败：{error}', { error: feedback(loadError) })}</div>}
     </aside>
     <GameUiImages.Provider value={catalog.uiImages || {}}><div className="message-preview-slot"><div className="message-preview-column">
-      <GamePreview key={thread ? `${thread.id}:${thread.sourceSha256}` : contactId || 'empty'} catalog={catalog} contact={contact} thread={thread} draft={draft} covered={historyOpen && Boolean(contact)} selectedPhone={!mobile || panel === 'preview' ? phone : null} onPhone={previewPhone} onPhoneClose={() => setPhone(null)} language={language} onLanguage={() => setLanguage(value => value === 'original' ? 'translation' : 'original')} onHistory={mode => { setHistoryMode(mode); if (contact) { historyTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setHistoryOpen(true); } else setPanel('contacts'); }} />
-      {historyOpen && contact && <div className="message-sheet-backdrop" onClick={closeHistory}><div ref={historyRef} className="message-history-sheet" role="dialog" aria-label={historyMode === 'phone' ? t('与{name}的通话记录', { name: contact.name }) : t('过去的交流')} onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') closeHistory(); }}><header><GameSurface name="rect" color="#f0f0f0" /><GameIcon name="indicator" className="message-sheet-handle" /><GameIcon name="icon_Venus" className="message-sheet-logo" /><div><h3>{historyMode === 'phone' ? t('与{name}的通话记录', { name: contact.name }) : t('过去的交流')}</h3><p>{historyMode === 'phone' ? t('可以与{name}通话。', { name: contact.name }) : t('可以回顾与{name}过去的交流。', { name: contact.name })}</p></div><button aria-label={t('关闭记录')} onClick={closeHistory}><GameIcon name="icon_cross" /></button></header>{(loading || loadError) && <div className="message-load-status" role="status">{loading ? t('正在读取…') : t('读取失败：{error}', { error: feedback(loadError) })}</div>}<HistoryList game contact={contact} mode={historyMode} current={thread?.id} onChoose={(item, id) => void chooseThread(item, id)} /></div></div>}
+      <GamePreview key={thread ? `${thread.id}:${thread.sourceSha256}` : contactId || 'empty'} catalog={catalog} contact={contact} thread={thread} draft={draft} covered={Boolean(historyVisible && contact && !phone)} selectedPhone={!mobile || panel === 'preview' ? phone : null} onPhone={previewPhone} onPhoneClose={() => setPhone(null)} language={language} onLanguage={() => setLanguage(value => value === 'original' ? 'translation' : 'original')} onHistory={mode => { setHistoryMode(mode); if (contact) setHistoryOpen(true); else setPanel('contacts'); }} />
+      {historyVisible && contact && <div ref={historyRef} className="message-sheet-backdrop" onClick={closeHistory}><div className="message-history-sheet" role="dialog" aria-label={historyMode === 'phone' ? t('与{name}的通话记录', { name: contact.name }) : t('过去的交流')} onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') closeHistory(); }}><header><GameSurface name="rect" color="#f0f0f0" /><GameIcon name="indicator" className="message-sheet-handle" /><GameIcon name="icon_Venus" className="message-sheet-logo" /><div><h3>{historyMode === 'phone' ? t('与{name}的通话记录', { name: contact.name }) : t('过去的交流')}</h3><p>{historyMode === 'phone' ? t('可以与{name}通话。', { name: contact.name }) : t('可以回顾与{name}过去的交流。', { name: contact.name })}</p></div><button aria-label={t('关闭记录')} onClick={closeHistory}><GameIcon name="icon_cross" /></button></header>{(loading || loadError) && <div className="message-load-status" role="status">{loading ? t('正在读取…') : t('读取失败：{error}', { error: feedback(loadError) })}</div>}<HistoryList game contact={contact} mode={historyMode} current={thread?.id} onChoose={(item, id) => void chooseThread(item, id)} /></div></div>}
     </div></div></GameUiImages.Provider>
     <section className="message-editor-panel" aria-label={t('消息与电话字幕编辑')}>
       {thread ? <ThreadWorkspace key={`${thread.id}:${thread.sourceSha256}`} thread={thread} contact={contact} catalog={catalog} onPreviewPhone={previewPhone} onDraft={setDraft} onPanel={switchPanel} selection={editorSelection} active={!mobile || panel === 'editor'} /> : <><header className="message-editor-heading"><div><FileDown size={20} aria-hidden="true" /><h2>{t('消息编辑')}</h2></div></header><div className="message-editor-tabs"><button disabled><MessageCircle size={16} />{t('消息')}</button><button disabled><Phone size={16} />{t('电话字幕')}</button></div><div className="message-panel-empty"><MessageCircle size={34} strokeWidth={1.25} /><span>{t('选择一段消息或电话开始编辑')}</span></div></>}

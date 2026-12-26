@@ -13,8 +13,12 @@ test('audio byte ranges support seek, suffix, open end and reject invalid reques
  assert.deepEqual(parseRange('bytes=90-200',100),{start:90,end:99});
  for(const value of ['bytes=-','bytes=-0','bytes=100-','bytes=20-10','bytes=1-2,4-5','bytes=abc'])assert.throws(()=>parseRange(value,100));
 });
-test('local media accepts only indexed names, routes and read methods',async()=>{
- const handle=await localMediaHandler(resolve(import.meta.dirname,'..'));
+test('local media accepts only indexed names, routes and read methods',async t=>{
+ const root=await mkdtemp(resolve(tmpdir(),'idoly-media-'));
+ t.after(()=>rm(root,{recursive:true,force:true}));
+ await mkdir(resolve(root,'public/data'),{recursive:true});
+ await writeFile(resolve(root,'public/data/media-plan.json'),JSON.stringify({images:['a'],voices:{},assets:{}}));
+ const handle=await localMediaHandler(root);
  for(const [url,method,status] of [['/api/media/image/unindexed.webp','GET',404],['/api/media/voice/anything.webp','GET',404],['/api/media/image/a.webp','POST',405]]){
   const response={headersSent:false,writeHead(n){this.status=n;this.headersSent=true},end(){}};
   assert.equal(await handle({url,method,headers:{}},response),true);assert.equal(response.status,status);

@@ -1,6 +1,6 @@
 import SearchField from '../shared/SearchField';
 import { t, feedback, useLocale } from '../i18n';
-import { buildSpeakerAvatarMap, resolveSpeaker, type ChapterSpeakerAvatar } from '../shared/speaker-avatars';
+import { buildSpeakerAvatarMap, createSpeakerResolver, type ChapterSpeakerAvatar } from '../shared/speaker-avatars';
 import type { IdolyVoices } from '../story/StoryChapter';
 import { taskDatePages } from './date-pages';
 import { TaskExport } from './TaskExport';
@@ -13,13 +13,13 @@ import { CsvTextInfo, type CsvDataLine, extractInfoFromCsvText, mergeTranslation
 import { applyTrack, completeStage, completionPath, docFromIssue, DocTask, draftInfoOf, fetchRecordForWrite, myStatusOf, sameWorkUser, saveDraft, syncRecordTracks, TrackKey, validateRowsHtmlTags, WORK_BRANCH, WORK_OWNER, WORK_REPO } from './upstream/workflow';
 import { docStatus, STORY_LABELS, storyKind } from './upstream/document-filter';
 import { ArrowLeft, UserRound } from 'lucide-react';
-import { useCatalog, type ChapterVoices } from '../shared/catalog';
+import { useCatalog } from '../shared/catalog';
 import { VoicePlayer } from './VoicePlayer';
 import { CompletionStats } from './CompletionStats';
 import { TranslationInput } from './TranslationInput';
 import {validateTranslation} from './idoly-script';
 import './workbench.css';
-import {buildVoiceMap} from './voice-map';
+import { buildVoiceMap, type ChapterVoices } from './voice-map';
 import { draftStorageKey, prepareLoginDraft, restoreBrowserDraft, type BrowserDraft } from './browser-drafts';
 import { ConfirmationDialog, type ConfirmationOptions } from './ConfirmationDialog';
 import { editorSpeakerName, editorText } from './text-format';
@@ -57,7 +57,7 @@ export function WorkbenchPage() {
   const locale = useLocale();
   const publishedDate = useMemo(() => new Intl.DateTimeFormat(locale, publishedDateOptions), [locale]);
   const publishedDay = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'Asia/Shanghai' }), [locale]);
-  const catalog=useCatalog();
+  const { stories } = useCatalog();
   const [auth, setAuth] = useState<Auth | null>(null);
   const [docs, setDocs] = useState<DocTask[]>([]), [error, setError] = useState('');
   const [loading, setLoading] = useState(true), [reload, setReload] = useState(0);
@@ -119,7 +119,10 @@ export function WorkbenchPage() {
       setClaimNotice(`已认领 ${completed} 项${failures.length ? '\n' + failures.join('\n') : ''}`);
     }
   }
-  const taskTitle = useCallback((id: string) => storyDisplayTitle({id, title: catalog.story_titles?.[id] || id}), [catalog.story_titles]);
+  const titles = useMemo(() => new Map(stories.map(story => [
+    story.id, story.activity ? story.title : story.originalTitle || story.title,
+  ])), [stories]);
+  const taskTitle = useCallback((id: string) => storyDisplayTitle({ id, title: titles.get(id) || id }), [titles]);
   const shown = useMemo(() => {
     const query = search.trim().toLowerCase();
     const result = docs.filter(d => (d.title+' '+taskTitle(d.title)).toLowerCase().includes(query)
@@ -176,11 +179,9 @@ export function WorkbenchPage() {
     </section>
   </section>;
 }
-function Speaker({ scriptId, row, index, sourceAvatar }: {
-  scriptId: string; row: CsvDataLine; index: number; sourceAvatar?: string;
+function Speaker({ scriptId, row, index, avatar }: {
+  scriptId: string; row: CsvDataLine; index: number; avatar?: string;
 }) {
-  const catalog = useCatalog();
-  const avatar = sourceAvatar || resolveSpeaker(catalog, row.name)?.avatar;
   const label = editorSpeakerName(scriptId, row.name) ||
     t(row.id.includes(':title:') ? '标题' : row.id.includes(':choice:') ? '选项' : '旁白');
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -193,7 +194,7 @@ const TranslationRow = memo(function TranslationRow({ scriptId, row, index, clip
   useLocale();
   const validation = validateTranslation(row.text, row.trans);
   return <article className="work-row"><div className="work-original">
-    <Speaker sourceAvatar={avatar} scriptId={scriptId} row={row} index={index} />
+    <Speaker avatar={avatar} scriptId={scriptId} row={row} index={index} />
     <p>{editorText(row.text).replace(/\n+$/, '')}</p>
     {!!clips?.length && <VoicePlayer clips={clips} row={index + 1} active={activeVoice} select={selectVoice} />}
   </div><div>
@@ -295,6 +296,8 @@ export function ChapterWorkbench({ scriptId, voices, idolyVoices, speakerAvatars
     }).catch(e => { if (active && generation === generationCounter.current) setError(message(e)); });
     return () => { active = false; generationCounter.current++; };
   }, [scriptId, storageKey, canCollaborate, readerIdentity, authReady]);
+  const catalog = useCatalog();
+  const resolveSpeaker = useMemo(() => createSpeakerResolver(catalog), [catalog]);
   const speakerAvatarMap = useMemo(() => buildSpeakerAvatarMap(visibleDoc?.data || [], speakerAvatars), [visibleDoc, speakerAvatars]);
   const draftCsv = useMemo(() => visibleDoc && changed ? toCsvText(visibleDoc) : null, [visibleDoc,changed]);
   useEffect(() => {
@@ -490,7 +493,7 @@ export function ChapterWorkbench({ scriptId, voices, idolyVoices, speakerAvatars
       </form>
       <button aria-pressed={rowFilter.onlyEmpty} onClick={() => applySearch(rowFilter.query, !rowFilter.onlyEmpty)}>{t("只看未翻译")}</button>
       <span>{t(canCollaborate && !auth?.local ? "编辑自动保存到此浏览器；上传需点击「保存 GitHub 草稿」" : "修改后自动保存在此浏览器")}</span>
-    </div><div className="work-rows">{rows?.length === 0 && <p className="work-rows-empty" role="status">{t("没有匹配的台词")}</p>}{rows?.map(({ row, i }) => <TranslationRow key={i} scriptId={scriptId} row={row} index={i} clips={voiceMap.get(i)?.clips} avatar={speakerAvatarMap.get(row.id)} disabled={busy} onChange={editRow} activeVoice={activeVoice===i+1} selectVoice={setActiveVoice} />)}</div></> : !error && animateLoading && <PageLoading/>}
+    </div><div className="work-rows">{rows?.length === 0 && <p className="work-rows-empty" role="status">{t("没有匹配的台词")}</p>}{rows?.map(({ row, i }) => <TranslationRow key={i} scriptId={scriptId} row={row} index={i} clips={voiceMap.get(i)?.clips} avatar={speakerAvatarMap.get(row.id) || resolveSpeaker(row.name)?.avatar} disabled={busy} onChange={editRow} activeVoice={activeVoice===i+1} selectVoice={setActiveVoice} />)}</div></> : !error && animateLoading && <PageLoading/>}
     {visibleDoc && canCollaborate && <footer className="work-editor-actions">{remoteReady && task && <div className="work-toolbar"><button disabled={busy || active?.activeRole !== role} onClick={() => run(() => submit(false))}>{t(auth?.local ? '保存本地协作草稿' : '保存 GitHub 草稿')}</button><button className="work-primary" disabled={busy || active?.activeRole !== role} onClick={() => run(() => submit(true))}>{t(role === 'tr' ? '完成翻译' : '完成校对')}</button></div>}
 {error && <p className="work-error" role="alert">{feedback(error)}</p>}<ActionStatus processing={processing} /></footer>}
     {auth?.canCollaborate && !auth.local && taskCreation !== null && <CreateStoryTask key={scriptId + readerIdentity}

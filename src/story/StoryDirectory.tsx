@@ -1,9 +1,12 @@
-import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, ChevronRight } from 'lucide-react';
 import { t, useLocale } from '../i18n';
+import { revealVisibleBlocks } from '../motion/entrance';
+import { hasPageTransition } from '../motion/page-motion';
 import type { Film } from '../replay/movies';
-import CardPreview, { type CardVideo } from '../shared/CardPreview';
+import CardPreview, { type CardVideo, type MediaImage } from '../shared/CardPreview';
 import type { Catalog } from '../shared/idoly-types';
 import ListPagination from '../shared/ListPagination';
 import type { CardTraits } from './card-filters';
@@ -13,7 +16,6 @@ import { isTextOnlyStoryGroup, storyParts, type storyListing } from './story-pre
 import type { DirectoryStory } from './story-search';
 
 export type SortOrder = 'default' | 'newest' | 'oldest';
-export type MediaImage = { url: string; label: string; asset?: string; aspect_ratio?: number; frame_url?: string };
 type DirectoryNode = { id: string; label: string; translatedLabel?: string; parent: string | null; children: string[]; stories: string[]; count: number; sortTime?: number | null; cardTraits?: CardTraits; images: MediaImage[]; videos?: CardVideo[]; portraitCover?: boolean; communicationCover?: MediaImage };
 export type Directory = { episodes?: Film[]; revision?: number; roots: string[]; nodes: Record<string, DirectoryNode>; stories: Record<string, {group:string;images:MediaImage[];voiceLines:number;indexVisible:boolean}> };
 const cardPageSize = 24;
@@ -41,12 +43,23 @@ function StoryDirectory({ data, directory, listing, category, openStory, searchK
   const [film, setFilm] = useState<Film>();
   const [page, setPage] = useState(1);
   const { stories, counts, sections, current, canSortByTime } = listing;
+  const highlightId = useId();
+  const reducedMotion = useReducedMotion();
+  const grid = useRef<HTMLDivElement>(null);
+  const sectionId = current?.id;
+  const lastSection = useRef(sectionId);
   const { nodes } = directory;
   const names = useMemo(() => characterNames(data.characters), [data.characters]);
   const label = (id: string) => directoryLabel(nodes[id], names, locale);
   // Rebuilding translated search labels can produce a new array of the same stories.
   const cardResultIds = useMemo(() => category === 'card' ? [...stories.keys()].join('\n') : '', [category, stories]);
   useEffect(() => setPage(1), [category, owner, sortOrder, searchKey, cardResultIds, directory]);
+  useLayoutEffect(() => {
+    const previous = lastSection.current;
+    lastSection.current = sectionId;
+    if (!previous || !sectionId || previous === sectionId || !grid.current || hasPageTransition()) return;
+    return revealVisibleBlocks(grid.current.children, 'section');
+  }, [sectionId]);
   useEffect(() => {
     if (picker?.page) setPage(picker.page);
     if (picker?.offset != null) window.scrollTo({ top: picker.offset, behavior: 'instant' });
@@ -144,10 +157,15 @@ function StoryDirectory({ data, directory, listing, category, openStory, searchK
         <div className="event-switch" role="group" aria-label={category === 'event' ? t('活动剧情类型') : t('交流剧情类型')}>
           {sections.map(section => <button type="button" key={section.id} aria-pressed={current.id === section.id}
             disabled={Boolean(searchKey) && section.count === 0 && current.count > 0}
-            onClick={() => selectSection(section.id)}><span>{t(section.label)}</span><small>{section.count}</small></button>)}
+            onClick={() => selectSection(section.id)}>
+            {current.id === section.id && <motion.i aria-hidden="true" className="motion-surface"
+              layoutId={highlightId}
+              transition={reducedMotion ? { duration: 0 } : { type: 'tween', duration: .48, ease: [.32, .12, .28, 1] }} />}
+            <span>{t(section.label)}</span><small>{section.count}</small>
+          </button>)}
         </div>
       </div>}
-      <div className="directory-card-grid">{visibleRoots.map(renderCard)}</div>
+      <div ref={grid} className="directory-card-grid">{visibleRoots.map(renderCard)}</div>
       {!roots.length && <div className="empty" role="status">{t('此分类下没有匹配的剧情')}</div>}
       {active && <ChapterPicker key={active.id} root={active.id} context={context(active)}
         parts={storyParts(directory, active.id, stories)} current={picker?.current} label={label}

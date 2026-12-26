@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { AudioLines, Square } from 'lucide-react';
 import { t } from '../i18n';
 import { officialVoicePage, officialVoiceSamples } from './official-voices';
@@ -12,9 +12,12 @@ export default function RosterVoices({ idol, disabled, onActivity }: {
   const [failed, setFailed] = useState(false);
   const samples = officialVoiceSamples(idol);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    attempt.current++;
+    setActive(null);
+    setFailed(false);
     const player = audio.current;
-    if (!player) return;
+    if (!player || disabled) return;
     function giveWay(event: Event) {
       const other = event.target;
       if (other instanceof HTMLMediaElement && other !== player && !other.muted && other.volume > 0) player?.pause();
@@ -23,20 +26,13 @@ export default function RosterVoices({ idol, disabled, onActivity }: {
     return () => {
       document.removeEventListener('play', giveWay, true);
       player.pause();
-      player.removeAttribute('src');
-      player.load();
+      if (player.hasAttribute('src')) {
+        player.removeAttribute('src');
+        player.load();
+      }
       onActivity(false);
     };
-  }, [onActivity]);
-
-  useEffect(() => {
-    if (!disabled) return;
-    attempt.current++;
-    audio.current?.pause();
-    setActive(null);
-    setFailed(false);
-    onActivity(false);
-  }, [disabled, onActivity]);
+  }, [idol, disabled, onActivity]);
 
   function finish() {
     setActive(null);
@@ -65,7 +61,7 @@ export default function RosterVoices({ idol, disabled, onActivity }: {
 
   if (!samples.length) return null;
   return <div className="roster-voices" role="group" aria-label={t('官网声音样本')}>
-    <audio ref={audio} preload="none" onEnded={event => { if (event.currentTarget.ended) finish(); }} onPause={event => {
+    <audio key={idol} ref={audio} preload="none" onEnded={event => { if (event.currentTarget.ended) finish(); }} onPause={event => {
       if (event.currentTarget.paused) { attempt.current++; finish(); }
     }} onError={event => {
       if (event.currentTarget.error) { setFailed(true); finish(); }
@@ -74,7 +70,7 @@ export default function RosterVoices({ idol, disabled, onActivity }: {
     <div className="roster-voice-buttons">{samples.map((sample, index) => {
       const number = String(index + 1).padStart(2, '0');
       const selected = active === index;
-      return <button type="button" key={sample.url} disabled={disabled} onClick={() => choose(index)}
+      return <button type="button" key={number} disabled={disabled} onClick={() => choose(index)}
         aria-pressed={selected} aria-label={selected ? t('停止试听') : sample.kind === 'title' ? t('试听标题语音') : t('试听声音样本 {number}', {number})}>
         {selected ? <Square size={11} fill="currentColor" aria-hidden="true"/> : number}
       </button>;

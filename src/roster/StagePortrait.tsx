@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { PageLink } from '../motion/PageTransition';
 import type { Character } from '../shared/idoly-types';
@@ -7,8 +7,7 @@ import './portrait-transition.css';
 
 export type RosterArt = { url: string; label: string; kind: 'portrait' | 'sprite' | 'card' | 'avatar' };
 type Frame = { key: string; id: string; name: string; src: string; kind: RosterArt['kind']; fallback: string };
-type Props = { art?: RosterArt; character: Character; sceneryReady: boolean; reducedMotion: boolean; onDisplay: (id: string) => void };
-const exitMs = 180;
+type Props = { art?: RosterArt; character: Character; sceneryReady: boolean; switchMs: number; onDisplay: (id: string) => void };
 
 function PortraitLayer({ frame, current, requested, onReady, onMissing }: {
   frame: Frame; current: boolean; requested: boolean;
@@ -39,7 +38,7 @@ function PortraitLayer({ frame, current, requested, onReady, onMissing }: {
   </span>;
 }
 
-export default function StagePortrait({ art, character, sceneryReady, reducedMotion, onDisplay }: Props) {
+export default function StagePortrait({ art, character, sceneryReady, switchMs, onDisplay }: Props) {
   const { id, name, originalName, image } = character;
   const src = art?.url || image;
   const kind = art?.kind || 'avatar';
@@ -73,10 +72,10 @@ export default function StagePortrait({ art, character, sceneryReady, reducedMot
         return kept.length === frames.length ? frames : kept;
       });
     }
-    if (reducedMotion) { discardHidden(); return; }
-    const timer = window.setTimeout(discardHidden, exitMs + 20);
+    if (!switchMs) { discardHidden(); return; }
+    const timer = window.setTimeout(discardHidden, switchMs + 20);
     return () => window.clearTimeout(timer);
-  }, [displayed, requested.key, reducedMotion]);
+  }, [displayed, requested.key, switchMs]);
 
   if (missing && !displayed) return null;
   const owner = displayed ?? requested;
@@ -84,8 +83,7 @@ export default function StagePortrait({ art, character, sceneryReady, reducedMot
   const layers = decoded || missing ? ready : [...ready, requested];
   return <PageLink className="roster-visual roster-portrait-link" data-member={displayed?.id} data-empty={!displayed || undefined}
     to={storyDirectoryPath('card', owner.id)} state={{ fromCharacterRoster: true }} aria-label={label} title={label}
-    tabIndex={displayed ? undefined : -1} aria-hidden={!displayed || undefined}
-    style={{ '--portrait-exit': `${exitMs}ms` } as CSSProperties}>
+    tabIndex={displayed ? undefined : -1} aria-hidden={!displayed || undefined}>
     {layers.map(frame => <PortraitLayer key={frame.key} frame={frame} current={frame.key === displayed?.key}
       requested={frame.key === requested.key} onMissing={setFailedKey} onReady={loaded => {
         setReady(frames => frames.some(item => item.key === loaded.key) ? frames : [...frames, loaded]);

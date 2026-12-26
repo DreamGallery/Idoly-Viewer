@@ -1,11 +1,19 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {readFile,mkdtemp,writeFile} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
 import {mergeIdolyScript} from './idoly-script.mjs';
 import {validateCsvAgainstScript} from './validate-csv.mjs';import {createLocalRepo,startLocal} from './local.mjs';
 const id='adv_bond_ai_01_01',path='story/human/bond/ai/'+id+'.csv',origin='http://127.0.0.1:5173';
 test('real Idoly CSV accepts valid source, rejects tampered hashes, names, IDs and newline count',async()=>{const raw=await readFile('../Hoshimi-Adv/Resource/'+id+'.txt','utf8'),csv=await readFile('../Idoly-localify-translations/story/ai/bond/ai/'+id+'.csv','utf8');assert.equal(validateCsvAgainstScript(csv,raw).id,id);assert.throws(()=>validateCsvAgainstScript(csv,raw+'\n'),/版本/);assert.throws(()=>validateCsvAgainstScript(csv.replace('11:text:1','999:text:1'),raw),/不匹配/);assert.throws(()=>validateCsvAgainstScript(csv.replace('11:text:1,小美山愛','11:text:1,别人'),raw),/不匹配/)});
 test('local collaboration persists commits, denies CSRF, rejects stale baselines and never contacts GitHub',async t=>{
- const directory=await mkdtemp(join(tmpdir(),'idoly-acceptance-'));const app=await startLocal({port:0,directory});t.after(()=>app.close());const base='http://127.0.0.1:'+app.address().port;
+ const directory=await mkdtemp(join(tmpdir(),'idoly-acceptance-'));
+ t.after(()=>rm(directory,{recursive:true,force:true}));
+ const data=join(directory,'public/data');
+ await mkdir(data,{recursive:true});
+ await writeFile(join(data,'catalog.json'),JSON.stringify({stories:[{id,path:'bond/ai/'+id+'.csv'}]}));
+ await writeFile(join(data,'media-plan.json'),JSON.stringify({images:[],voices:{},assets:{}}));
+ const app=await startLocal({port:0,directory,webRoot:directory});
+ t.after(()=>app.close());
+ const base='http://127.0.0.1:'+app.address().port;
  let cookie='',csrf='';const post=(route,body,overrides={})=>fetch(base+'/api/'+route,{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','X-CSRF-Token':csrf,...overrides},body:JSON.stringify(body)});
  assert.equal((await post('auth/local',{login:'tester'},{Origin:'https://evil.test'})).status,403);
  let r=await post('auth/local',{login:'tester'});assert.equal(r.status,200);cookie=r.headers.get('set-cookie').split(';')[0];const auth=await(await fetch(base+'/api/auth/status',{headers:{Cookie:cookie}})).json();csrf=auth.csrf;assert.equal(auth.local,true);assert.equal(auth.canCollaborate,true);
@@ -22,8 +30,9 @@ test('local collaboration persists commits, denies CSRF, rejects stale baselines
  const issues=await(await post('github/read',{kind:'findIssue',scriptId:id})).json(),issue=issues[0];const claim={number:issue.number,expectedUpdatedAt:issue.updated_at,expectedBody:issue.body,body:issue.body.replace('tr::待认领','tr:tester:进行中'),state:'open',assignees:['tester']};assert.equal((await post('github/issue',claim)).status,200);assert.equal((await post('github/issue',claim)).status,409);
 });
 
-test('local task numbers follow saved story IDs across an index update', async () => {
+test('local task numbers follow saved story IDs across an index update', async t => {
  const directory = await mkdtemp(join(tmpdir(), 'idoly-reindex-'));
+ t.after(()=>rm(directory,{recursive:true,force:true}));
  const catalogPath = join(directory, 'catalog.json');
  const issues = {1:{number:1,title:'old'},3:{number:3,title:'removed'}};
  await writeFile(join(directory,'repository.json'), JSON.stringify({files:{},issues}));

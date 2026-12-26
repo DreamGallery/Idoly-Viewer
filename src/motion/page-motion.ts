@@ -1,7 +1,6 @@
 import { flushSync } from 'react-dom';
 
-export const LOADING_CYCLE_MS = 1600;
-export const PAGE_SWITCH_MIN_MS = LOADING_CYCLE_MS;
+export const PAGE_SWITCH_MIN_MS = 1600;
 export const PAGE_COVER_MS = 240;
 export const PAGE_REVEAL_MS = 280;
 type Motion = { id: number; phase: 'covering' | 'waiting' | 'revealing' };
@@ -80,7 +79,18 @@ export function registerPageLoading() {
     publish({ ...motion, phase: 'waiting' });
   }
   revealWhenReady();
-  return () => { loading.delete(token); revealWhenReady(); };
+  return () => { if (loading.delete(token)) revealWhenReady(); };
+}
+
+// Optional artwork must never open a second curtain or block navigation indefinitely.
+export function holdPageArtwork() {
+  if (!motion || motion.phase === 'revealing') return () => {};
+  const release = registerPageLoading();
+  const timer = setTimeout(release, 6000);
+  return () => {
+    clearTimeout(timer);
+    release();
+  };
 }
 
 export function transitionPage(update: () => void, pathname: string, alreadyCovered = false) {

@@ -1,8 +1,8 @@
 import { duration, geometry, type Costume, type Track } from './mini-pose';
 import { replayAsset } from '../shared/replay-assets';
 
-async function file(name: string, signal?: AbortSignal) {
-  const response = await fetch(replayAsset('sd/' + name), { signal });
+async function file(name: string, signal?: AbortSignal, priority: RequestPriority = 'auto') {
+  const response = await fetch(replayAsset('sd/' + name), { signal, priority });
   if (!response.ok) throw Error(name);
   return response;
 }
@@ -34,13 +34,35 @@ function motions() {
     }));
 }
 
-async function load(key: string, signal: AbortSignal) {
+async function outfitFiles(key: string, signal: AbortSignal, priority: RequestPriority = 'auto') {
   if (!/^[a-z]+-[a-z]+-\d\d$/.test(key)) throw Error('Unknown outfit');
-  const [outfit, common, blob]: [Costume, Record<string, Track>, Blob] = await Promise.all([
-    file(key + '.json', signal).then((r) => r.json()),
-    motions(),
-    file(key + '.png', signal).then((r) => r.blob()),
+  return Promise.all([
+    file(key + '.json', signal, priority).then((r): Promise<Costume> => r.json()),
+    file(key + '.png', signal, priority).then((r) => r.blob()),
   ]);
+}
+
+// Keep just the compressed atlases and rig data, never four extra GPU textures.
+const prepared = new Map<string, { request: ReturnType<typeof outfitFiles>; controller: AbortController }>();
+export function prepareMini(key: string, priority: RequestPriority = 'low') {
+  const cached = prepared.get(key);
+  if (cached) return cached.request;
+  const controller = new AbortController();
+  const request = outfitFiles(key, controller.signal, priority);
+  prepared.set(key, { request, controller });
+  void request.catch(() => { if (prepared.get(key)?.request === request) prepared.delete(key); });
+  return request;
+}
+export function retainMini(keys: readonly string[]) {
+  for (const [key, entry] of prepared) {
+    if (keys.includes(key)) continue;
+    prepared.delete(key);
+    entry.controller.abort();
+  }
+}
+
+async function load(files: ReturnType<typeof outfitFiles>, key: string, signal: AbortSignal) {
+  const [[outfit, blob], common] = await Promise.all([files, motions()]);
   signal.throwIfAborted();
   const bitmap = await createImageBitmap(blob, { premultiplyAlpha: 'premultiply' });
   return { key, outfit, common, bitmap };
@@ -127,7 +149,7 @@ export function mountLoadingMini(canvas: HTMLCanvasElement, outfits?: string[]) 
     const key = choices[Math.floor(Math.random() * choices.length)];
     const entry = key && index[key.split('-')[0]];
     if (!entry || !entry.outfits[key]) return;
-    const { outfit, common, bitmap } = await load(key, signal);
+    const { outfit, common, bitmap } = await load(outfitFiles(key, signal), key, signal);
     try {
       if (signal.aborted) return;
       view = renderer(canvas);
@@ -251,7 +273,7 @@ export function mountMini(canvas: HTMLCanvasElement, reduced: boolean) {
         }
         return;
       }
-      const model = await load(key, signal);
+      const model = await load(prepareMini(key, 'auto'), key, signal);
       if (signal.aborted) {
         model.bitmap.close();
         return;

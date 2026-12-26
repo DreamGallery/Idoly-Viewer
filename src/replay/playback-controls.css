@@ -388,7 +388,7 @@ input.player-progress::-moz-range-thumb {
   outline: solid 2px white;
   outline-offset: 2px;
 }
-.mv-screen:has([data-idle='true']) .mv-surface {
+.mv-screen:has(.mv-controls[data-playing='true'][data-idle='true']) .mv-surface {
   cursor: none;
 }
 .mv-concert .mv-screen > :is(.scene-loading, .mv-loading) {

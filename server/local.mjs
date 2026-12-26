@@ -60,11 +60,12 @@ export async function createLocalRepo({directory=resolve(root,'.local'),catalogP
  const remoteFetch=(url,opts)=>{const job=serial.then(()=>run(url,opts));serial=job.catch(()=>{});return job};
  return {remoteFetch,byId,content};
 }
-export async function startLocal({port=8787,directory,sourceRoot=process.env.IDOLY_ADV_ROOT}={}){
- const repo=await createLocalRepo({directory});
+export async function startLocal({port=8787,directory,sourceRoot=process.env.IDOLY_ADV_ROOT,webRoot=root}={}){
+ const webData=resolve(webRoot,'public');
+ const repo=await createLocalRepo({directory,catalogPath:resolve(webData,'data/catalog.json')});
  const source=resolve(root,sourceRoot||'../Hoshimi-Adv');
- const server=createApp({CAMPUS_PUBLIC_ORIGIN:'http://127.0.0.1:5173',CAMPUS_WORK_OWNER:'DreamGallery',CAMPUS_WORK_REPO:'Idoly-localify-translations',CAMPUS_WORK_BRANCH:'collaboration',CAMPUS_WEB_DATA:resolve(root,'public'),CAMPUS_ADV_ROOT:resolve(source,'Resource')},repo.remoteFetch,{localAuth:true,sourcePath:async id=>repo.byId.get(id)?.path,sourceCsv:async id=>{const s=repo.byId.get(id);if(!s)throw Object.assign(Error('剧情不存在'),{status:404});return readFile(resolve(source,'CSV',s.path),'utf8')}});
- const media=await localMediaHandler(root);
+ const server=createApp({CAMPUS_PUBLIC_ORIGIN:'http://127.0.0.1:5173',CAMPUS_WORK_OWNER:'DreamGallery',CAMPUS_WORK_REPO:'Idoly-localify-translations',CAMPUS_WORK_BRANCH:'collaboration',CAMPUS_WEB_DATA:webData,CAMPUS_ADV_ROOT:resolve(source,'Resource')},repo.remoteFetch,{localAuth:true,sourcePath:async id=>repo.byId.get(id)?.path,sourceCsv:async id=>{const s=repo.byId.get(id);if(!s)throw Object.assign(Error('剧情不存在'),{status:404});return readFile(resolve(source,'CSV',s.path),'utf8')}});
+ const media=await localMediaHandler(webRoot);
  const original=server.listeners('request')[0];server.removeAllListeners('request');server.on('request',async(req,res)=>{if(!await media(req,res))original(req,res)});
  await new Promise(resolve=>server.listen(port,'127.0.0.1',resolve));return server;
 }

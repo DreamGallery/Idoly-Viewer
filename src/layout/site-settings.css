@@ -38,34 +38,6 @@
   backdrop-filter: blur(14px) saturate(.9);
 }
 [data-theme='dark'] :is(.site-settings, .chapter-picker)::backdrop { background: #08102e66; }
-/* WebKit can accept backdrop-filter but omit it on a top-layer dialog.
-   Filter the visible pages and fixed controls separately so that changing
-   their containing block cannot move the music player on a scrolled page. */
-@supports (-webkit-backdrop-filter: blur(1px)) {
-  :is(.site-settings, .chapter-picker)::backdrop {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  body:has(> :is(.site-settings, .chapter-picker)[open]) :is(.page-transition > main, .page-transition > header, .music-orb, .music-dock) {
-    filter: blur(12px) saturate(.9);
-    transition: filter 180ms ease-out;
-  }
-  body:has(> :is(.site-settings, .chapter-picker)[inert]) :is(.page-transition > main, .page-transition > header, .music-orb, .music-dock) {
-    filter: none;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    body:has(> :is(.site-settings, .chapter-picker)[open]) :is(.page-transition > main, .page-transition > header, .music-orb, .music-dock) {
-      transition: none;
-    }
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  :is(.site-settings, .chapter-picker)::backdrop, [data-theme='dark'] :is(.site-settings, .chapter-picker)::backdrop {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: var(--background);
-  }
-}
 .site-settings-body {
   display: flex;
   flex-direction: column;

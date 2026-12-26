@@ -33,12 +33,10 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   dialog.replay-modal[data-picker-dialog][open]::backdrop {
-    transition-property: opacity, backdrop-filter, background-color;
-    transition-duration: 240ms, 400ms, 400ms;
-    transition-timing-function: ease-out;
+    transition: opacity var(--dialog-fade), backdrop-filter 400ms ease-out, background-color 400ms ease-out;
   }
   dialog.replay-modal[data-picker-dialog][inert]::backdrop {
-    transition-duration: 180ms;
+    transition: opacity var(--dialog-exit);
   }
 }
 .replay-modal .replay-close {
@@ -172,6 +170,7 @@
   font: inherit;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+  container: toolbar / inline-size;
 }
 .replay-stage.love + .replay-controls {
   width: min(100%, 700px);
@@ -442,9 +441,6 @@
       transform 180ms ease-out,
       background-color 180ms ease-out;
   }
-  .replay-popover {
-    animation: replay-controls-in 175ms ease-out;
-  }
 }
 @media (max-width: 640px) {
   .replay-modal[open] {
@@ -479,9 +475,6 @@
   }
 }
 /* Scope breakpoints to the player, which can be narrower than the browser, especially on tall stories. */
-.replay-controls {
-  container: toolbar / inline-size;
-}
 @container toolbar (max-width: 950px) {
   .replay-jumps button span {
     display: none;

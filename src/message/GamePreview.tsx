@@ -165,7 +165,7 @@ export function PhonePreview({ phone, cues, speaker, language, onClose }: { lang
 
 function MessageBackground() {
   const image = useGameImage('ip_bg');
-  return <div className="message-original-background" aria-hidden="true" style={{
+  return <div className="message-original-background" data-page-mask={image} aria-hidden="true" style={{
     maskImage:`url("${image}")`,WebkitMaskImage:`url("${image}")`,
     // Keep the game's phone-sized pattern when the preview expands on wider screens.
     '--game-tile-width': `min(${messageBackground.tileSize[0] / messageBackground.referenceSize[0] * 100}cqw, ${messageBackground.tileSize[0] / 3}px)`,

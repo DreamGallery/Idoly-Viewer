@@ -108,7 +108,7 @@ export default function SettingsEntry({ menuOpen, closeMenu, apply, available }:
                   <i><Monitor /></i><strong id="site-quality-label">{t('默认画质')}</strong>
                   <div className="site-tiers" role="group" aria-labelledby="site-quality-label">
                     {tiers.map(tier => <button type="button" key={tier} aria-pressed={draft.tier === tier}
-                      onClick={() => setDraft({ ...draft, tier })}>{t(qualityNames[tier])}</button>)}
+                      onClick={() => setDraft({ ...draft, tier })}><span>{t(qualityNames[tier])}</span></button>)}
                   </div>
                 </div>
               </>}

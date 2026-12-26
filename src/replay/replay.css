@@ -329,15 +329,15 @@
 .home .replay-caption {
   left: 8.33%;
   width: 83.34%;
-  bottom: 16.67%;
-  min-height: 17.1%;
-  padding: 6cqw 4.5cqw 3.6cqw;
+  bottom: 9.38%;
+  min-height: 16.67%;
+  padding: 4cqw;
   background: #fffffff5;
   border-radius: 3.7cqw;
   text-align: left;
   justify-content: flex-start;
   color: #282431;
-  font-size: 3.85cqw;
+  font-size: 3.65cqw;
   line-height: 1.36;
 }
 /* LoveAdvPlayerScreen uses a 1080-unit canvas anchored to the bottom.
@@ -398,6 +398,7 @@
 }
 .home .replay-caption[data-paired='true'] .replay-lines {
   width: 100%;
+  transform: translateY(-1.11cqw);
 }
 .home .replay-source {
   font-weight: 600;
@@ -461,9 +462,6 @@
     'PingFang SC',
     sans-serif;
 }
-.home .replay-caption[data-paired='true'] .replay-lines {
-  transform: translateY(-1.11cqw);
-}
 .reply-copy {
   display: block;
   white-space: pre-line;
@@ -477,12 +475,6 @@
 }
 .reply-copy .replay-main {
   justify-self: center;
-}
-.home .replay-caption {
-  bottom: 9.38%;
-  padding: 4cqw;
-  min-height: 16.67%;
-  font-size: 3.65cqw;
 }
 .home .replay-caption b {
   position: absolute;

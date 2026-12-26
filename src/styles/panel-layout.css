@@ -148,6 +148,10 @@ html:has(.panel-page-shell) {
     display: none;
   }
   .panel-navigation {
+    --segment-pad: 4px;
+    --segment-gap: 4px;
+    --segment-fill: var(--accent);
+    --segment-radius: 5px;
     display: flex;
     position: sticky;
     top: var(--panel-top-gap);
@@ -156,8 +160,8 @@ html:has(.panel-page-shell) {
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 9px;
-    padding: 4px;
-    gap: 4px;
+    padding: var(--segment-pad);
+    gap: var(--segment-gap);
     flex: none;
   }
   .panel-page-shell .panel-navigation button {
@@ -174,7 +178,7 @@ html:has(.panel-page-shell) {
     padding: 6px 3px;
     font: inherit;
     font-size: 13px;
-    border-radius: 5px;
+    border-radius: var(--segment-radius);
   }
   .panel-navigation button svg {
     flex: none;
@@ -186,6 +190,11 @@ html:has(.panel-page-shell) {
   .panel-page-shell .panel-navigation button[aria-current='page'] {
     background: var(--accent);
     color: var(--primary);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .panel-page-shell .panel-navigation button {
+      transition: color 340ms cubic-bezier(.3, .17, .28, 1);
+    }
   }
 }
 @media (max-width: 359px) {

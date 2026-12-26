@@ -173,12 +173,17 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .ht-settings, .replay-popover { --popup-offset: 4px; }
+  html:root .replay-popover,
+  html:root .ht-settings > div,
   html:root .header-resource .header-resource-panel {
     opacity: 0;
-    translate: 0 -4px;
+    translate: 0 var(--popup-offset, -4px);
     pointer-events: none;
     transition: opacity 140ms ease, translate 140ms ease;
   }
+  html:root .replay-popover:not([inert]),
+  html:root .ht-settings[open] > div,
   html:root .header-resource[open] .header-resource-panel {
     opacity: 1;
     translate: none;
@@ -186,12 +191,22 @@
     transition: opacity 180ms ease, translate 220ms var(--site-ease);
   }
   @starting-style {
+    html:root .replay-popover:not([inert]),
+    html:root .ht-settings[open] > div,
     html:root .header-resource[open] .header-resource-panel {
       opacity: 0;
-      translate: 0 -4px;
+      translate: 0 var(--popup-offset, -4px);
     }
   }
-  html:root .header-resource::details-content {
-    transition: content-visibility 140ms allow-discrete;
+  /* WebKit stops sampling descendants as soon as content-visibility changes.
+     Keep these absolute menus paintable just until their fade finishes. */
+  html:root :is(.header-resource, .ht-settings)::details-content {
+    content-visibility: visible;
+    visibility: hidden;
+    transition: visibility 0s 140ms;
+  }
+  html:root :is(.header-resource, .ht-settings)[open]::details-content {
+    visibility: visible;
+    transition-delay: 0s;
   }
 }

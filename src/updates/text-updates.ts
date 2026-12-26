@@ -1,8 +1,8 @@
-import type { Entry } from '../shared/catalog';
+import type { MediaImage } from '../shared/CardPreview';
 export interface TextUpdate {
   script_id: string; entry_id: string; title: string; group_title: string | null;
   group_id?: string | null; category_id: string; character_ids: string[]; pending: boolean;
-  images: NonNullable<Entry['group_images']>; csv_path: string; line_count: number;
+  images: MediaImage[]; csv_path: string; line_count: number;
   portrait_cover?: boolean;
   origin?: string; repo?: string; revision?: string;
   updated_at: number | null; change_kind: 'added' | 'modified' | null; commit: string | null;

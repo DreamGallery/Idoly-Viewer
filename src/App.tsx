@@ -4,7 +4,6 @@ import { readSettings, saveSettings, SiteContext, type SiteSettings } from './sh
 import { storyDisplayTitle } from './story/story-labels';
 import { storyDirectoryPath, storyListing } from './story/story-presentation';
 import { replayBase } from './shared/replay-assets';
-import { resourceCatalogBase } from './shared/resource-snapshot';
 
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import SearchField from './shared/SearchField';
@@ -13,7 +12,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { CatalogContext } from './shared/catalog';
 
 import { useViewerData } from './shared/use-viewer-data';
-import StoryDirectory, { type SortOrder } from './story/StoryDirectory';
+import type { SortOrder } from './story/StoryDirectory';
 import { buildStorySearchIndex, filterStories } from './story/story-search';
 import { defaultCardFilters, type CardFilters } from './story/card-filters';
 import CharacterFilter from './story/CharacterFilter';
@@ -23,14 +22,25 @@ import SiteInfo from './layout/SiteInfo';
 import PageLoading from './motion/PageLoading';
 import PageTransition, { PageLink } from './motion/PageTransition';
 import { getPageMotion, hasPageTransition, subscribePageMotion, transitionPage } from './motion/page-motion';
-const CharacterRoster = lazy(() => import('./roster/CharacterRoster'));
-const WorkbenchPage = lazy(() => import('./workbench/Workbench').then(module => ({ default: module.WorkbenchPage })));
-const StoryChapter = lazy(() => import('./story/StoryChapter'));
-const TextUpdates = lazy(() => import('./updates/TextUpdates'));
+const pages = {
+ roster: () => import('./roster/CharacterRoster'),
+ directory: () => import('./story/StoryDirectory'),
+ tasks: () => import('./workbench/Workbench').then(module => ({ default: module.WorkbenchPage })),
+ chapter: () => import('./story/StoryChapter'),
+ updates: () => import('./updates/TextUpdates'),
+ mv: () => import('./mv/MusicVideo'),
+ hometalk: () => import('./hometalk/HomeTalk'),
+ message: () => import('./message/MessagePage'),
+};
+const CharacterRoster = lazy(pages.roster);
+const StoryDirectory = lazy(pages.directory);
+const WorkbenchPage = lazy(pages.tasks);
+const StoryChapter = lazy(pages.chapter);
+const TextUpdates = lazy(pages.updates);
 const MusicPlayer = lazy(() => import('./music/MusicPlayer'));
-const MusicVideo = lazy(() => import('./mv/MusicVideo'));
-const HomeTalk = lazy(() => import('./hometalk/HomeTalk'));
-const MessagePage = lazy(() => import('./message/MessagePage'));
+const MusicVideo = lazy(pages.mv);
+const HomeTalk = lazy(pages.hometalk);
+const MessagePage = lazy(pages.message);
 const sortOptions = [['default','默认排序'],['newest','从新到旧'],['oldest','从旧到新']] as const;
 const statusOptions = [['all','全部翻译状态'],['empty','待翻译'],['human','待校对'],['completed','已完成']] as const;
 const categories: Record<string,string> = {main:'主线剧情',group:'组合剧情',card:'卡牌剧情',event:'活动剧情',bond:'交流剧情',hbd:'生日剧情'};
@@ -209,10 +219,21 @@ export default function App(){
  },[navigate]);
  const chooseGroup=(id:string)=>navigate(storyDirectoryPath('card','',id),{replace:true,preventScrollReset:true});
  const chooseCharacter=(id:string)=>navigate(storyDirectoryPath('card',id,group),{replace:true,preventScrollReset:true});
- const editorCatalog=useMemo(()=>data?{build_id:data.provenance.sourceCommit,story_titles:Object.fromEntries(data.stories.map(s=>[s.id,s.activity?s.title:s.originalTitle||s.title])),base_path:resourceCatalogBase(),characters:data.characters.map(c=>({...c,name:c.originalName||c.name,first_name:c.originalName,english_name:c.enName,details:{},portrait:c.image,avatar:c.image,signature:null})),speaker_avatars:data.speakerAvatars||data.characters.map(c=>({id:c.id,name:c.name,aliases:[c.name,c.originalName],avatar:c.image})),categories:[],entry_count:data.stories.length,script_count:data.stories.length,lists:{}}:null,[data]);
  const selectedStory=selected ? data?.stories.find(story=>story.id===selected) : undefined;
  const ready=Boolean((home?homeData:data)||error);
- return <SiteContext.Provider value={site}><CatalogContext.Provider value={editorCatalog}><PageTransition pathname={route.pathname} pageKey={`${route.pathname}:${view==='catalog'?category:''}`}>{ready?<><header className={`topbar ${compactTopbar?'compact-topbar':''}`}>
+ // Start the requested page's code and CSS in parallel with the catalog.
+ useEffect(()=>{
+  if(ready)return;
+  let page: keyof typeof pages | undefined;
+  if(view!=='catalog')page=view;
+  else if(route.pathname.startsWith('/chapter/'))page='chapter';
+  else if(route.pathname==='/message')page='message';
+  else if(site.threeD&&route.pathname==='/mv')page='mv';
+  else if(site.threeD&&inDirectory&&requestedCategory==='hometalk')page='hometalk';
+  else if(inDirectory)page='directory';
+  if(page)void pages[page]().catch(()=>{ /* React.lazy handles failed imports when mounting. */ });
+ },[inDirectory,ready,requestedCategory,route.pathname,site.threeD,view]);
+ return <SiteContext.Provider value={site}><CatalogContext.Provider value={data}><PageTransition pathname={route.pathname} pageKey={`${route.pathname}:${view==='catalog'?category:''}`}>{ready?<><header className={`topbar ${compactTopbar?'compact-topbar':''}`}>
  <div className="header-left"><button ref={menuButton} className="menu-toggle" aria-label={t(menuOpen?'收起主菜单':'展开主菜单')} aria-expanded={menuOpen} aria-controls="story-menu" onClick={toggleMenu}><span className="menu-bars" aria-hidden="true"><span/><span/><span/></span><span lang="en">{menuOpen?'CLOSE':'MENU'}</span></button><div className="brand-block"><PageLink className="brand" to="/" aria-label={t('IDOLY PRIDE 首页')} onClick={()=>setMenuOpen(false)}><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="110" height="14" viewBox="0 0 110 14">
                 <path fillRule="evenodd" fill="currentColor" d="M92.4,0.2h-1.2v2.5h1.2c2.4,0,4.2,1.8,4.2,4.2c0,2.4-1.8,4.3-4.2,4.3h-1.2v2.5h1.2c3.7,0,6.6-3,6.6-6.8C99,3.2,96.1,0.2,92.4,0.2z M23.4,0c-3.8,0-6.8,3.1-6.8,7c0,3.9,3,7,6.8,7s6.8-3.1,6.8-7C30.2,3.1,27.1,0,23.4,0z M23.4,11.5C21,11.5,19,9.5,19,7c0-2.5,1.9-4.5,4.3-4.5c2.4,0,4.3,2,4.3,4.5C27.7,9.5,25.8,11.5,23.4,11.5z M84.9,13.8h2.5V0.2h-2.5V13.8zM0,13.8h2.5V0.2H0V13.8z M102.5,13.8h7.5v-2.5h-7.5V13.8z M102.5,8.3h7.5V5.7h-7.5V8.3z M102.5,0.2v2.5h7.5V0.2H102.5z M81.3,4c0-2.1-1.7-3.8-3.7-3.8h-6.8v2.5h6.8c0.7,0,1.2,0.6,1.2,1.3c0,0.7-0.6,1.3-1.2,1.3H73l5.5,8.5h3l-3.9-5.9C79.7,7.8,81.3,6.1,81.3,4zM64,0.2h-4.7v2.5H64c0.7,0,1.3,0.6,1.3,1.3c0,0.7-0.6,1.3-1.3,1.3h-4.7v8.5h2.5V7.8H64c2.1,0,3.8-1.7,3.8-3.8C67.8,1.9,66.1,0.2,64,0.2z M7.5,0.2H6.3v2.5h1.2c2.4,0,4.2,1.8,4.2,4.2c0,2.4-1.8,4.3-4.2,4.3H6.3v2.5h1.2c3.7,0,6.6-3,6.6-6.8C14.2,3.2,11.3,0.2,7.5,0.2z M70.8,13.8h2.5V7.8h-2.5V13.8z M46.5,5l-3.1-4.8h-3l4.9,7.5v6.1h2.5V7.7l4.9-7.5h-3L46.5,5z M36.1,0.2h-2.5v13.6h7.2v-2.5h-4.7V0.2z"></path>
               </svg></PageLink><ResourceVersions revision={roster?.revision??directory?.revision??data?.provenance.revision}/></div></div>

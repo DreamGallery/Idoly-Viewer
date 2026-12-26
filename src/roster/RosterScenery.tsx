@@ -1,16 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RosterGroup } from '../shared/idoly-types';
+import { getPageMotion, holdPageArtwork } from '../motion/page-motion';
 import './scenery-transition.css';
 
 type Cover = { group?: RosterGroup; image: HTMLImageElement | null };
 type Props = {
   group?: RosterGroup;
   requestedGroup?: RosterGroup;
-  reducedMotion: boolean;
+  switchMs: number;
   onReady: (group?: RosterGroup) => void;
 };
 
-export default function RosterScenery({ group, requestedGroup, reducedMotion, onReady }: Props) {
+export default function RosterScenery({ group, requestedGroup, switchMs, onReady }: Props) {
   const artwork = useRef<HTMLDivElement>(null);
   const displayed = useRef<Cover | null>(null);
   const [prepared, setPrepared] = useState<Cover | null>(null);
@@ -28,11 +29,12 @@ export default function RosterScenery({ group, requestedGroup, reducedMotion, on
     // the full-size image decodes; a late thumbnail must never replace it.
     const urls = [...new Set([requestedGroup?.coverThumb, requestedGroup?.cover].filter((url): url is string => Boolean(url)))];
     let best = -1;
+    const release = holdPageArtwork();
     function present(image: HTMLImageElement | null) {
       setPrepared({ group: requestedGroup, image });
       onReady(requestedGroup);
     }
-    if (!urls.length) present(null);
+    if (!urls.length) { present(null); release(); }
     urls.forEach(async (url, rank) => {
       const image = new Image();
       loading.add(image);
@@ -50,11 +52,13 @@ export default function RosterScenery({ group, requestedGroup, reducedMotion, on
         // The other size can still succeed. Otherwise show the group background.
       } finally {
         loading.delete(image);
+        if (best === urls.length - 1 || !loading.size) release();
         if (!obsolete && !loading.size && best === -1) present(null);
       }
     });
     return () => {
       obsolete = true;
+      release();
       for (const image of loading) image.removeAttribute('src');
     };
   }, [requestedGroup, onReady]);
@@ -65,7 +69,7 @@ export default function RosterScenery({ group, requestedGroup, reducedMotion, on
     displayed.current = prepared;
     const previous = Array.from(surface.children);
     const image = prepared.image;
-    if (!previous.length || reducedMotion) {
+    if (!previous.length || !switchMs || getPageMotion()?.phase === 'waiting') {
       surface.replaceChildren(...(image ? [image] : []));
       return;
     }
@@ -73,7 +77,7 @@ export default function RosterScenery({ group, requestedGroup, reducedMotion, on
     if (image) surface.append(image);
     const layer = image ?? surface;
     const opacity = image ? [0, 1] : [Number(getComputedStyle(surface).opacity), 0];
-    const animation = layer.animate({ opacity }, { duration: 220, easing: 'ease-out' });
+    const animation = layer.animate({ opacity }, { duration: switchMs, easing: 'ease-out' });
     const retirePrevious = () => {
       for (const node of previous) if (node !== displayed.current?.image) node.remove();
     };
@@ -82,7 +86,7 @@ export default function RosterScenery({ group, requestedGroup, reducedMotion, on
       // A fade to the plain group background must not dim a newly selected cover.
       if (!image) animation.cancel();
     };
-  }, [group, prepared, reducedMotion]);
+  }, [group, prepared, switchMs]);
 
   return <div className="roster-scenery" aria-hidden="true">
     <div ref={artwork} className="roster-ensemble"/>
