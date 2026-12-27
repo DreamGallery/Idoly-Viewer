@@ -66,6 +66,12 @@ export function waitForArtwork(root: HTMLElement) {
       const url = source(element);
       if (!url || seen.get(element) === url || url.startsWith('#')) continue;
       seen.set(element, url);
+      // A small, explicitly eager set can extend past a phone's first screen.
+      // Keep the normal timeout and leave long, lazy galleries viewport-bound.
+      if (element.hasAttribute('data-page-artwork')) {
+        waitFor(decode(element, signal));
+        continue;
+      }
       // Eager artwork can be in the very first layout after Suspense. WebKit
       // can report an empty intersection for that paint under the curtain.
       if (!(element instanceof HTMLImageElement && element.loading === 'lazy')) {

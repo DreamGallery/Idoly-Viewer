@@ -184,7 +184,9 @@ export function Selection({
             </h1>
             <p title={song.singer}>{song.singer}</p>
           </div>
-          {!movie && (
+          {movie ? (
+            <div className="mv-lineup" aria-hidden="true"><div className="mv-portraits" /></div>
+          ) : (
             <div className="mv-lineup">
               <button className="mv-edit-cast" disabled={!settings} onClick={() => configure('cast')}>
                 {t('成员与服装')}

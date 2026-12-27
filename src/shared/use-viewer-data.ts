@@ -7,16 +7,17 @@ import { resourceJson } from './resource-snapshot';
 // Catalogs published before the roster index lack MasterDB's characterType.
 const legacyOriginalGroups = new Set(Array.from({ length: 6 }, (_, index) => 'character_group_' + (index + 1)));
 
-export function useViewerData(home: boolean) {
+export function useViewerData(home: boolean, groupDirectory: boolean) {
   const [roster, setRoster] = useState<CharacterRoster | null>(null);
   const [legacy, setLegacy] = useState(false);
   const [rosterError, setRosterError] = useState('');
   const [archive, setArchive] = useState<{ catalog: Catalog; directory: Directory } | null>(null);
   const [archiveError, setArchiveError] = useState('');
   const needsArchive = !home || legacy;
+  const needsRoster = home || groupDirectory;
 
   useEffect(() => {
-    if (!home || roster || legacy) return;
+    if (!needsRoster || roster || legacy) return;
     const controller = new AbortController();
     let retry: ReturnType<typeof setTimeout>;
     function load() {
@@ -32,7 +33,7 @@ export function useViewerData(home: boolean) {
     }
     load();
     return () => { controller.abort(); clearTimeout(retry); };
-  }, [home, roster, legacy]);
+  }, [needsRoster, roster, legacy]);
 
   useEffect(() => {
     if (!needsArchive || archive) return;

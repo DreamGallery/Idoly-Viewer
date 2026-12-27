@@ -59,7 +59,7 @@
 [data-theme=dark] :is(.directory-toggle,.directory-story,.work-row textarea,.work-login input){color:var(--foreground)}
 [data-theme=dark] input::placeholder,[data-theme=dark] textarea::placeholder{color:var(--muted-foreground);opacity:1}
 [data-theme=dark] :is(.directory-group-body,.directory-story,.updates-chapters,.updates-chapters li,.character-group-options,.card-trait-filters,.work-row,.work-rows,.work-editor-actions){border-color:var(--border)}
-@media(hover:hover){[data-theme=dark] :is(.directory-toggle,.directory-story,.updates-card summary,.filter-cycle):hover:where(:not(:disabled,[aria-current=true])){background:#29344b;color:var(--foreground)}}
+@media(hover:hover){[data-theme=dark]:where(:not([data-pointer-input=touch])) :is(button.directory-toggle,.directory-story,.updates-card summary,.filter-cycle):hover:where(:not(:disabled,[aria-current=true])){background:#29344b;color:var(--foreground)}}
 [data-theme=dark] :is(.directory-kicker,.updates-category,.directory-chevron,.card-trait-reset,.updates-links a,.updates-intro a){color:var(--night-accent)}
 [data-theme=dark] :is(.list-heading h2 small,.directory-story-title small,.directory-story-number,.directory-story-meta,.directory-story-meta>span:first-child,.updates-results,.updates-meta,.updates-card summary time,.updates-chapter-link small,.updates-intro,.updates-select,.card-trait-label,.character-group-options button,.chibi-character,.story-id,.empty,.site-footer){color:var(--night-muted)}
 [data-theme=dark] .event-switch{background:#202b40}

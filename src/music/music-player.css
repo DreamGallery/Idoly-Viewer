@@ -61,6 +61,12 @@
   overflow: auto;
   scrollbar-width: none;
 }
+/* Reserve the cover's height without laying out every offscreen track when
+   the dialog is measured. Search and keyboard focus still see the full list. */
+.music-queue-item {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 42px;
+}
 .music-surface::-webkit-scrollbar,
 .music-queue::-webkit-scrollbar {
   display: none;
@@ -101,13 +107,33 @@ dialog.music-dialog[data-picker-dialog][inert] {
   transition: none;
 }
 dialog.music-dialog[data-picker-dialog][open]::backdrop { transition: opacity 433ms cubic-bezier(.4, .06, .32, 1); }
-.music-player [data-morphing] > :is(.music-surface, .music-dock-body, .music-orb-face) {
+.music-player [data-morphing] {
+  overflow: visible;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.music-player [data-morphing] > .music-window {
+  position: relative;
+  margin: -1px;
+  padding: 1px;
+}
+.music-morph-shadow, .music-morph-fill {
+  position: absolute;
+  pointer-events: none;
+}
+.music-morph-shadow {
+  inset: -1px;
+  border-radius: inherit;
+}
+.music-morph-fill { inset: 1px; }
+.music-player [data-morphing] > .music-window > :is([inert], .music-artwork) {
   position: absolute;
   top: 50%;
   left: 50%;
   translate: -50% -50%;
 }
-.music-player [data-morphing] > .music-orb-face {
+.music-player [data-morphing] .music-orb-face {
   color: var(--music-accent);
   border-radius: 50%;
   pointer-events: none;
@@ -119,13 +145,12 @@ dialog.music-dialog[data-picker-dialog][open]::backdrop { transition: opacity 43
   height: 17px;
   color: white;
 }
-.music-player [data-morphing] > .music-orb-face .music-equalizer { display: flex; }
-.music-player [data-morphing] > .music-artwork {
-  position: absolute;
+.music-player [data-morphing] .music-orb-face .music-equalizer { display: flex; }
+.music-player [data-morphing] .music-window > .music-artwork {
   margin: 0;
   pointer-events: none;
 }
-.music-player [data-shared-cover] :is(.music-surface .music-artwork, .music-dock-cover) {
+.music-player [data-shared-cover] .music-surface .music-artwork {
   visibility: hidden;
 }
 @keyframes music-spin{to{transform:rotate(360deg)}}@keyframes music-bars{to{transform:scaleY(.35)}}

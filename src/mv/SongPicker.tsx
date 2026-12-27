@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import EmblaCarousel, { type EmblaCarouselType } from 'embla-carousel';
 import { WheelGesturesPlugin } from 'embla-carousel-wheel-gestures';
 import { ChevronLeft, ChevronRight, ListMusic, X, LockKeyhole } from 'lucide-react';
-import InlineReveal from '../motion/InlineReveal';
+import { useExitPresence } from '../motion/useExitPresence';
 import { usePickerDialog } from '../motion/usePickerDialog';
 import { t } from '../i18n';
 import { replayAsset } from '../shared/replay-assets';
@@ -369,6 +369,7 @@ export function StagePicker({
     index: venues.findIndex((v) => v.id === venue.id),
   };
   const [rows, setRows] = useState<StageRows>({ active: list, flipped: false });
+  const [slot, present] = useExitPresence(list ? true : undefined);
   const { active, leaving, flipped } = rows;
   if (list && (list.id !== active?.id || list.index !== active.index)) {
     // Keep the two layers in place. A rapid third selection updates the incoming
@@ -400,11 +401,11 @@ export function StagePicker({
     );
   };
   return (
-    <InlineReveal open={!!list}>
-      <div className="mv-stage-stack">
+    <div ref={slot} className="mv-stage-slot" aria-hidden={!list}>
+      {present && <div className="mv-stage-stack">
         {renderLayer(flipped)}
         {renderLayer(!flipped)}
-      </div>
-    </InlineReveal>
+      </div>}
+    </div>
   );
 }

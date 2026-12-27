@@ -34,6 +34,12 @@ html[data-theme-reveal] .mv-picker * {
 html[data-theme-reveal]::view-transition {
   pointer-events: none;
 }
+/* Keep both snapshots in the same viewport layer. WebKit can otherwise
+   paint one of them at the document scroll offset on a scrolled page. */
+html[data-theme-reveal]::view-transition-group(root) {
+  animation: none;
+  transform: translateZ(0);
+}
 html[data-theme-reveal]::view-transition-old(root),
 html[data-theme-reveal]::view-transition-new(root) {
   animation: none;
@@ -44,7 +50,7 @@ html[data-theme-reveal]::view-transition-new(root) {
 }
 @keyframes theme-reveal {
   from { clip-path: circle(0 at var(--theme-origin)); }
-  to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
+  to { clip-path: circle(calc(var(--theme-radius) + 100lvh - 100dvh) at var(--theme-origin)); }
 }
 
 /* One sliding surface per group; button contents and focus rings stay put. */

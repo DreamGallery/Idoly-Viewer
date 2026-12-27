@@ -134,13 +134,13 @@ export default function App(){
   else update();
  }
  const modelPreview=playback && home && new URLSearchParams(route.search).get('view')==='model';
- const {data,directory,roster,homeData,error}=useViewerData(home);
  const [query,setQuery]=useState(''),[status,setStatus]=useState('all');
  const [lastStorySearch,setLastStorySearch]=useState('');
  const inDirectory=route.pathname==='/stories';
- const blocked3D=!site.threeD || (!!data && !replayBase);
  const storyParams=new URLSearchParams(inDirectory?route.search:lastStorySearch);
  const requestedCategory=storyParams.get('category') || 'main';
+ const {data,directory,roster,homeData,error}=useViewerData(home,inDirectory&&requestedCategory==='group');
+ const blocked3D=!site.threeD || (!!data && !replayBase);
  const requestedSection=storyParams.get('view');
  const catalogCategory=directoryCategories.has(requestedCategory)&&(playback||requestedCategory!=='hometalk')?requestedCategory:'main';
  const category=route.pathname==='/message'?'message':catalogCategory;
@@ -256,6 +256,6 @@ export default function App(){
  {error?<div role="alert" className="empty">{t(error)}<button onClick={()=>location.reload()}>{t('重试')}</button></div>:home&&homeData?<CharacterRoster catalog={homeData} directory={directory} menuOpen={menuOpen}/>:!data?<PageLoading/>:mv?<MusicVideo key={String(playback)} characters={data.characters}/>:view==='tasks'?<WorkbenchPage/>:view==='updates'?<TextUpdates catalog={data} directory={directory} categories={categories}/>:category==='message'?<MessagePage/>:category==='hometalk'&&playback?<HomeTalk characters={data.characters} filterImages={data.filterImages}/>:additionalCategories[category]?<div className="empty">{t('内容暂未开放')}</div>:<>
  {category==='card'&&<CharacterFilter data={data} directory={directory} group={group} character={character} onGroupChange={chooseGroup} onCharacterChange={chooseCharacter} cardFilters={cardFilters} onCardFiltersChange={setCardFilters}/>}
  <div className="filterbar"><SearchField value={query} onChange={setQuery} placeholder={t('搜索剧情标题、章节或文件名')} label={t('搜索剧情')} clearLabel={t('清空搜索')}/><div className="filter-options"><button type="button" className="filter-cycle" aria-label={t('翻译状态：{status}',{status:t(statusOptions[statusIndex][1])})} title={t('点击切换为{nextOption}',{nextOption:t(statusOptions[(statusIndex+1)%statusOptions.length][1])})} onClick={()=>setStatus(statusOptions[(statusIndex+1)%statusOptions.length][0])}><SlidersHorizontal size={16}/><span>{t(statusOptions[statusIndex][1])}</span></button>{listing?.canSortByTime&&<button type="button" className="filter-cycle" aria-label={t('排序：{order}',{order:t(sortOptions[sortIndex][1])})} title={t('点击切换为{nextOption}',{nextOption:t(sortOptions[(sortIndex+1)%3][1])})} onClick={()=>setSortOrder(sortOptions[(sortIndex+1)%3][0])}><ArrowDownUp size={16}/><span>{t(sortOptions[sortIndex][1])}</span></button>}</div></div>
- <div className="list-heading"><h2>{owner?owner.originalName||owner.name:t(categories[category])} <small role="status" aria-atomic="true">{category==='card'?t('{count} 张卡牌',{count:filteredCardCount}):t('{count} 篇',{count:filtered.length})}</small></h2></div>{directory&&listing?<StoryDirectory data={data} directory={directory} listing={listing} category={category} openStory={open} owner={character} sortOrder={sortOrder} searchKey={searchKey}/>:<PageLoading/>}</>}
+ <div className="list-heading"><h2>{owner?owner.originalName||owner.name:t(categories[category])} <small role="status" aria-atomic="true">{category==='card'?t('{count} 张卡牌',{count:filteredCardCount}):t('{count} 篇',{count:filtered.length})}</small></h2></div>{directory&&listing?<StoryDirectory data={data} groups={roster?.groups} directory={directory} listing={listing} category={category} openStory={open} owner={character} sortOrder={sortOrder} searchKey={searchKey}/>:<PageLoading/>}</>}
  <SiteInfo/></section></main>}</Suspense></>:<PageLoading/>}</PageTransition>{!mv&&(roster||data)&&<Suspense fallback={null}><MusicPlayer menuOpen={menuOpen}/></Suspense>}</CatalogContext.Provider></SiteContext.Provider>;
 }

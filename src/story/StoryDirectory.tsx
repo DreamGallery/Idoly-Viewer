@@ -7,7 +7,7 @@ import { revealVisibleBlocks } from '../motion/entrance';
 import { hasPageTransition } from '../motion/page-motion';
 import type { Film } from '../replay/movies';
 import CardPreview, { type CardVideo, type MediaImage } from '../shared/CardPreview';
-import type { Catalog } from '../shared/idoly-types';
+import type { Catalog, RosterGroup } from '../shared/idoly-types';
 import ListPagination from '../shared/ListPagination';
 import type { CardTraits } from './card-filters';
 import ChapterPicker, { EpisodeList } from './ChapterPicker';
@@ -24,6 +24,7 @@ const FilmEpisode = lazy(() => import('../replay/FilmEpisode'));
 type PickerState = { id: string; page: number; offset: number; current?: string };
 type DirectoryProps = {
   data: Catalog;
+  groups?: RosterGroup[];
   directory: Directory;
   listing: ReturnType<typeof storyListing>;
   category: string;
@@ -33,7 +34,22 @@ type DirectoryProps = {
   sortOrder: SortOrder;
 };
 
-function StoryDirectory({ data, directory, listing, category, openStory, searchKey, owner, sortOrder }: DirectoryProps) {
+// Keep the small roster illustration under the native cover until the whole
+// file has arrived, including when the page's artwork timeout has elapsed.
+function GroupCover({ image, thumbnail }: { image: MediaImage; thumbnail?: string }) {
+  const [ready, setReady] = useState(false);
+  return (
+    <div className="group-cover-preview">
+      <div className="card-preview card-preview-static directory-group-art">
+        {!ready && thumbnail && <img src={thumbnail} alt="" data-page-artwork="" />}
+        <img src={image.url} alt={image.label} data-page-artwork="" data-ready={ready}
+          onLoad={() => setReady(true)} />
+      </div>
+    </div>
+  );
+}
+
+function StoryDirectory({ data, groups, directory, listing, category, openStory, searchKey, owner, sortOrder }: DirectoryProps) {
   const locale = useLocale();
   const [params, setParams] = useSearchParams();
   const route = useLocation();
@@ -130,8 +146,10 @@ function StoryDirectory({ data, directory, listing, category, openStory, searchK
     </>;
     return (
       <section key={id} className="directory-group" data-contact={contact ? '' : undefined}>
-        {showCover && !contact && node.images.length > 0 &&
-          <CardPreview images={node.images} videos={node.videos} title={title} sourceTitle={node.label} compact portrait={node.portraitCover} zoomable={zoomable} />}
+        {showCover && !contact && node.images.length > 0 && (category === 'group'
+          ? <GroupCover key={node.images[0].url} image={node.images[0]}
+              thumbnail={groups?.find(group => group.cover === node.images[0].url)?.coverThumb} />
+          : <CardPreview images={node.images} videos={node.videos} title={title} sourceTitle={node.label} compact portrait={node.portraitCover} zoomable={zoomable} />)}
         {showCover && category === 'event' && node.images.length === 0 &&
           <div className="event-cover-placeholder" aria-hidden="true"><BookOpen size={36} strokeWidth={1.25} /></div>}
         <div className="directory-group-heading">

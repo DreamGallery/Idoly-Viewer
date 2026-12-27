@@ -20,13 +20,43 @@ const MusicLibrary = memo(function MusicLibrary({ tracks, currentId, query, onQu
   tracks: Track[]; currentId?: string; query: string; onQueryChange: (query: string) => void; onChoose: (index: number) => void;
 }) {
   useLocale();
+  const queue = useRef<HTMLDivElement>(null);
   const filtered = useMemo(() => {
     const search = query.trim().toLowerCase();
     return tracks.map((track, index) => ({ track, index })).filter(({ track }) =>
       [track.title, track.originalTitle, track.translatedTitle, track.artist, track.originalArtist, track.translatedArtist].filter(Boolean).join(' ').toLowerCase().includes(search));
   }, [tracks,query]);
+  useEffect(() => {
+    const root = queue.current;
+    if (!root) return;
+    // Native lazy loading can fetch the entire queue when the scaled dialog
+    // reopens. Observe the scrollport instead, with a few rows of headroom.
+    const observer = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        const image = target.querySelector<HTMLImageElement>('img[data-cover]:not([src])');
+        if (image?.dataset.cover) image.src = image.dataset.cover;
+        observer.unobserve(target);
+      }
+    }, { root, rootMargin: '180px 0px' });
+    for (const row of root.querySelectorAll('.music-queue-item')) observer.observe(row);
+    return () => observer.disconnect();
+  }, [filtered]);
   return <section className="music-library" aria-label={t('音乐曲库')}><div className="music-library-heading"><h3><ListMusic size={18}/>{t('曲目列表')}</h3><span>{t('{count} 首', { count: tracks.length })}</span></div><SearchField className="music-search" label={t('搜索音乐')} placeholder={t('搜索歌曲或演唱者')} clearLabel={t('清空搜索')} value={query} onChange={onQueryChange} />
-    <div className="music-queue">{filtered.map(({track: item,index})=><button key={item.id} className={`music-queue-item ${currentId===item.id?'is-current':''}`} aria-label={t('播放 {title} · {artist}', { title: titleOf(item), artist: artistOf(item) })} aria-pressed={currentId===item.id} onClick={()=>onChoose(index)}><img src={item.cover} alt="" loading="lazy"/><span><strong>{titleOf(item)}</strong><small>{artistOf(item)}</small></span>{currentId===item.id?<span className="music-queue-dot"/>:<Play size={14}/>}</button>)}{!filtered.length&&<p role="status" className="music-no-results">{t(tracks.length ? '没有找到这首歌' : '曲库正在准备中')}</p>}</div>
+    <div className="music-queue" ref={queue}>
+      {filtered.map(({ track: item, index }) => (
+        <button key={item.id} className={`music-queue-item ${currentId === item.id ? 'is-current' : ''}`}
+          aria-label={t('播放 {title} · {artist}', { title: titleOf(item), artist: artistOf(item) })}
+          aria-pressed={currentId === item.id} onClick={() => onChoose(index)}>
+          <img key={item.cover} data-cover={item.cover} alt="" decoding="async" />
+          <span><strong>{titleOf(item)}</strong><small>{artistOf(item)}</small></span>
+          {currentId === item.id ? <span className="music-queue-dot" /> : <Play size={14} />}
+        </button>
+      ))}
+      {!filtered.length && <p role="status" className="music-no-results">
+        {t(tracks.length ? '没有找到这首歌' : '曲库正在准备中')}
+      </p>}
+    </div>
     <div className="music-library-note"><Disc3 size={15}/><span>IDOLY PRIDE · GAME SOUNDTRACK</span></div>
   </section>;
 });
@@ -176,7 +206,7 @@ export default function MusicPlayer({ menuOpen }: { menuOpen: boolean }) {
     </MusicOrb>
     <aside ref={dock} id="music-mini-dock" className={`music-dock ${playing ? 'is-playing' : ''}`} aria-label={t('迷你音乐播放器')} aria-hidden={dockHidden}
       onKeyDown={event => { if (event.key === 'Escape' && !expanded) { event.preventDefault(); event.stopPropagation(); toggleDock(true); } }}>
-      <div className="music-dock-body">
+      <div className="music-window"><div className="music-dock-body">
         <button ref={expandButton} className="music-dock-track" tabIndex={dockTabIndex} aria-label={t('展开音乐播放器')} aria-expanded={expanded} aria-haspopup="dialog" onClick={() => setExpanded(true)}>
           <span className="music-dock-cover">{track ? <img src={track.cover} alt=""/> : <Music2 size={24}/>}</span>
           <span className="music-dock-label"><strong>{track ? titleOf(track) : 'HOSHIMI MUSIC'}</strong><small>{error ? t(error) : loading ? t('正在准备音乐…') : track ? artistOf(track) : t(catalogError ? '曲库载入失败' : '正在载入曲库…')}</small></span>
@@ -187,10 +217,10 @@ export default function MusicPlayer({ menuOpen }: { menuOpen: boolean }) {
         <button className="music-icon" tabIndex={dockTabIndex} aria-label={t('展开音乐面板')} onClick={() => setExpanded(true)}><Maximize2 size={17}/></button>
         <button className="music-icon music-dock-collapse" tabIndex={dockTabIndex} aria-label={t('收起音乐播放器')} onClick={() => toggleDock(true)}><ChevronRight size={20}/></button>
         <div className="music-dock-progress" aria-hidden="true"><i style={{width: `${duration ? position / duration * 100 : 0}%`}}/></div>
-      </div>
+      </div></div>
     </aside>
     <dialog {...dialogProps} className="music-dialog" aria-labelledby="music-heading">
-      {expanded && <div className="music-surface">
+      {expanded && <div className="music-window"><div className="music-surface">
         <header className="music-header"><span className="music-brand"><Headphones size={20}/><span id="music-heading">HOSHIMI MUSIC</span></span><button className="music-icon" aria-label={t('收起音乐播放器')} onClick={close}><ChevronDown size={24}/></button></header>
         <div className="music-layout">
           <section className="music-now" aria-label={t('正在播放')}>
@@ -209,7 +239,7 @@ export default function MusicPlayer({ menuOpen }: { menuOpen: boolean }) {
           </section>
           <MusicLibrary tracks={tracks} currentId={track?.id} query={query} onQueryChange={setQuery} onChoose={choose}/>
         </div>
-      </div>}
+      </div></div>}
     </dialog>
   </div>;
 }

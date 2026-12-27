@@ -50,7 +50,10 @@ export default function ThemeSwitch({ compactMobile = false }: { compactMobile?:
     const rect = event.currentTarget.getBoundingClientRect();
     const x = event.detail ? event.clientX : rect.left + rect.width / 2;
     const y = event.detail ? event.clientY : rect.top + rect.height / 2;
-    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    // Allow the reveal to clear the far corner before the snapshot disappears.
+    const width = Math.max(innerWidth, root.clientWidth);
+    const height = Math.max(innerHeight, root.clientHeight);
+    const radius = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) * 1.04;
     active.current?.skipTransition();
     root.dataset.themeReveal = '';
     root.style.setProperty('--theme-origin', `${x}px ${y}px`);

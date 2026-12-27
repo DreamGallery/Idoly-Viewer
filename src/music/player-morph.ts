@@ -9,22 +9,17 @@ export function finishMorph(frame: HTMLElement | null) {
 function appearance(el: HTMLElement, rect: DOMRect) {
   const css = getComputedStyle(el);
   return {
-    width: `${rect.width}px`, height: `${rect.height}px`,
-    borderRadius: css.borderRadius === '50%' ? `${rect.height / 2}px` : css.borderRadius,
+    radius: css.borderRadius === '50%' ? rect.height / 2 : parseFloat(css.borderRadius),
     borderColor: css.borderColor, backgroundColor: css.backgroundColor, boxShadow: css.boxShadow,
-  };
-}
-
-function coverPosition(cover: HTMLElement, rect: DOMRect, parent: HTMLElement, box: DOMRect) {
-  return {
-    left: `${rect.left - box.left - parent.clientLeft}px`,
-    top: `${rect.top - box.top - parent.clientTop}px`,
-    ...appearance(cover, rect),
   };
 }
 
 const centerX = (rect: DOMRect) => rect.left + rect.width / 2;
 const centerY = (rect: DOMRect) => rect.top + rect.height / 2;
+
+function pose(rect: DOMRect, box: DOMRect, scale = 1) {
+  return `translate(${centerX(rect) - centerX(box)}px, ${centerY(rect) - centerY(box)}px) scale(${scale})`;
+}
 
 // The full layout hangs below the artwork, the mini controls to its right.
 // Keep both attached to those edges even halfway through a change of aspect.
@@ -48,27 +43,31 @@ export function morphPlayer(frame: HTMLElement | null, small: HTMLElement | null
   if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   const modal = frame instanceof HTMLDialogElement;
-  const body = frame.firstElementChild;
-  const face = small.firstElementChild;
-  if (!(body instanceof HTMLElement && face instanceof HTMLElement)) return;
+  const viewport = frame.querySelector<HTMLElement>('.music-window');
+  const body = viewport?.firstElementChild;
+  const face = small.querySelector<HTMLElement>(modal ? '.music-dock-body' : '.music-orb-face');
+  if (!viewport || !(body instanceof HTMLElement) || !face) return;
 
   // Measure both resting layouts once. In particular, a scrolled music library
   // must not jump back to the top when the user dismisses it.
   const big = frame.getBoundingClientRect();
   const end = small.getBoundingClientRect();
-  if (!big.width || !end.width) return;
-  const x = end.left - big.left + (end.width - big.width) / 2;
-  const y = end.bottom - big.bottom + (modal ? (big.height - end.height) / 2 : 0);
-  const compact = { ...appearance(small, end), translate: `${x}px ${y}px` };
-  const full = { ...appearance(frame, big), translate: '0px 0px' };
-  const content = body.getBoundingClientRect();
+  if (!big.width || !big.height || !end.width || !end.height) return;
+  const compact = appearance(small, end);
+  const full = appearance(frame, big);
+  const dx = (big.width - end.width) / 2;
+  const dy = (big.height - end.height) / 2;
   const controls = face.getBoundingClientRect();
   const art = body.querySelector<HTMLElement>('.music-artwork');
   const cover = face.querySelector<HTMLElement>('.music-dock-cover');
   const artwork = art?.getBoundingClientRect();
   const thumb = cover?.getBoundingClientRect();
-  const shared = art && cover && artwork && thumb && art.querySelector('img') && artwork.bottom > big.top;
-  const path = shared ? [coverPosition(cover, thumb, small, end), coverPosition(art, artwork, frame, big)] : null;
+  const shared = art && cover && artwork?.width && thumb?.width && art.querySelector('img') && artwork.bottom > big.top;
+  const path = shared ? [
+    { transform: pose(thumb, end, thumb.width / artwork.width),
+      borderRadius: `${appearance(cover, thumb).radius * artwork.width / thumb.width}px` },
+    { transform: pose(artwork, big), borderRadius: getComputedStyle(art).borderRadius },
+  ] : null;
   const poses = shared ? coverTransforms(big, artwork, end, thumb) : null;
   const play = body.querySelector<HTMLElement>('.music-dock-play');
   const button = play?.getBoundingClientRect();
@@ -79,7 +78,7 @@ export function morphPlayer(frame: HTMLElement | null, small: HTMLElement | null
     animations.push(element.animate(frames, {
       duration: modal ? 517 : 450, fill: 'both',
       direction: opening ? 'normal' : 'reverse',
-      easing: opening ? 'cubic-bezier(.32,.08,.27,1)' : 'cubic-bezier(.7,0,.64,.96)',
+      easing: 'cubic-bezier(.37,0,.63,1)',
     }));
   }
 
@@ -91,9 +90,41 @@ export function morphPlayer(frame: HTMLElement | null, small: HTMLElement | null
   preview.style.width = `${controls.width}px`;
   preview.style.height = `${controls.height}px`;
   const tile = path && art ? art.cloneNode(true) as HTMLElement : null;
+  // The real player keeps its final layout, including the library scrollport.
+  // Move its center and reveal it through a rounded aperture. Only the shadow
+  // is stretched, so neither the controls nor the one-pixel rim are distorted.
+  const shadow = document.createElement('div');
+  shadow.className = 'music-morph-shadow';
+  const smallShadow = shadow.cloneNode() as HTMLElement;
+  smallShadow.style.inset = `${dy - 1}px ${dx - 1}px`;
+  smallShadow.style.borderRadius = `${compact.radius}px`;
+  smallShadow.style.boxShadow = compact.boxShadow;
+  shadow.style.boxShadow = full.boxShadow;
+  const fill = document.createElement('div');
+  fill.className = 'music-morph-fill';
   frame.dataset.morphing = '';
-  frame.append(preview);
-  tween(frame, [compact, full]);
+  frame.prepend(shadow, smallShadow);
+  viewport.prepend(fill);
+  viewport.append(preview);
+  tween(frame, [
+    { translate: `${centerX(end) - centerX(big)}px ${centerY(end) - centerY(big)}px` },
+    { translate: '0px 0px' },
+  ]);
+  tween(shadow, [
+    { transform: `scale(${end.width / big.width}, ${end.height / big.height})`, opacity: 0 },
+    { opacity: 1, offset: .25 },
+    { transform: 'scale(1, 1)', opacity: 1 },
+  ]);
+  tween(smallShadow, [{ opacity: 1 }, { opacity: 0, offset: .25 }, { opacity: 0 }]);
+  const clip = (x: number, y: number, r: number) => `inset(${y}px ${x}px round ${r}px)`;
+  tween(viewport, [
+    { clipPath: clip(dx, dy, compact.radius), backgroundColor: compact.borderColor },
+    { clipPath: clip(0, 0, full.radius), backgroundColor: full.borderColor },
+  ]);
+  tween(fill, [
+    { clipPath: clip(dx, dy, compact.radius - 1), backgroundColor: compact.backgroundColor },
+    { clipPath: clip(0, 0, full.radius - 1), backgroundColor: full.backgroundColor },
+  ]);
   const start = poses?.body ?? `translate(0px, 0px) scale(${modal ? .7 : .001})`;
   tween(body, [
     { opacity: 0, transform: start },
@@ -101,14 +132,14 @@ export function morphPlayer(frame: HTMLElement | null, small: HTMLElement | null
     { opacity: 1, offset: modal ? .84 : .96 },
     { opacity: 1, transform: 'translate(0px, 0px) scale(1)' },
   ]);
-  body.style.width = `${content.width}px`;
-  body.style.height = `${content.height}px`;
   if (disc && button && play?.firstElementChild && preview.firstElementChild) {
     const icon = play.firstElementChild.cloneNode(true) as SVGElement;
     const note = preview.firstElementChild;
     preview.append(icon);
-    const transform = `translate(${centerX(button) - centerX(big)}px, ${centerY(button) - centerY(big)}px)`;
-    tween(preview, [{ transform: 'translate(0px, 0px)' }, { ...disc, transform }]);
+    tween(preview, [
+      { transform: 'translate(0px, 0px) scale(1)' },
+      { backgroundColor: disc.backgroundColor, transform: pose(button, big, button.width / controls.width) },
+    ]);
     tween(note, [{ opacity: 1 }, { opacity: 1, offset: .24 }, { opacity: 0, offset: .54 }, { opacity: 0 }]);
     tween(icon, [{ opacity: 0 }, { opacity: 0, offset: .42 }, { opacity: 1, offset: .74 }, { opacity: 1 }]);
   } else {
@@ -119,11 +150,16 @@ export function morphPlayer(frame: HTMLElement | null, small: HTMLElement | null
       { opacity: 0, transform: poses?.preview ?? 'scale(.86)' },
     ]);
   }
-  if (tile && path) {
+  if (tile && path && artwork) {
     tile.setAttribute('aria-hidden', 'true');
+    tile.style.width = `${artwork.width}px`;
     frame.dataset.sharedCover = '';
-    frame.append(tile);
-    tween(tile, path);
+    viewport.append(tile);
+    // Hand off to the unscaled thumbnail before the final frame. Otherwise
+    // a downsampled layer snaps back to a sharper image as the dialog closes.
+    const original = preview.querySelector('.music-dock-cover');
+    if (original) tween(original, [{ opacity: 1 }, { opacity: 1, offset: .025 }, { opacity: 0, offset: .05 }, { opacity: 0 }]);
+    tween(tile, [{ ...path[0], opacity: 0 }, { offset: .025, opacity: 1 }, { ...path[1], opacity: 1 }]);
     const badge = tile.querySelector<HTMLElement>('.music-version');
     if (badge) tween(badge, [{ opacity: 0 }, { opacity: 0, offset: .64 }, { opacity: 1 }]);
   }
@@ -134,8 +170,9 @@ export function morphPlayer(frame: HTMLElement | null, small: HTMLElement | null
     window.removeEventListener('resize', finish);
     preview.remove();
     tile?.remove();
-    body.style.removeProperty('width');
-    body.style.removeProperty('height');
+    shadow.remove();
+    smallShadow.remove();
+    fill.remove();
     delete frame.dataset.morphing;
     delete frame.dataset.sharedCover;
     animations.forEach(animation => animation.cancel());
