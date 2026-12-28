@@ -83,10 +83,10 @@ export function registerPageLoading() {
 }
 
 // Optional artwork must never open a second curtain or block navigation indefinitely.
-export function holdPageArtwork() {
+export function holdPageArtwork(timeoutMs = 6000) {
   if (!motion || motion.phase === 'revealing') return () => {};
   const release = registerPageLoading();
-  const timer = setTimeout(release, 6000);
+  const timer = setTimeout(release, timeoutMs);
   return () => {
     clearTimeout(timer);
     release();

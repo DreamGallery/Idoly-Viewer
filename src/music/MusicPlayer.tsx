@@ -151,8 +151,25 @@ export default function MusicPlayer({ menuOpen }: { menuOpen: boolean }) {
   useLayoutEffect(() => {
     if (!expanded) return;
     finishMorph(dock.current);
+    // When the address bar shrinks near the bottom of a page, the browser
+    // otherwise clamps scrollY and shifts the content behind the glass.
+    const page = document.body.style;
+    const { scrollY, innerWidth, innerHeight } = window;
+    const keepPosition = () => {
+      // WebKit can clamp the offset before recomputing viewport units.
+      if (window.innerWidth === innerWidth && window.innerHeight > innerHeight && window.scrollY < scrollY)
+        window.scrollTo({ top: scrollY, behavior: 'instant' });
+    };
+    if (scrollY > 0) {
+      page.setProperty('--music-page-offset', scrollY + 'px');
+      window.addEventListener('resize', keepPosition);
+    }
     show();
     morphPlayer(dialogProps.ref.current, dock.current, true);
+    return () => {
+      window.removeEventListener('resize', keepPosition);
+      page.removeProperty('--music-page-offset');
+    };
   }, [expanded, show, dialogProps.ref]);
 
   useLayoutEffect(() => {
@@ -220,26 +237,36 @@ export default function MusicPlayer({ menuOpen }: { menuOpen: boolean }) {
       </div></div>
     </aside>
     <dialog {...dialogProps} className="music-dialog" aria-labelledby="music-heading">
-      {expanded && <div className="music-window"><div className="music-surface">
-        <header className="music-header"><span className="music-brand"><Headphones size={20}/><span id="music-heading">HOSHIMI MUSIC</span></span><button className="music-icon" aria-label={t('收起音乐播放器')} onClick={close}><ChevronDown size={24}/></button></header>
-        <div className="music-layout">
-          <section className="music-now" aria-label={t('正在播放')}>
-            <div className="music-artwork">{track ? <img src={track.cover} alt={t('{title} · 游戏歌曲封面', { title: titleOf(track) })}/> : <Disc3 size={100}/>}<span className="music-version">{t(track?.version || '游戏音乐')}</span></div>
-            <div className="music-track-heading"><p>{t('NOW PLAYING')}</p><h2>{track ? titleOf(track) : 'HOSHIMI MUSIC'}</h2><span>{track ? artistOf(track) : 'IDOLY PRIDE'}</span></div>
-            <div className="music-timeline"><input type="range" aria-label={t('音乐播放进度')} min={0} max={duration || 1} step={.1} disabled={!duration} value={Math.min(position, duration || 0)} style={{'--fill': `${duration ? position / duration * 100 : 0}%`} as React.CSSProperties} onChange={event => { const time=Number(event.target.value);if(audio.current)audio.current.currentTime=time;setPosition(time); }}/><div><span>{clock(position)}</span><span>{clock(duration)}</span></div></div>
-            <div className="music-transport">
-              <button className="music-icon music-mode" aria-label={t('{mode}，点击切换', { mode: t(modeLabels[mode]) })} onClick={() => setMode(mode === 'repeat' ? 'single' : mode === 'single' ? 'shuffle' : 'repeat')}>{modeIcon}</button>
-              <button className="music-icon" disabled={!track} aria-label={t('上一首')} onClick={() => { if(position>3&&audio.current){audio.current.currentTime=0;setPosition(0)}else choose((index-1+tracks.length)%tracks.length); }}><SkipBack size={23} fill="currentColor"/></button>
-              <button className="music-play music-main-play" disabled={!track} aria-label={t(playing || loading ? '暂停音乐' : '播放音乐')} onClick={toggle}>{playbackIcon}</button>
-              <button className="music-icon" disabled={!track} aria-label={t('下一首')} onClick={next}><SkipForward size={23} fill="currentColor"/></button>
-              <span className={`music-playing-dot ${playing ? 'active' : ''}`} role="img" aria-label={t(playing ? '正在播放' : '已暂停')}><i/><i/><i/></span>
+      {expanded && <>
+        <div className="music-morph-shadow" aria-hidden="true" />
+        <div className="music-window">
+          <div className="music-stage">
+            <div className="music-morph-fill" aria-hidden="true" />
+            <div className="music-surface">
+              <header className="music-header"><span className="music-brand"><Headphones size={20}/><span id="music-heading">HOSHIMI MUSIC</span></span><button className="music-icon" aria-label={t('收起音乐播放器')} onClick={close}><ChevronDown size={24}/></button></header>
+              <div className="music-layout">
+                <section className="music-now" aria-label={t('正在播放')}>
+                  <div className="music-artwork">{track ? <img src={track.cover} alt={t('{title} · 游戏歌曲封面', { title: titleOf(track) })}/> : <Disc3 size={100}/>}<span className="music-version">{t(track?.version || '游戏音乐')}</span></div>
+                  <div className="music-controls">
+                    <div className="music-track-heading"><p>{t('NOW PLAYING')}</p><h2>{track ? titleOf(track) : 'HOSHIMI MUSIC'}</h2><span>{track ? artistOf(track) : 'IDOLY PRIDE'}</span></div>
+                    <div className="music-timeline"><input type="range" aria-label={t('音乐播放进度')} min={0} max={duration || 1} step={.1} disabled={!duration} value={Math.min(position, duration || 0)} style={{'--fill': `${duration ? position / duration * 100 : 0}%`} as React.CSSProperties} onChange={event => { const time=Number(event.target.value);if(audio.current)audio.current.currentTime=time;setPosition(time); }}/><div><span>{clock(position)}</span><span>{clock(duration)}</span></div></div>
+                    <div className="music-transport">
+                      <button className="music-icon music-mode" aria-label={t('{mode}，点击切换', { mode: t(modeLabels[mode]) })} onClick={() => setMode(mode === 'repeat' ? 'single' : mode === 'single' ? 'shuffle' : 'repeat')}>{modeIcon}</button>
+                      <button className="music-icon" disabled={!track} aria-label={t('上一首')} onClick={() => { if(position>3&&audio.current){audio.current.currentTime=0;setPosition(0)}else choose((index-1+tracks.length)%tracks.length); }}><SkipBack size={23} fill="currentColor"/></button>
+                      <button className="music-play music-main-play" disabled={!track} aria-label={t(playing || loading ? '暂停音乐' : '播放音乐')} onClick={toggle}>{playbackIcon}</button>
+                      <button className="music-icon" disabled={!track} aria-label={t('下一首')} onClick={next}><SkipForward size={23} fill="currentColor"/></button>
+                      <span className={`music-playing-dot ${playing ? 'active' : ''}`} role="img" aria-label={t(playing ? '正在播放' : '已暂停')}><i/><i/><i/></span>
+                    </div>
+                    <div className="music-volume"><button className="music-icon" aria-label={t(muted ? '取消静音' : '静音')} onClick={() => setMuted(!muted)}>{muted || volume===0 ? <VolumeX size={18}/> : <Volume2 size={18}/>}</button><input type="range" min={0} max={1} step={.01} value={muted?0:volume} aria-label={t('音乐音量')} onChange={event => {setVolume(Number(event.target.value));setMuted(false)}}/><span>{Math.round((muted?0:volume)*100)}%</span></div>
+                    <p className="music-status" role="status">{t(error || (loading ? '首次播放正在准备资源，请稍候…' : catalogError ? '曲库暂时无法载入' : catalogState === 'retrying' ? '正在载入曲库…' : ''))}{(catalogError || catalogState === 'retrying')&&<button disabled={catalogState === 'retrying'} onClick={()=>setRetry(retry+1)}>{t('重试')}</button>}</p>
+                  </div>
+                </section>
+                <MusicLibrary tracks={tracks} currentId={track?.id} query={query} onQueryChange={setQuery} onChoose={choose}/>
+              </div>
             </div>
-            <div className="music-volume"><button className="music-icon" aria-label={t(muted ? '取消静音' : '静音')} onClick={() => setMuted(!muted)}>{muted || volume===0 ? <VolumeX size={18}/> : <Volume2 size={18}/>}</button><input type="range" min={0} max={1} step={.01} value={muted?0:volume} aria-label={t('音乐音量')} onChange={event => {setVolume(Number(event.target.value));setMuted(false)}}/><span>{Math.round((muted?0:volume)*100)}%</span></div>
-            <p className="music-status" role="status">{t(error || (loading ? '首次播放正在准备资源，请稍候…' : catalogError ? '曲库暂时无法载入' : catalogState === 'retrying' ? '正在载入曲库…' : ''))}{(catalogError || catalogState === 'retrying')&&<button disabled={catalogState === 'retrying'} onClick={()=>setRetry(retry+1)}>{t('重试')}</button>}</p>
-          </section>
-          <MusicLibrary tracks={tracks} currentId={track?.id} query={query} onQueryChange={setQuery} onChoose={choose}/>
+          </div>
         </div>
-      </div></div>}
+      </>}
     </dialog>
   </div>;
 }

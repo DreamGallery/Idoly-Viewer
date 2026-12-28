@@ -1,8 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { Box, ChevronLeft, ChevronRight, Eye, EyeOff, Layers3 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { t, useLocale } from '../i18n';
-import { hasPageTransition, subscribePageMotion } from '../motion/page-motion';
+import { hasPageTransition, holdPageArtwork, subscribePageMotion } from '../motion/page-motion';
+import { warmMiniData } from './mini-assets';
 import PageLoading from '../motion/PageLoading';
 import { mediaDisplayLabel } from '../story/story-labels';
 import type { Character, CharacterRoster as RosterData, RosterGroup } from '../shared/idoly-types';
@@ -20,7 +21,11 @@ import './model-entry.css';
 
 type Props = { catalog: Pick<RosterData, 'characters' | 'groups'>; directory: Directory | null; menuOpen: boolean };
 
-const RosterMini = lazy(() => import('./RosterMini'));
+const RosterMini = lazy(() => {
+  // Start the SD tables with the first desktop chunk, before its React commit.
+  warmMiniData();
+  return import('./RosterMini');
+});
 const ModelPreview = lazy(() => import('./ModelPreview'));
 const ROTATION_INTERVAL_MS = 20_000;
 const ROSTER_SWITCH_MS = 600;
@@ -113,8 +118,22 @@ function Roster({ catalog, directory, menuOpen }: Props) {
   const requestedCharacter = roster[index];
   const memberId = requestedCharacter?.id;
   const [displayedId, setDisplayedId] = useState<string>();
-  const neighbours = useMemo(() => !transitioning && memberId === displayedId
-    ? nearbyMembers(roster, index) : [], [transitioning, memberId, displayedId, roster, index]);
+  const character = roster.find(member => member.id === displayedId) ?? requestedCharacter;
+  const profile = character?.profile;
+  const facts = factKeys.filter(([key]) => readable(profile?.[key]));
+  const description = readable(profile?.description) || readable(profile?.shortProfile);
+  const hasMini = Boolean(replayBase && !phoneLayout && (description || facts.length));
+  const [miniState, setMiniState] = useState<{ idol: string; failed: boolean }>();
+  const waitingForMini = hasMini && miniShown && miniState?.idol !== character?.id;
+  useLayoutEffect(() => {
+    if (!waitingForMini) return;
+    // One deadline covers the lazy component, index, atlas and WebGL upload.
+    // The walk itself starts after the curtain, so it cannot be the gate.
+    return holdPageArtwork(FIRST_ARTWORK_TIMEOUT_MS);
+  }, [waitingForMini]);
+  const canPreload = !transitioning && !waitingForMini && memberId === displayedId &&
+    !(hasMini && miniShown && miniState?.failed);
+  const neighbours = useMemo(() => canPreload ? nearbyMembers(roster, index) : [], [canPreload, roster, index]);
   const warmImages = useRef(new Map<string, HTMLImageElement>());
   useEffect(() => {
     if (!neighbours.length) return;
@@ -152,7 +171,6 @@ function Roster({ catalog, directory, menuOpen }: Props) {
   const waitingForArtwork = Boolean(memberId) && !displayedId && !showProfileWithoutArt;
   const requestedGroup = catalog.groups.find(group => group.id === requestedCharacter?.group);
   const [readyGroup, setReadyGroup] = useState<RosterGroup | undefined | null>(null);
-  const character = roster.find(member => member.id === displayedId) ?? requestedCharacter;
   const nextId = (roster[index + 1] ?? roster[0])?.id;
   const rotating = !reducedMotion && !menuOpen && openedGroup === null && !transitioning && !stageFocused &&
     !voiceActive && !miniOpen && !miniFocused;
@@ -196,13 +214,10 @@ function Roster({ catalog, directory, menuOpen }: Props) {
   const group = catalog.groups.find(g => g.id === character.group);
   const groups = catalog.groups.filter(g => roster.some(c => c.group === g.id)).sort((a, b) => a.order - b.order);
   const members = roster.filter(c => c.group === character.group);
-  const profile = character.profile;
   const name = originalName(character);
   const signatures = character.id === memberId ? [character] : [character, requestedCharacter];
   const arts = portraitArt(requestedCharacter, directory);
   const art = arts.find(item => item.label === preferredOutfit) || arts[0];
-  const facts = factKeys.filter(([key]) => readable(profile?.[key]));
-  const description = readable(profile?.description) || readable(profile?.shortProfile);
   const miniLabel = miniShown ? t('SD 隐藏') : t('SD 显示');
   const activeColor = /^#[a-f\d]{6}$/i.test(character.color) ? character.color : '#5c88da';
   const groupInk = group && /^[0-9a-f]{6}$/i.test(group.color) ? '#' + group.color : activeColor;
@@ -274,8 +289,9 @@ function Roster({ catalog, directory, menuOpen }: Props) {
     </section>
 
     {(description || facts.length > 0) && <section className="roster-details" data-phone={phoneLayout || undefined} aria-label={t('个人资料')}>
-      {replayBase && !phoneLayout && <Suspense fallback={<PageLoading artwork/>}>
+      {hasMini && <Suspense fallback={null}>
         <RosterMini idol={character.id} name={name} reduced={reducedMotion} shown={miniShown} neighbours={neighbours}
+          onSettled={setMiniState}
           open={miniOpen} onOpen={setMiniOpen} onFocusChange={setMiniFocused}
           onInteract={() => setMiniInteraction(n => n + 1)}/>
       </Suspense>}

@@ -4,9 +4,9 @@ import { WheelGesturesPlugin } from 'embla-carousel-wheel-gestures';
 import { Check, ChevronLeft, ChevronRight, Loader2, RotateCcw, Settings } from 'lucide-react';
 import { t } from '../i18n';
 import { hasPageTransition, subscribePageMotion } from '../motion/page-motion';
-import PageLoading from '../motion/PageLoading';
 import { replayAsset } from '../shared/replay-assets';
-import { miniTravelMs, mountMini, prepareMini, retainMini } from './mini-player';
+import { miniIndex, prepareMini, retainMini, type MiniIndex, type Wardrobe } from './mini-assets';
+import { miniTravelMs, mountMini } from './mini-player';
 import { warmNeighbours } from './roster-preload';
 import './roster-mini.css';
 
@@ -20,12 +20,11 @@ type Props = {
   onOpen: (open: boolean) => void;
   onFocusChange: (focus: boolean) => void;
   onInteract: () => void;
+  onSettled: (state: { idol: string; failed: boolean }) => void;
 };
-type Wardrobe = { personality: string; default: string; outfits: Record<string, string> };
-type Index = Record<string, Wardrobe | string[]>;
 const preference = 'idoly.roster.mini.';
 
-function clothing(index: Index, idol: string): Wardrobe | undefined {
+function clothing(index: MiniIndex, idol: string): Wardrobe | undefined {
   const entry = index[idol];
   if (!Array.isArray(entry)) return entry;
   // Older directory-based exports only list costume suffixes.
@@ -56,12 +55,14 @@ function selectedOutfit(entry: Wardrobe, idol: string, preferred: Record<string,
 }
 
 function MiniFigure({
+  idol,
+  onSettled,
   asset,
   personality,
   name,
   reduced,
   shown,
-}: {
+}: Pick<Props, 'idol' | 'onSettled'> & {
   asset: string;
   personality: string;
   name: string;
@@ -121,7 +122,10 @@ function MiniFigure({
 
   useEffect(() => {
     const instance = player.current;
-    if (!instance) return;
+    if (!instance) {
+      onSettled({ idol, failed: true });
+      return;
+    }
     if (!shown) {
       instance.leave();
       return;
@@ -131,14 +135,14 @@ function MiniFigure({
     setStatus('loading');
     instance
       .show(asset, personality, signal)
-      .then(() => {
-        if (!signal.aborted) setStatus('ready');
-      })
-      .catch(() => {
-        if (!signal.aborted) setStatus('failed');
-      });
+      .then(() => done('ready'), () => done('failed'));
+    function done(result: 'ready' | 'failed') {
+      if (signal.aborted) return;
+      setStatus(result);
+      onSettled({ idol, failed: result === 'failed' });
+    }
     return () => controller.abort();
-  }, [asset, personality, reduced, attempt, shown]);
+  }, [asset, personality, reduced, attempt, shown, idol, onSettled]);
   const label = status === 'failed' ? t('SD 加载失败，点击重试') : t('与{name}互动', { name });
   return (
     <button
@@ -160,7 +164,7 @@ function MiniFigure({
         aria-hidden="true"
         hidden={status === 'failed'}
       />
-      {status === 'loading' && shown && <><PageLoading artwork/><Loader2 className="roster-mini-loading" size={18} aria-hidden="true" /></>}
+      {status === 'loading' && shown && <Loader2 className="roster-mini-loading" size={18} aria-hidden="true" />}
       {status === 'failed' && (
         <span>
           <RotateCcw size={15} aria-hidden="true" />
@@ -314,8 +318,10 @@ export default function RosterMini({
   open,
   onOpen,
   onFocusChange,
+  onSettled,
 }: Props) {
-  const [index, setIndex] = useState<Index | null>(null);
+  const [directory, setDirectory] = useState<MiniIndex | 'failed' | null>(null);
+  const index = directory === 'failed' ? null : directory;
   const [keepRunner, setKeepRunner] = useState(false);
   const [preferred, setPreferred] = useState<Record<string, string>>({});
   const settings = useRef<HTMLButtonElement>(null);
@@ -383,17 +389,13 @@ export default function RosterMini({
     };
   }, [open, reduced]);
   useEffect(() => {
-    const controller = new AbortController();
-    void fetch(replayAsset('sd/index.json'), { signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (!controller.signal.aborted) setIndex(data && typeof data === 'object' ? data : {});
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setIndex({});
-      });
-    return () => controller.abort();
-  }, []);
+    if (directory !== null) return;
+    let active = true;
+    void miniIndex().then(data => {
+      if (active) setDirectory(data);
+    }, () => { if (active) setDirectory('failed'); });
+    return () => { active = false; };
+  }, [directory]);
 
   useEffect(() => {
     onOpen(false);
@@ -422,6 +424,9 @@ export default function RosterMini({
 
   const wardrobe = index && clothing(index, idol);
   const asset = wardrobe && selectedOutfit(wardrobe, idol, preferred);
+  useEffect(() => {
+    if (directory && !asset) onSettled({ idol, failed: directory === 'failed' });
+  }, [directory, asset, idol, onSettled]);
   useEffect(() => () => retainMini([]), []);
   useEffect(() => {
     if (!shown || !asset) { retainMini([]); return; }
@@ -434,7 +439,21 @@ export default function RosterMini({
     return warmNeighbours(keys, key => prepareMini(key));
   }, [neighbours, index, preferred, shown, asset]);
 
-  if (!index) return <PageLoading artwork/>;
+  if (!index) {
+    // Retain the same profile columns while a slow directory loads or retries.
+    return <div className="roster-mini" data-shown={shown}>
+      <div className="roster-mini-stage">
+        <div className="roster-mini-window">
+          {shown && (directory === 'failed' ? <button type="button" className="roster-mini-figure" aria-label={t('SD 加载失败，点击重试')}
+            onClick={() => setDirectory(null)}>
+            <span><RotateCcw size={15} aria-hidden="true" />{t('重试')}</span>
+          </button> : <div className="roster-mini-figure" aria-busy="true">
+            <Loader2 className="roster-mini-loading" size={18} aria-hidden="true" />
+          </div>)}
+        </div>
+      </div>
+    </div>;
+  }
   if (!wardrobe || !asset) return null;
   function choose(key: string) {
     setPreferred((previous) => ({ ...previous, [idol]: key }));
@@ -474,6 +493,8 @@ export default function RosterMini({
         <div className="roster-mini-window">
           {(shown || (keepRunner && !reduced)) && (
             <MiniFigure
+              idol={idol}
+              onSettled={onSettled}
               asset={asset}
               name={name}
               reduced={reduced}

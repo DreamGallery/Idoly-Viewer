@@ -304,3 +304,20 @@ test('stalled artwork has a deadline without timing out required page data', t =
   tick(PAGE_REVEAL_MS);
   assert.equal(getPageMotion(), null);
 });
+
+test('the roster waits for SD past the normal artwork deadline, then reveals without a second curtain', t => {
+  const { tick, load } = clock(t);
+  const done = load();
+  const artwork = holdPageArtwork();
+  const mini = holdPageArtwork(8000);
+  done();
+  tick(6100);
+  assert.equal(getPageMotion()?.phase, 'waiting');
+  tick(1900);
+  tick(0);
+  assert.equal(getPageMotion()?.phase, 'revealing');
+  tick(PAGE_REVEAL_MS);
+  mini();
+  artwork();
+  assert.equal(getPageMotion(), null);
+});

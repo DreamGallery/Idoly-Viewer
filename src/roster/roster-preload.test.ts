@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { nearbyMembers, warmNeighbours } from './roster-preload';
+import { miniIndex, miniMotions, prepareMini, retainMini, warmMiniData } from './mini-assets';
 
 test('prefetch follows the arrow order, wrapping around both ends', () => {
   const members = ['a', 'b', 'c', 'd', 'e', 'f'];
@@ -62,4 +63,39 @@ test('background pages defer the nearest pair and a new selection cancels the re
   stop?.();
   t.mock.timers.tick(1000);
   assert.deepEqual(loaded, [1, -1]);
+});
+
+test('the SD index and common tracks start together and share requests with the renderer', async t => {
+  const requests: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    requests.push(url);
+    return Response.json({});
+  });
+  warmMiniData();
+  assert.deepEqual(requests, ['sd/index.json', 'sd/common.json']);
+  await Promise.all([miniIndex(), miniMotions()]);
+  warmMiniData();
+  assert.equal(requests.length, 2);
+});
+
+test('a stalled SD atlas releases its cache entry and retry loads a fresh pair', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => retainMini([]));
+  let stalled = true;
+  const fetch = t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (url.endsWith('.json')) return Response.json({});
+    if (!stalled) return new Response('atlas');
+    return new Promise<Response>((_, reject) => {
+      init.signal!.addEventListener('abort', () => reject(init.signal!.reason), { once: true });
+    });
+  });
+  const first = prepareMini('ktn-schl-00', 'high');
+  assert.equal(prepareMini('ktn-schl-00'), first);
+  const timedOut = assert.rejects(first, { name: 'AbortError' });
+  t.mock.timers.tick(15_000);
+  await timedOut;
+  stalled = false;
+  const [, atlas] = await prepareMini('ktn-schl-00', 'high');
+  assert.equal(await atlas.text(), 'atlas');
+  assert.equal(fetch.mock.callCount(), 4);
 });

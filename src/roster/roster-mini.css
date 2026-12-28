@@ -97,9 +97,11 @@
     margin: 0;
   }
 }
-.roster-mini button {
+.roster-mini button, .roster-mini-figure {
   display: grid;
   place-items: center;
+}
+.roster-mini button {
   border: 0;
   padding: 0;
   cursor: pointer;
@@ -109,6 +111,7 @@
 }
 .roster-mini-window {
   position: relative;
+  grid-column: 2;
   width: 100%;
   /* Collapse the clipping window horizontally, keeping the same ground line. */
   height: calc((var(--mini-width) - var(--mini-tool)) * 1.13);

@@ -1,11 +1,6 @@
-import { duration, geometry, type Costume, type Track } from './mini-pose';
-import { replayAsset } from '../shared/replay-assets';
+import { duration, geometry, type Track } from './mini-pose';
+import { discardMini, miniIndex, miniMotions, outfitFiles, prepareMini } from './mini-assets';
 
-async function file(name: string, signal?: AbortSignal, priority: RequestPriority = 'auto') {
-  const response = await fetch(replayAsset('sd/' + name), { signal, priority });
-  if (!response.ok) throw Error(name);
-  return response;
-}
 const vertex = `attribute vec2 position;
 attribute vec2 texel;
 attribute float alpha;
@@ -24,48 +19,17 @@ varying float opacity;
 uniform sampler2D sheet;
 void main(){gl_FragColor=texture2D(sheet,uv)*opacity;}`;
 
-let shared: Promise<Record<string, Track>> | undefined;
-function motions() {
-  return (shared ??= file('common.json')
-    .then((r) => r.json())
-    .catch((e) => {
-      shared = undefined;
-      throw e;
-    }));
-}
-
-async function outfitFiles(key: string, signal: AbortSignal, priority: RequestPriority = 'auto') {
-  if (!/^[a-z]+-[a-z]+-\d\d$/.test(key)) throw Error('Unknown outfit');
-  return Promise.all([
-    file(key + '.json', signal, priority).then((r): Promise<Costume> => r.json()),
-    file(key + '.png', signal, priority).then((r) => r.blob()),
-  ]);
-}
-
-// Keep just the compressed atlases and rig data, never four extra GPU textures.
-const prepared = new Map<string, { request: ReturnType<typeof outfitFiles>; controller: AbortController }>();
-export function prepareMini(key: string, priority: RequestPriority = 'low') {
-  const cached = prepared.get(key);
-  if (cached) return cached.request;
-  const controller = new AbortController();
-  const request = outfitFiles(key, controller.signal, priority);
-  prepared.set(key, { request, controller });
-  void request.catch(() => { if (prepared.get(key)?.request === request) prepared.delete(key); });
-  return request;
-}
-export function retainMini(keys: readonly string[]) {
-  for (const [key, entry] of prepared) {
-    if (keys.includes(key)) continue;
-    prepared.delete(key);
-    entry.controller.abort();
-  }
-}
-
 async function load(files: ReturnType<typeof outfitFiles>, key: string, signal: AbortSignal) {
-  const [[outfit, blob], common] = await Promise.all([files, motions()]);
+  const [[outfit, blob], common] = await Promise.all([files, miniMotions()]);
   signal.throwIfAborted();
-  const bitmap = await createImageBitmap(blob, { premultiplyAlpha: 'premultiply' });
-  return { key, outfit, common, bitmap };
+  try {
+    const bitmap = await createImageBitmap(blob, { premultiplyAlpha: 'premultiply' });
+    return { key, outfit, common, bitmap };
+  } catch (error) {
+    // A successful HTTP response can still contain a truncated atlas.
+    discardMini(key, files);
+    throw error;
+  }
 }
 
 type Model = Awaited<ReturnType<typeof load>> & { personality: string };
@@ -143,12 +107,12 @@ export function mountLoadingMini(canvas: HTMLCanvasElement, outfits?: string[]) 
   let request = 0;
   let view: ReturnType<typeof renderer> | undefined;
   async function start() {
-    const index: Record<string, { default: string; personality: string; outfits: Record<string, string> }> =
-      await (await file('index.json', signal)).json();
-    const choices = outfits?.length ? outfits : Object.values(index).map((row) => row.default);
+    const index = await miniIndex();
+    signal.throwIfAborted();
+    const choices = outfits?.length ? outfits : Object.values(index).flatMap(row => Array.isArray(row) ? [] : [row.default]);
     const key = choices[Math.floor(Math.random() * choices.length)];
     const entry = key && index[key.split('-')[0]];
-    if (!entry || !entry.outfits[key]) return;
+    if (!entry || Array.isArray(entry) || !entry.outfits[key]) return;
     const { outfit, common, bitmap } = await load(outfitFiles(key, signal), key, signal);
     try {
       if (signal.aborted) return;
@@ -273,7 +237,7 @@ export function mountMini(canvas: HTMLCanvasElement, reduced: boolean) {
         }
         return;
       }
-      const model = await load(prepareMini(key, 'auto'), key, signal);
+      const model = await load(prepareMini(key, 'high'), key, signal);
       if (signal.aborted) {
         model.bitmap.close();
         return;
